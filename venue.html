@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>週六小組場地登記系統 | CLC YA</title>
+  <title>場地分配總表 (查看) | CLC YA</title>
 
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,6 +22,7 @@
   
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: { sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'] },
@@ -38,208 +39,182 @@
   </script>
   <style>
     html { font-size: 16px; }
-    @media (min-width: 1024px) { html { font-size: 18px; } }
+    @media (min-width: 1024px) { html { font-size: 17px; } }
     body {
-      background-color: #090A0F;
-      background-image: radial-gradient(circle at 50% 0%, rgba(0, 126, 138, 0.08) 0px, transparent 60%);
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.3s ease, color 0.3s ease;
     }
     
-    /* 總表專用凍結窗格與表格樣式 */
+    /* 總表專用凍結窗格與表格排版 */
     .matrix-table-container {
-      max-height: 70vh;
+      max-height: 75vh;
       overflow: auto;
       border-radius: 0.75rem;
-      border: 1px solid rgba(255,255,255,0.1);
     }
     .matrix-table {
       width: 100%;
       border-collapse: separate;
       border-spacing: 0;
       text-align: center;
-      min-width: 1000px; /* 確保在手機上可左右滑動 */
+      min-width: 1100px;
     }
     .matrix-table th, .matrix-table td {
       border-right: 1px solid rgba(255,255,255,0.08);
       border-bottom: 1px solid rgba(255,255,255,0.08);
-      padding: 0.75rem;
+      padding: 0.75rem 0.5rem;
     }
+    .dark .matrix-table th { background-color: #161924; color: #E2E8F0; }
     .matrix-table th {
-      background-color: #161924;
-      color: #E2E8F0;
-      font-weight: 700;
       position: sticky;
       top: 0;
       z-index: 10;
+      font-weight: 700;
     }
-    /* 凍結最左邊兩欄（場地名稱與打掃區域） */
+
+    /* 凍結前兩欄（空間與清潔公約） */
     .matrix-table th.sticky-col, .matrix-table td.sticky-col {
       position: sticky;
-      background-color: #11131B;
       z-index: 5;
     }
-    .matrix-table th.sticky-col:nth-child(1), .matrix-table td.sticky-col:nth-child(1) { left: 0; min-width: 120px; }
-    .matrix-table th.sticky-col:nth-child(2), .matrix-table td.sticky-col:nth-child(2) { left: 120px; min-width: 180px; text-align: left; }
-    
-    /* 確保左上角重疊處 z-index 最高 */
-    .matrix-table th.sticky-col { z-index: 20; background-color: #161924; }
+    .dark .matrix-table td.sticky-col { background-color: #11131B; }
+    .matrix-table th.sticky-col:nth-child(1), .matrix-table td.sticky-col:nth-child(1) { left: 0; min-width: 130px; }
+    .matrix-table th.sticky-col:nth-child(2), .matrix-table td.sticky-col:nth-child(2) { left: 130px; min-width: 220px; text-align: left; }
+    .matrix-table th.sticky-col { z-index: 20; }
 
-    /* 狀態顏色標記 */
-    .cell-normal { color: #CBD5E1; }
+    /* 狀態配色 */
+    .cell-normal { color: #E2E8F0; font-weight: 500; }
     .cell-na { color: #475569; font-style: italic; }
-    .cell-changed { background-color: rgba(34, 197, 94, 0.15); color: #4ADE80; font-weight: bold; border-radius: 0.5rem; }
-    .cell-garbage { background-color: rgba(234, 179, 8, 0.15); color: #FBBF24; font-weight: bold; border-radius: 0.5rem; }
-    .cell-paused { color: #F87171; font-weight: bold; letter-spacing: 0.25rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; }
+    .cell-changed { background-color: rgba(34, 197, 94, 0.2); color: #4ADE80; font-weight: bold; border-radius: 0.375rem; }
+    .cell-garbage { background-color: rgba(234, 179, 8, 0.2); color: #FBBF24; font-weight: bold; border-radius: 0.375rem; }
+    .cell-paused { color: #F87171; font-weight: 800; letter-spacing: 0.35rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.8; }
   </style>
+
+  <script>
+    if (localStorage.getItem('theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
 </head>
-<body class="text-slate-100 min-h-screen flex flex-col justify-between">
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between">
 
   <!-- 頂部功能列 -->
   <header class="border-b border-brand-border backdrop-blur-xl bg-brand-black/80 sticky top-0 z-40">
-    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
+    <div class="max-w-[1500px] mx-auto px-4 sm:px-6 h-18 lg:h-20 flex items-center justify-between">
+      
       <a href="index.html" class="inline-flex items-center text-xs lg:text-sm text-brand-muted hover:text-white transition group font-medium">
         <svg class="w-4 h-4 mr-1.5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        返回首頁
+        返回 Portal
       </a>
-      
-      <div class="flex p-1 bg-[#161924] border border-brand-border rounded-xl text-xs lg:text-sm">
-        <button id="tabBtnForm" onclick="switchTab('form')" class="px-3.5 sm:px-4 py-2 rounded-lg font-bold bg-[#007E8A] text-white shadow transition">
-          1. 登記表單
-        </button>
-        <button id="tabBtnList" onclick="switchTab('list')" class="px-3.5 sm:px-4 py-2 rounded-lg font-medium text-brand-muted hover:text-white transition">
-          2. 場地總表
-        </button>
-        <button id="tabBtnSettings" onclick="switchTab('settings')" class="px-3 sm:px-4 py-2 rounded-lg font-medium text-amber-400/90 hover:text-amber-300 transition flex items-center">
-          <span class="mr-1">⚙️</span> 公休設定
+
+      <div class="flex items-center space-x-2.5">
+        <a href="signup.html" class="px-3.5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs lg:text-sm font-bold shadow-md transition">
+          📝 我要登記
+        </a>
+        <button onclick="toggleSettingsModal(true)" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs lg:text-sm font-semibold transition">
+          ⚙️ 公休管理
         </button>
       </div>
+
     </div>
   </header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-6 lg:py-8 flex-1">
+  <main class="max-w-[1500px] w-full mx-auto px-4 sm:px-6 py-6 lg:py-8 flex-1 space-y-4">
     
-    <!-- ============================================== -->
-    <!-- 模組 1：登記表單 (維持原本設計)                  -->
-    <!-- ============================================== -->
-    <div id="tabContentForm" class="max-w-2xl mx-auto space-y-6 lg:space-y-8">
-      <div class="bg-brand-surface border border-brand-border rounded-2xl p-6 lg:p-8 space-y-6 lg:space-y-8 shadow-xl">
-        <div class="text-center pb-4 border-b border-brand-border">
-          <h2 class="text-xl font-bold text-white">小組聚會與場地登記</h2>
-          <p class="text-xs text-brand-muted mt-2">請選擇小組並標記 11 月聚會狀況</p>
-        </div>
-        
-        <div class="space-y-2">
-          <label class="block text-xs uppercase font-semibold text-brand-muted">選擇所屬小組</label>
-          <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-[#161924] border border-brand-border rounded-xl px-4 py-3 text-slate-100 text-sm focus:border-[#007E8A] focus:outline-none">
-            <option value="">-- 請選擇您的小組 --</option>
-          </select>
-        </div>
-
-        <div class="space-y-4 pt-2">
-          <label class="block text-xs uppercase font-semibold text-brand-muted">11 月各週次聚會狀態</label>
-          <div id="dynamicWeeksContainer" class="space-y-3"></div>
-        </div>
-
-        <div class="space-y-2">
-          <label class="block text-xs uppercase font-semibold text-brand-muted">場地調動或備註</label>
-          <textarea id="bookingNote" rows="3" placeholder="例如：11/21 與其他小組聯合需借用親子室大..." class="w-full bg-[#161924] border border-brand-border rounded-xl px-4 py-3 text-slate-200 text-sm focus:border-[#007E8A] focus:outline-none"></textarea>
-        </div>
-
-        <button id="submitBtn" onclick="submitBooking()" class="w-full py-4 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-sm font-bold text-white shadow-xl transition active:scale-[0.99]">
-          <span id="submitBtnText">確認送出登記</span>
+    <!-- 標題與圖例說明 -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-brand-surface border border-brand-border p-4 lg:p-5 rounded-2xl">
+      <div>
+        <h1 class="text-base lg:text-xl font-bold text-white tracking-wide">社青江翠小組場地分配總表 (週六晚上)</h1>
+        <p class="text-xs text-brand-muted mt-1 flex items-center space-x-4">
+          <span><span class="inline-block w-3 h-3 bg-[rgba(234,179,8,0.2)] border border-[#FBBF24] rounded-sm align-middle mr-1"></span> 當週倒垃圾 (弟兄小組輪流)</span>
+          <span><span class="inline-block w-3 h-3 bg-[rgba(34,197,94,0.2)] border border-[#4ADE80] rounded-sm align-middle mr-1"></span> 場地異動申請</span>
+        </p>
+      </div>
+      <div class="flex items-center space-x-3">
+        <button onclick="fetchMatrixData()" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition flex items-center">
+          ↻ 重新整理總表
         </button>
       </div>
     </div>
 
-
-    <!-- ============================================== -->
-    <!-- 模組 2：場地總表 (矩陣視圖 Matrix View)           -->
-    <!-- ============================================== -->
-    <div id="tabContentList" class="hidden space-y-4">
-      
-      <div class="flex items-center justify-between mb-2">
-        <div>
-          <h2 class="text-lg lg:text-xl font-bold text-white tracking-wide">社青江翠小組場地分配總表 (週六晚上)</h2>
-          <p class="text-xs text-brand-muted mt-1">
-            <span class="inline-block w-3 h-3 bg-[rgba(234,179,8,0.15)] border border-[#FBBF24] rounded-sm align-middle mr-1"></span> 當週倒垃圾
-            <span class="inline-block w-3 h-3 bg-[rgba(34,197,94,0.15)] border border-[#4ADE80] rounded-sm align-middle ml-3 mr-1"></span> 場地異動申請
-          </p>
-        </div>
-        <button onclick="fetchMatrixData()" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition flex items-center">
-          ↻ 更新資料
-        </button>
-      </div>
-
-      <!-- 矩陣總表容器 -->
-      <div class="matrix-table-container bg-[#11131B]">
-        <table class="matrix-table text-sm" id="matrixTable">
-          <thead>
-            <tr id="matrixHeader">
-              <!-- JS 動態生成 X 軸日期表頭 -->
-            </tr>
-          </thead>
-          <tbody id="matrixBody">
-            <!-- JS 動態生成 Y 軸空間與分配狀態 -->
-          </tbody>
-        </table>
-      </div>
-
-    </div>
-
-
-    <!-- ============================================== -->
-    <!-- 模組 3：⚙️ 公休設定                             -->
-    <!-- ============================================== -->
-    <div id="tabContentSettings" class="hidden max-w-2xl mx-auto space-y-6">
-      <div class="p-6 rounded-2xl bg-brand-surface border border-brand-border space-y-5">
-        <div class="flex items-center justify-between">
-          <h4 class="text-sm lg:text-base font-bold text-white">手動調整 11 月週次狀態與說明</h4>
-          <span class="text-xs text-brand-muted">儲存後總表與表單即刻生效</span>
-        </div>
-        <div id="settingsWeeksList" class="space-y-4"></div>
-        <button onclick="saveMonthSettings()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-black text-sm font-bold shadow-lg transition active:scale-[0.99]">
-          儲存週次公休設定
-        </button>
-      </div>
+    <!-- 矩陣總表容器 -->
+    <div class="matrix-table-container bg-[#11131B] border border-brand-border shadow-2xl">
+      <table class="matrix-table text-xs lg:text-sm" id="matrixTable">
+        <thead>
+          <tr id="matrixHeader">
+            <!-- JS 動態生成 X 軸日期表頭 -->
+          </tr>
+        </thead>
+        <tbody id="matrixBody">
+          <!-- JS 動態生成 Y 軸空間與分配狀態 -->
+        </tbody>
+      </table>
     </div>
 
   </main>
 
-  <!-- 腳本邏輯 -->
+  <footer class="border-t border-brand-border py-6 text-center text-xs text-brand-muted">
+    <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & Firestore.</p>
+  </footer>
+
+  <!-- 公休管理彈窗 Modal -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-brand-surface border border-brand-border rounded-2xl max-w-lg w-full p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-brand-border pb-3">
+        <h3 class="text-base font-bold text-white">⚙️ 調整 11 月週次公休狀態</h3>
+        <button onclick="toggleSettingsModal(false)" class="text-brand-muted hover:text-white">✕</button>
+      </div>
+      <div id="settingsWeeksList" class="space-y-3"></div>
+      <div class="flex space-x-3 pt-2">
+        <button onclick="toggleSettingsModal(false)" class="w-1/3 py-3 rounded-xl border border-brand-border text-xs text-slate-300">取消</button>
+        <button onclick="saveMonthSettings()" class="w-2/3 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-black text-xs font-bold">儲存並更新總表</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================
-    // 1. 空間名冊 (Y 軸定義：包含固定小組與打掃規則)
+    // 空間名冊 (完整對照 Google 試算表結構)
     // =========================================
     const VENUES = [
-      { id: "v1", category: "文化路副堂", name: "沙發區(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { id: "v2", category: "文化路副堂", name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { id: "v3", category: "文化路副堂", name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { id: "v4", category: "文化路副堂", name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔" },
-      { id: "v5", category: "幼幼教室", name: "舞蹈教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
-      { id: "v6", category: "圖書室", name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台清空" },
-      { id: "v7", category: "親子室", name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 大打掃\n2. 椅子靠視聽對面\n3. 桌子上講台擺好" },
-      { id: "v8", category: "兒主教室", name: "兒主教室(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 垃圾集中至餐聽" },
-      { id: "v9", category: "主會堂", name: "左側音控台前", defaultGroup: "稏倫小組", clean: "排主會堂椅子 (前半段+打掃)" },
-      { id: "v10", category: "主會堂", name: "後段前區", defaultGroup: "祐嘉小組", clean: "1. 主會堂椅子 (後半段+打掃)\n2. 飲水機洗手台清潔" }
+      { category: "文化路副堂", name: "沙發區(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { category: "文化路副堂", name: "沙發區(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { category: "文化路副堂", name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { category: "文化路副堂", name: "教室(後)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { category: "文化路副堂", name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { category: "文化路副堂", name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔" },
+      { category: "文化路副堂", name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { category: "幼幼教室", name: "舞蹈教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
+      { category: "圖書室", name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台、空地清潔，掃+拖" },
+      { category: "親子室(大)", name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對面牆擺好\n3. 桌子要上講台擺好\n4. 主會堂後方走廊，掃+拖" },
+      { category: "親子室(小)", name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖" },
+      { category: "講員休息室", name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室場地恢復打掃\n2. 茶水間整理(垃圾筒清空)\n3. 餐廳旁前方女廁清潔" },
+      { category: "交誼廳", name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主會堂右側走廊，掃+拖" },
+      { category: "兒主教室(前)", name: "兒主教室(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾筒垃圾集中到餐廳前垃圾筒" },
+      { category: "兒主教室(後)", name: "兒主教室(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔" },
+      { category: "小組長辦公室", name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖" },
+      { category: "主會堂", name: "左側音控台前", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜" },
+      { category: "主會堂", name: "後段前區", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳前方男廁清潔" },
+      { category: "大倉庫", name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面清潔用抹布擦\n3. 地面掃與拖地" },
+      { category: "餐廳", name: "餐廳", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦\n4. 地面掃與拖地\n5. 吧檯洗手槽濾網清潔" }
     ];
 
-    // =========================================
-    // 2. 系統基礎設定
-    // =========================================
     const CURRENT_MONTH = "2026-11";
+
     let monthWeeksConfig = [
-      { date: "11/07", title: "11/07 (六)", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/14", title: "11/14 (六)", isPaused: true, reason: "受洗禮拜 小組暫停" },
-      { date: "11/21", title: "11/21 (六)", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/28", title: "11/28 (六)", isPaused: false, reason: "小組正常聚會" }
+      { date: "11/07", title: "11月7日", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/14", title: "11月14日", isPaused: true, reason: "受洗禮拜\n\n小組暫停" },
+      { date: "11/21", title: "11月21日", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/28", title: "11月28日", isPaused: false, reason: "小組正常聚會" }
     ];
 
-    // 負責倒垃圾的排班設定 (以 11 月為例，標記小組名稱)
+    // 當週倒垃圾輪替設定 (黃底標記)
     const GARBAGE_DUTY = {
       "11/07": "佳翰小組",
       "11/21": "建宇小組",
-      "11/28": "祐嘉小組"
+      "11/28": "忠雄小組"
     };
 
     const firebaseConfig = {
@@ -248,7 +223,7 @@
     };
 
     let db = null;
-    let cloudBookings = []; // 存放 Firestore 拉回的各組填寫資料
+    let cloudBookings = [];
 
     try {
       if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
@@ -259,33 +234,6 @@
       console.warn("展示模式運行中");
     }
 
-    // =========================================
-    // 3. 視圖與資料渲染邏輯
-    // =========================================
-    function switchTab(tab) {
-      document.getElementById('tabContentForm').classList.add('hidden');
-      document.getElementById('tabContentList').classList.add('hidden');
-      document.getElementById('tabContentSettings').classList.add('hidden');
-      
-      document.getElementById('tabBtnForm').className = "px-3.5 sm:px-4 py-2 rounded-lg font-medium text-brand-muted hover:text-white transition";
-      document.getElementById('tabBtnList').className = "px-3.5 sm:px-4 py-2 rounded-lg font-medium text-brand-muted hover:text-white transition";
-      document.getElementById('tabBtnSettings').className = "px-3 sm:px-4 py-2 rounded-lg font-medium text-amber-400/80 hover:text-amber-300 transition flex items-center";
-
-      if (tab === 'form') {
-        document.getElementById('tabContentForm').classList.remove('hidden');
-        document.getElementById('tabBtnForm').className = "px-3.5 sm:px-4 py-2 rounded-lg font-bold bg-[#007E8A] text-white shadow transition";
-      } else if (tab === 'list') {
-        document.getElementById('tabContentList').classList.remove('hidden');
-        document.getElementById('tabBtnList').className = "px-3.5 sm:px-4 py-2 rounded-lg font-bold bg-[#007E8A] text-white shadow transition";
-        fetchMatrixData(); // 切換時自動拉取並渲染矩陣
-      } else if (tab === 'settings') {
-        document.getElementById('tabContentSettings').classList.remove('hidden');
-        document.getElementById('tabBtnSettings').className = "px-3 sm:px-4 py-2 rounded-lg font-bold bg-amber-500 text-brand-black shadow transition flex items-center";
-        renderSettingsWeeks();
-      }
-    }
-
-    // 拉取資料並渲染總表矩陣
     async function fetchMatrixData() {
       if (db) {
         try {
@@ -293,10 +241,9 @@
           cloudBookings = [];
           snapshot.forEach(doc => cloudBookings.push(doc.data()));
         } catch (e) {
-          console.error("資料讀取失敗", e);
+          console.error("讀取失敗:", e);
         }
       } else {
-        // 假資料測試 (模擬小組長自己填寫要換場地)
         cloudBookings = [
           { groupId: "CA301.漢威牧區-建宇小組", weeks: { "11/21": "申請調動" }, note: "11/21 借用圖書室" }
         ];
@@ -304,19 +251,17 @@
       renderMatrix();
     }
 
-    // ★ 核心：渲染場地總表 (Matrix) ★
+    // 核心渲染：矩陣總表 (Matrix)[cite: 6]
     function renderMatrix() {
       const headerTr = document.getElementById('matrixHeader');
       const bodyTbody = document.getElementById('matrixBody');
       
-      // 繪製 X 軸表頭
       let thHTML = `<th class="sticky-col">教會空間</th><th class="sticky-col">打掃與公約說明</th>`;
       monthWeeksConfig.forEach(w => {
         thHTML += `<th>${w.title}</th>`;
       });
       headerTr.innerHTML = thHTML;
 
-      // 繪製 Y 軸資料
       let tbodyHTML = "";
       
       VENUES.forEach((venue, rowIdx) => {
@@ -324,58 +269,56 @@
         tbodyHTML += `<td class="sticky-col font-semibold text-slate-200">${venue.category}<br><span class="text-xs text-brand-muted">${venue.name}</span></td>`;
         tbodyHTML += `<td class="sticky-col text-xs text-slate-400 whitespace-pre-line text-left leading-relaxed">${venue.clean}</td>`;
 
-        monthWeeksConfig.forEach((w, colIdx) => {
-          // 若該週為公休週，只在第一列 (rowIdx === 0) 輸出跨列表格，後續列忽略
+        monthWeeksConfig.forEach((w) => {
+          // 公休週：整行跨列合併 (rowspan)，呈現直式紅字[cite: 6]
           if (w.isPaused) {
             if (rowIdx === 0) {
-              tbodyHTML += `<td rowspan="${VENUES.length}" class="bg-[#161924] border-l border-brand-border">
+              tbodyHTML += `<td rowspan="${VENUES.length}" class="bg-[#161924] border-l border-brand-border align-middle">
                               <div class="cell-paused">${w.reason}</div>
                             </td>`;
             }
-            return; // 跳過此儲存格
+            return;
           }
 
-          // 正常週次邏輯：判定誰在這個場地
           let cellContent = "n/a";
           let cellStyle = "cell-na";
-          let noteExtra = "";
+          let extraTag = "";
 
-          // 1. 預設場地小組
+          // 1. 預設固定小組
           if (venue.defaultGroup) {
             cellContent = venue.defaultGroup;
             cellStyle = "cell-normal";
             
-            // 檢查是否輪到該組倒垃圾
+            // 倒垃圾輪值檢查 (黃底標記)[cite: 6]
             if (GARBAGE_DUTY[w.date] === venue.defaultGroup) {
               cellStyle = "cell-garbage";
-              noteExtra = `<br><span class="text-[10px]">*倒垃圾至B5</span>`;
+              extraTag = `<br><span class="text-[10px]">*倒垃圾至B5</span>`;
             }
           }
 
-          // 2. 檢查資料庫是否有小組「申請換進來」或原本小組「申請暫停/離開」
-          // (此處實作簡化：掃描所有回報，如果有備註提到這個空間，就高亮顯示)
-          cloudBookings.forEach(booking => {
-            const shortName = booking.groupId.split('-').pop(); // 例如從 CA301.牧區-建宇小組 抽取出 "建宇小組"
-            const weekStatus = booking.weeks && booking.weeks[w.date];
+          // 2. 比對 Firestore 登記異動
+          cloudBookings.forEach(b => {
+            const shortName = b.groupId.split('-').pop();
+            const weekStatus = b.weeks && b.weeks[w.date];
             
-            // 如果原本的小組請假
+            // 若原小組暫停釋出場地
             if (shortName === venue.defaultGroup && weekStatus === "暫停聚會") {
               cellContent = "n/a";
               cellStyle = "cell-na";
-              noteExtra = "";
+              extraTag = "";
             }
 
-            // 如果有小組備註要換到這裡 (以字串比對場地名稱做示範)
-            if (booking.note && booking.note.includes(venue.name) && weekStatus === "申請調動") {
+            // 若有小組申請調動至此空間 (綠底標記)[cite: 6]
+            if (b.note && b.note.includes(venue.name) && weekStatus === "申請調動") {
               cellContent = shortName;
               cellStyle = "cell-changed";
-              noteExtra = `<br><span class="text-[10px]">#場地異動</span>`;
+              extraTag = `<br><span class="text-[10px]">#場地異動</span>`;
             }
           });
 
           tbodyHTML += `<td>
-                          <div class="inline-block px-2 py-1.5 ${cellStyle}">
-                            ${cellContent}${noteExtra}
+                          <div class="inline-block px-2.5 py-1.5 ${cellStyle}">
+                            ${cellContent}${extraTag}
                           </div>
                         </td>`;
         });
@@ -385,12 +328,74 @@
       bodyTbody.innerHTML = tbodyHTML;
     }
 
-    // (下方保留原有的表單與設定用 JS，為精簡篇幅省略，請保留上一版本的表單處理代碼)
-    window.addEventListener('DOMContentLoaded', () => {
-      // 呼叫上一版已建好的選單生成與表單渲染
-      // initGroupsDropdown();
-      // renderBookingWeeks();
-      switchTab('list'); // 測試期間預設開啟總表
+    // 公休管理彈窗控制
+    function toggleSettingsModal(open) {
+      const modal = document.getElementById('settingsModal');
+      if (open) {
+        modal.classList.remove('hidden');
+        renderSettingsWeeks();
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function renderSettingsWeeks() {
+      const container = document.getElementById('settingsWeeksList');
+      container.innerHTML = "";
+      monthWeeksConfig.forEach((w, idx) => {
+        const item = document.createElement('div');
+        item.className = "p-3 rounded-xl bg-[#161924] border border-brand-border space-y-2";
+        item.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-xs text-white">${w.title}</span>
+            <label class="flex items-center space-x-1.5 text-xs cursor-pointer">
+              <input type="checkbox" id="modal_pause_${idx}" ${w.isPaused ? 'checked' : ''} class="w-4 h-4 text-amber-500 rounded focus:ring-0">
+              <span class="text-amber-400 font-semibold">小組暫停</span>
+            </label>
+          </div>
+          <input type="text" id="modal_reason_${idx}" value="${w.reason}" class="w-full bg-[#11131B] border border-brand-border rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none">
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    async function saveMonthSettings() {
+      monthWeeksConfig.forEach((w, idx) => {
+        w.isPaused = document.getElementById(`modal_pause_${idx}`).checked;
+        w.reason = document.getElementById(`modal_reason_${idx}`).value;
+      });
+
+      if (db) {
+        try {
+          await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).set({
+            month: CURRENT_MONTH,
+            weeks: monthWeeksConfig,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (e) {
+          console.error("儲存設定失敗:", e);
+        }
+      }
+
+      toggleSettingsModal(false);
+      renderMatrix();
+    }
+
+    async function loadCloudMonthSettings() {
+      if (!db) return;
+      try {
+        const doc = await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).get();
+        if (doc.exists && doc.data().weeks) {
+          monthWeeksConfig = doc.data().weeks;
+        }
+      } catch (e) {
+        console.warn("載入雲端設定失敗，使用預設。");
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadCloudMonthSettings();
+      fetchMatrixData();
     });
   </script>
 </body>
