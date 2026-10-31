@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>週六小組場地登記系統 | CLC YA</title>
+
+  <!-- PWA 獨立 App 與主題色標籤 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#007E8A">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDK (Compat 適用單檔純前端) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              black: '#090A0F',
+              surface: '#11131B',
+              card: '#161924',
+              teal: '#007E8A',
+              tealHover: '#006C77',
+              border: 'rgba(255, 255, 255, 0.08)',
+              borderHover: 'rgba(255, 255, 255, 0.22)',
+              muted: '#8A92A6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 電腦端整體字級放大設定 */
+    html { font-size: 16px; }
+    @media (min-width: 1024px) {
+      html { font-size: 19px; }
+    }
+    body {
+      background-color: #090A0F;
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(0, 126, 138, 0.08) 0px, transparent 60%);
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
+
+  <!-- 頂部功能列與分頁切換 -->
+  <header class="border-b border-brand-border backdrop-blur-xl bg-brand-black/80 sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
+      
+      <!-- 返回 Portal 按鈕 -->
+      <a href="index.html" class="inline-flex items-center text-xs lg:text-base text-brand-muted hover:text-white transition group font-medium">
+        <svg class="w-4 h-4 lg:w-5 lg:h-5 mr-1.5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+        </svg>
+        返回 Portal
+      </a>
+
+      <!-- 標籤切換按鈕群 (1. 登記 / 2. 查詢 / 3. ⚙️ 公休設定) -->
+      <div class="flex p-1.5 bg-[#161924] border border-brand-border rounded-xl text-xs lg:text-sm">
+        <button id="tabBtnForm" onclick="switchTab('form')" class="px-3.5 sm:px-4 py-2 rounded-lg font-bold bg-[#007E8A] text-white shadow transition">
+          1. 登記表單
+        </button>
+        <button id="tabBtnList" onclick="switchTab('list')" class="px-3.5 sm:px-4 py-2 rounded-lg font-medium text-brand-muted hover:text-white transition">
+          2. 登記查詢
+        </button>
+        <button id="tabBtnSettings" onclick="switchTab('settings')" class="px-3 sm:px-4 py-2 rounded-lg font-medium text-amber-400/90 hover:text-amber-300 transition flex items-center">
+          <span class="mr-1">⚙️</span> 公休設定
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- 核心主內容區 -->
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-12 flex-1">
+    
+    <!-- ============================================== -->
+    <!-- 模組 1：登記表單                                -->
+    <!-- ============================================== -->
+    <div id="tabContentForm" class="max-w-2xl mx-auto space-y-6 lg:space-y-8">
+      
+      <!-- 當月公休公告資訊卡 -->
+      <div class="p-5 lg:p-6 rounded-2xl bg-brand-surface border border-brand-border text-sm lg:text-base leading-relaxed space-y-2">
+        <div class="flex items-center justify-between text-amber-400 font-bold mb-1">
+          <span class="flex items-center">
+            <span class="mr-2 text-base lg:text-lg">⭐️</span> <span id="announcementMonthTitle">2026.11 月小組公休日與異動</span>
+          </span>
+          <span class="text-xs bg-amber-400/10 text-amber-300 px-2.5 py-1 rounded-full border border-amber-400/20 font-medium">官方標準核對</span>
+        </div>
+        <div id="announcementList" class="space-y-1.5 text-slate-300 text-xs lg:text-sm pt-1">
+          <!-- JS 動態帶出 11 月各週公休原因 -->
+        </div>
+      </div>
+
+      <!-- 表單本體 -->
+      <div class="bg-brand-surface border border-brand-border rounded-2xl p-6 lg:p-8 space-y-6 lg:space-y-8 shadow-xl">
+        
+        <!-- 選擇所屬小組 (33 組按牧區分類) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-brand-muted">選擇所屬小組</label>
+            <span id="groupCountBadge" class="text-xs lg:text-sm text-brand-muted">共 33 組</span>
+          </div>
+          <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-[#161924] border border-brand-border rounded-xl px-4 py-3.5 lg:py-4 text-slate-100 text-sm lg:text-base focus:border-[#007E8A] focus:outline-none transition">
+            <option value="">-- 請選擇您的小組 --</option>
+          </select>
+        </div>
+
+        <!-- 聚會時段確認 (週六晚上 / 週六下午) -->
+        <div id="timeSlotContainer" class="space-y-2">
+          <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-brand-muted">聚會時段確認</label>
+          <div class="grid grid-cols-2 gap-3 lg:gap-4 text-xs lg:text-sm">
+            <label class="flex items-center p-3.5 lg:p-4 rounded-xl bg-[#161924] border border-brand-border cursor-pointer hover:border-brand-borderHover transition">
+              <input type="radio" name="timeSlot" value="週六晚上 8:00~9:30" checked class="text-[#007E8A] focus:ring-0 w-4 h-4">
+              <span class="ml-3 text-slate-200 font-medium">週六晚上 (8:00~9:30)</span>
+            </label>
+            <label class="flex items-center p-3.5 lg:p-4 rounded-xl bg-[#161924] border border-brand-border cursor-pointer hover:border-brand-borderHover transition">
+              <input type="radio" name="timeSlot" value="週六下午 4:00~5:30" class="text-[#007E8A] focus:ring-0 w-4 h-4">
+              <span class="ml-3 text-slate-200 font-medium">週六下午 (4:00~5:30)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 11 月動態各週狀態 -->
+        <div class="space-y-4 pt-2">
+          <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-brand-muted">
+            11 月各週次聚會狀態
+          </label>
+          <div id="dynamicWeeksContainer" class="space-y-3 lg:space-y-4">
+            <!-- JS 動態生成各週狀態卡 -->
+          </div>
+        </div>
+
+        <!-- 備註說明欄位 -->
+        <div class="space-y-2">
+          <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-brand-muted">場地調動、聯合或特殊備註</label>
+          <textarea id="bookingNote" rows="3" placeholder="例如：11/21 與其他小組聯合需大場地、需投影電視..." class="w-full bg-[#161924] border border-brand-border rounded-xl px-4 py-3 text-slate-200 text-xs lg:text-base focus:border-[#007E8A] focus:outline-none transition"></textarea>
+        </div>
+
+        <!-- 提交按鈕 -->
+        <button id="submitBtn" onclick="submitBooking()" class="w-full py-4 lg:py-5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-sm lg:text-lg font-bold text-white shadow-xl shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
+          <span id="submitBtnText">確認送出 11 月登記</span>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- 模組 2：登記查詢 (即時看板)                     -->
+    <!-- ============================================== -->
+    <div id="tabContentList" class="hidden space-y-6">
+      
+      <!-- 搜尋與統計欄 -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-brand-surface border border-brand-border p-4 lg:p-6 rounded-2xl">
+        <div class="relative flex-1">
+          <input type="text" id="searchInput" oninput="filterBookings()" placeholder="搜尋小組或牧區名稱..." class="w-full bg-[#161924] border border-brand-border rounded-xl pl-10 pr-4 py-3 text-xs lg:text-sm text-slate-200 focus:outline-none focus:border-[#007E8A]">
+          <svg class="w-5 h-5 text-brand-muted absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </div>
+        <div class="flex items-center justify-between sm:justify-end space-x-4 text-xs lg:text-sm text-brand-muted">
+          <span id="submissionCount" class="font-medium text-slate-300">已登記: 0 / 33 組</span>
+          <button onclick="fetchBookingsList()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold transition">
+            重新整理
+          </button>
+        </div>
+      </div>
+
+      <!-- 登記卡片容器 -->
+      <div id="bookingCardsContainer" class="space-y-4">
+        <div class="p-8 text-center text-xs lg:text-base text-brand-muted bg-brand-surface rounded-2xl border border-brand-border">
+          載入登記資料中...
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================== -->
+    <!-- 模組 3：⚙️ 週次公休管理 (查驗標準與手動調整)    -->
+    <!-- ============================================== -->
+    <div id="tabContentSettings" class="hidden max-w-2xl mx-auto space-y-6 lg:space-y-8">
+      
+      <div class="p-6 rounded-2xl bg-brand-surface border border-brand-border space-y-4">
+        <h3 class="text-base lg:text-xl font-bold text-white flex items-center">
+          <span>⚙️ 11 月小組公休標準與查驗</span>
+        </h3>
+        <p class="text-xs lg:text-sm text-brand-muted leading-relaxed">
+          系統判斷當月小組是否暫停聚會，請依據以下兩項標準確認後，在下方進行手動微調與備註：
+        </p>
+
+        <!-- 查驗標準 1 & 2 快捷按鈕 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <a href="https://www.changelife.org.tw/serviceCellGroup.php" target="_blank" class="flex items-center justify-between p-3.5 rounded-xl bg-[#161924] border border-brand-border hover:border-[#007E8A] transition group">
+            <div>
+              <div class="text-xs lg:text-sm font-semibold text-slate-200 group-hover:text-teal-300">1. 教會官網小組進度</div>
+              <div class="text-[11px] lg:text-xs text-brand-muted">查閱「本週進度」有無暫停</div>
+            </div>
+            <svg class="w-4 h-4 text-brand-muted group-hover:text-teal-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+          </a>
+
+          <div class="p-3.5 rounded-xl bg-[#161924] border border-brand-border flex items-center justify-between">
+            <div>
+              <div class="text-xs lg:text-sm font-semibold text-slate-200">2. 教會官方行事曆</div>
+              <div class="text-[11px] lg:text-xs text-brand-muted">核對是否有嘉年華或受洗</div>
+            </div>
+            <span class="text-xs text-[#00A3B4] bg-[#007E8A]/10 px-2 py-0.5 rounded border border-[#007E8A]/30">GCalendar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 手動調整面板 -->
+      <div class="p-6 rounded-2xl bg-brand-surface border border-brand-border space-y-5">
+        <div class="flex items-center justify-between">
+          <h4 class="text-sm lg:text-base font-bold text-white">手動調整 11 月週次狀態與說明</h4>
+          <span class="text-xs text-brand-muted">儲存後小組長表單即刻生效</span>
+        </div>
+
+        <div id="settingsWeeksList" class="space-y-4">
+          <!-- JS 動態生成編輯欄位 -->
+        </div>
+
+        <button onclick="saveMonthSettings()" class="w-full py-3.5 lg:py-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-black text-sm lg:text-base font-bold shadow-lg transition active:scale-[0.99]">
+          儲存週次公休設定
+        </button>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- 底部簡約版權 -->
+  <footer class="border-t border-brand-border py-6 lg:py-8 text-center text-xs lg:text-sm text-brand-muted">
+    <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & Firestore.</p>
+  </footer>
+
+  <!-- 核心 JavaScript 邏輯 -->
+  <script>
+    // 33 組社青名冊
+    const DEFAULT_GROUPS = [
+      "CA101.璟佑牧區-稏倫小組", "CA102.璟佑牧區-祐嘉小組", "CA103.璟佑牧區-秉恩小組", "CA104.璟佑牧區-家豪小組",
+      "CA201.彥伯牧區-學洋小組", "CA203.彥伯牧區-政憲小組", "CA204.彥伯牧區-佳翰小組", "CA205.彥伯牧區-圻燐小組",
+      "CA301.漢威牧區-建宇小組", "CA303.漢威牧區-威勛小組", "CA304.漢威牧區-忠雄小組", "CA308.漢威牧區-書豪小組",
+      "DC102.名君牧區-文雅小組", "DC103.名君牧區-盈汝小組", "DC105.名君牧區-之穎小組", "DC106.名君牧區-薏芳小組", "DC107.名君牧區-秀華小組",
+      "DC201.奕芬牧區-芷萍小組", "DC202.奕芬牧區-沛澄小組", "DC203.奕芬牧區-家慈小組", "DC204.奕芬牧區-紀如小組", "DC205.奕芬牧區-奕芬小組",
+      "DD201.淑珠牧區-淑珠小組", "DD202.淑珠牧區-鄭瑜小組", "DD203.淑珠牧區-薏翎小組",
+      "DE102.欣芳牧區-宜君小組", "DE103.欣芳牧區-宇新小組", "DE104.欣芳牧區-莛雅小組", "DE105.欣芳牧區-婉萱小組", "DE106.欣芳牧區-霈縈小組",
+      "DE201.莛喻牧區-雅慧小組", "DE202.莛喻牧區-雅惠小組", "DE204.莛喻牧區-才瑋小組"
+    ];
+
+    const CURRENT_MONTH = "2026-11";
+
+    // 11 月預設週次（11/14 依官網公告標記受洗禮拜）
+    let monthWeeksConfig = [
+      { date: "11/07", title: "11/07 (六)", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/14", title: "11/14 (六)", isPaused: false, reason: "受洗禮拜 / 小組正常聚會" },
+      { date: "11/21", title: "11/21 (六)", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/28", title: "11/28 (六)", isPaused: false, reason: "小組正常聚會" }
+    ];
+
+    // 請替換為您的 Firebase 專案設定金鑰
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    let db = null;
+    let cachedBookings = [];
+
+    try {
+      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+      }
+    } catch (e) {
+      console.warn("展示模式運行中（尚未連線 Firestore）");
+    }
+
+    // 分頁切換
+    function switchTab(tab) {
+      const formTab = document.getElementById('tabContentForm');
+      const listTab = document.getElementById('tabContentList');
+      const settingsTab = document.getElementById('tabContentSettings');
+      const btnForm = document.getElementById('tabBtnForm');
+      const btnList = document.getElementById('tabBtnList');
+      const btnSettings = document.getElementById('tabBtnSettings');
+
+      btnForm.className = "px-3.5 sm:px-4 py-2 rounded-lg font-medium text-brand-muted hover:text-white transition";
+      btnList.className = "px-3.5 sm:px-4 py-2 rounded-lg font-medium text-brand-muted hover:text-white transition";
+      btnSettings.className = "px-3 sm:px-4 py-2 rounded-lg font-medium text-amber-400/80 hover:text-amber-300 transition flex items-center";
+
+      formTab.classList.add('hidden');
+      listTab.classList.add('hidden');
+      settingsTab.classList.add('hidden');
+
+      if (tab === 'form') {
+        formTab.classList.remove('hidden');
+        btnForm.className = "px-3.5 sm:px-4 py-2 rounded-lg font-bold bg-[#007E8A] text-white shadow transition";
+      } else if (tab === 'list') {
+        listTab.classList.remove('hidden');
+        btnList.className = "px-3.5 sm:px-4 py-2 rounded-lg font-bold bg-[#007E8A] text-white shadow transition";
+        fetchBookingsList();
+      } else if (tab === 'settings') {
+        settingsTab.classList.remove('hidden');
+        btnSettings.className = "px-3 sm:px-4 py-2 rounded-lg font-bold bg-amber-500 text-brand-black shadow transition flex items-center";
+        renderSettingsWeeks();
+      }
+    }
+
+    // 渲染小組下拉名冊 (按牧區分類)
+    function initGroupsDropdown() {
+      const zones = {};
+      DEFAULT_GROUPS.forEach(fullName => {
+        const match = fullName.match(/^[A-Z0-9]+\.([^-]+)-(.+)$/);
+        const zoneName = match && match[1] ? match[1] : "社青小組";
+        if (!zones[zoneName]) zones[zoneName] = [];
+        zones[zoneName].push(fullName);
+      });
+
+      const select = document.getElementById('groupSelect');
+      select.innerHTML = '<option value="">-- 請選擇您的小組 --</option>';
+
+      Object.keys(zones).forEach(zone => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = zone;
+        zones[zone].forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item;
+          opt.textContent = item;
+          optgroup.appendChild(opt);
+        });
+        select.appendChild(optgroup);
+      });
+    }
+
+    // 渲染登記表單的週次
+    function renderBookingWeeks() {
+      const container = document.getElementById('dynamicWeeksContainer');
+      const announcementBox = document.getElementById('announcementList');
+
+      container.innerHTML = "";
+      announcementBox.innerHTML = "";
+
+      monthWeeksConfig.forEach(w => {
+        const noticeEl = document.createElement('p');
+        noticeEl.innerHTML = `• <strong>${w.title}</strong>：${w.isPaused ? '<span class="text-amber-400 font-semibold">【小組暫停】</span>' : '<span class="text-[#00A3B4]">【正常聚會】</span>'} ${w.reason}`;
+        announcementBox.appendChild(noticeEl);
+
+        const weekCard = document.createElement('div');
+        weekCard.className = "p-4 rounded-xl bg-[#161924] border border-brand-border space-y-2.5";
+        weekCard.innerHTML = `
+          <div class="flex items-center justify-between text-xs lg:text-sm">
+            <span class="font-bold text-white">${w.title}</span>
+            <span class="${w.isPaused ? 'text-amber-400 bg-amber-400/10 border-amber-400/20' : 'text-[#00A3B4] bg-[#007E8A]/10 border-[#007E8A]/30'} px-2.5 py-0.5 rounded-full border text-[11px] lg:text-xs">
+              ${w.isPaused ? '公休週' : '小組正常週'}
+            </span>
+          </div>
+          <div class="text-[11px] lg:text-xs text-brand-muted">${w.reason}</div>
+          <select id="week_${w.date.replace('/', '')}" class="w-full bg-[#11131B] border border-brand-border rounded-lg px-3 py-2 text-xs lg:text-sm text-slate-200 focus:outline-none">
+            ${w.isPaused ? `
+              <option value="暫停聚會" selected>暫停聚會（小組配合休會）</option>
+              <option value="正常聚會">自辦聚會 / 例外申請借場地</option>
+            ` : `
+              <option value="正常聚會" selected>正常聚會（使用固定場地）</option>
+              <option value="暫停聚會">小組休會一次（釋出場地）</option>
+              <option value="聯合聚會">與其他小組聯合</option>
+              <option value="申請調動">需更換其他空間（備註說明）</option>
+            `}
+          </select>
+        `;
+        container.appendChild(weekCard);
+      });
+    }
+
+    // 渲染公休設定面板
+    function renderSettingsWeeks() {
+      const container = document.getElementById('settingsWeeksList');
+      container.innerHTML = "";
+
+      monthWeeksConfig.forEach((w, idx) => {
+        const item = document.createElement('div');
+        item.className = "p-4 rounded-xl bg-[#161924] border border-brand-border space-y-3";
+        item.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm lg:text-base text-white">${w.title}</span>
+            <label class="flex items-center space-x-2 text-xs lg:text-sm cursor-pointer">
+              <input type="checkbox" id="cfg_pause_${idx}" ${w.isPaused ? 'checked' : ''} class="w-4 h-4 text-amber-500 rounded focus:ring-0">
+              <span class="text-amber-300 font-semibold">此週小組暫停</span>
+            </label>
+          </div>
+          <div>
+            <label class="block text-[11px] lg:text-xs text-brand-muted mb-1">狀況說明 / 官方原因：</label>
+            <input type="text" id="cfg_reason_${idx}" value="${w.reason}" class="w-full bg-[#11131B] border border-brand-border rounded-lg px-3 py-2 text-xs lg:text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    // 儲存週次設定
+    async function saveMonthSettings() {
+      monthWeeksConfig.forEach((w, idx) => {
+        w.isPaused = document.getElementById(`cfg_pause_${idx}`).checked;
+        w.reason = document.getElementById(`cfg_reason_${idx}`).value;
+      });
+
+      if (db) {
+        try {
+          await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).set({
+            month: CURRENT_MONTH,
+            weeks: monthWeeksConfig,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (e) {
+          console.error("設定儲存至 Firestore 失敗:", e);
+        }
+      }
+
+      alert("【公休設定已更新】\n11 月週次狀態與說明已成功儲存！");
+      renderBookingWeeks();
+      switchTab('form');
+    }
+
+    // 載入雲端公休設定
+    async function loadCloudMonthSettings() {
+      if (!db) return;
+      try {
+        const doc = await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).get();
+        if (doc.exists && doc.data().weeks) {
+          monthWeeksConfig = doc.data().weeks;
+          renderBookingWeeks();
+        }
+      } catch (e) {
+        console.warn("使用本機預設 11 月設定");
+      }
+    }
+
+    // 小組選取連動 (讀取該組先前紀錄)
+    function handleGroupChange() {
+      const groupId = document.getElementById('groupSelect').value;
+      if (groupId && db) {
+        db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).get().then(doc => {
+          if (doc.exists) {
+            const data = doc.data();
+            if (data.weeks) {
+              monthWeeksConfig.forEach(w => {
+                const el = document.getElementById(`week_${w.date.replace('/', '')}`);
+                if (el && data.weeks[w.date]) el.value = data.weeks[w.date];
+              });
+            }
+            if (data.timeSlot) {
+              const r = document.querySelector(`input[name="timeSlot"][value="${data.timeSlot}"]`);
+              if (r) r.checked = true;
+            }
+            document.getElementById('bookingNote').value = data.note || "";
+          }
+        });
+      }
+    }
+
+    // 提交登記
+    async function submitBooking() {
+      const groupId = document.getElementById('groupSelect').value;
+      if (!groupId) {
+        alert("請先選擇所屬小組！");
+        return;
+      }
+
+      const selectedTime = document.querySelector('input[name="timeSlot"]:checked').value;
+      const note = document.getElementById('bookingNote').value;
+      const weeks = {};
+      monthWeeksConfig.forEach(w => {
+        const key = w.date.replace('/', '');
+        weeks[w.date] = document.getElementById(`week_${key}`).value;
+      });
+
+      const payload = {
+        month: CURRENT_MONTH,
+        groupId: groupId,
+        timeSlot: selectedTime,
+        weeks: weeks,
+        note: note,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      const btn = document.getElementById('submitBtn');
+      const btnText = document.getElementById('submitBtnText');
+      btn.disabled = true;
+      btnText.innerText = "儲存中...";
+
+      try {
+        if (db) {
+          await db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).set(payload, { merge: true });
+        } else {
+          await new Promise(r => setTimeout(r, 600));
+        }
+        alert(`【登記完成】\n已成功更新「${groupId}」的 11 月聚會狀況！`);
+        switchTab('list');
+      } catch (err) {
+        console.error(err);
+        alert("儲存失敗，請檢查網路連線或 Firebase 權限。");
+      } finally {
+        btn.disabled = false;
+        btnText.innerText = "確認送出 11 月登記";
+      }
+    }
+
+    // 讀取查詢清單
+    async function fetchBookingsList() {
+      const container = document.getElementById('bookingCardsContainer');
+      container.innerHTML = '<div class="p-8 text-center text-xs lg:text-base text-brand-muted bg-brand-surface rounded-2xl border border-brand-border">載入中...</div>';
+
+      if (!db) {
+        cachedBookings = [
+          { groupId: "CA102.璟佑牧區-祐嘉小組", timeSlot: "週六晚上 8:00~9:30", weeks: { "11/07": "正常聚會", "11/14": "正常聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "無特殊調動" },
+          { groupId: "CA301.漢威牧區-建宇小組", timeSlot: "週六晚上 8:00~9:30", weeks: { "11/07": "正常聚會", "11/14": "聯合聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "11/14 與東諺組聯合，使用大場地" }
+        ];
+        renderBookings(cachedBookings);
+        return;
+      }
+
+      try {
+        const snapshot = await db.collection("venue_bookings").where("month", "==", CURRENT_MONTH).get();
+        cachedBookings = [];
+        snapshot.forEach(doc => cachedBookings.push(doc.data()));
+        renderBookings(cachedBookings);
+      } catch (err) {
+        container.innerHTML = `<div class="p-8 text-center text-xs lg:text-base text-rose-400 bg-brand-surface rounded-2xl border border-brand-border">讀取失敗：${err.message}</div>`;
+      }
+    }
+
+    // 渲染查詢卡片
+    function renderBookings(list) {
+      const container = document.getElementById('bookingCardsContainer');
+      document.getElementById('submissionCount').innerText = `已登記: ${list.length} / 33 組`;
+
+      if (list.length === 0) {
+        container.innerHTML = '<div class="p-8 text-center text-xs lg:text-base text-brand-muted bg-brand-surface rounded-2xl border border-brand-border">目前尚無 11 月登記資料。</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(item => `
+        <div class="p-5 lg:p-6 rounded-2xl bg-brand-surface border border-brand-border space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-brand-border/60 pb-3">
+            <div>
+              <h3 class="text-sm lg:text-lg font-bold text-white">${item.groupId}</h3>
+              <p class="text-xs lg:text-sm text-brand-muted mt-0.5">${item.timeSlot || '週六晚上'}</p>
+            </div>
+            <span class="inline-flex self-start sm:self-auto text-xs px-3 py-1 rounded-full bg-[#007E8A]/10 text-[#00A3B4] border border-[#007E8A]/30 font-semibold">
+              已確認
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs lg:text-sm">
+            ${monthWeeksConfig.map(w => `
+              <div class="p-2.5 rounded-xl bg-[#161924] border border-brand-border/40">
+                <span class="block text-[11px] lg:text-xs text-brand-muted">${w.date}</span>
+                <span class="font-semibold ${item.weeks && item.weeks[w.date] === '正常聚會' ? 'text-[#00A3B4]' : 'text-amber-400'}">
+                  ${item.weeks ? item.weeks[w.date] : '-'}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+
+          ${item.note ? `
+            <div class="text-xs lg:text-sm text-amber-200/90 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20">
+              <span class="font-bold text-amber-300">備註：</span>${item.note}
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function filterBookings() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = cachedBookings.filter(b => b.groupId.toLowerCase().includes(q) || (b.note && b.note.toLowerCase().includes(q)));
+      renderBookings(filtered);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initGroupsDropdown();
+      renderBookingWeeks();
+      loadCloudMonthSettings();
+    });
+  </script>
+</body>
+</html>
