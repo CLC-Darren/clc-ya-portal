@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CLC YA Portal | 社青入口</title>
 
-  <!-- PWA 手機獨立 App 設定 -->
+  <!-- PWA 設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CLC YA">
@@ -16,14 +16,9 @@
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- 字體：Plus Jakarta Sans & Noto Sans TC -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
@@ -31,134 +26,55 @@
           },
           colors: {
             brand: {
-              black: '#090A0F',
               teal: '#007E8A',
               tealHover: '#006C77',
-              border: 'rgba(255, 255, 255, 0.08)',
-              borderHover: 'rgba(255, 255, 255, 0.22)',
-              muted: '#8A92A6',
+              tealLight: '#E6FFFA',
             }
           }
         }
       }
     }
   </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
   <style>
-    /* 電腦端整體字級放大設定 */
     html { font-size: 16px; }
-    @media (min-width: 1024px) {
-      html { font-size: 20px; }
-    }
+    @media (min-width: 1024px) { html { font-size: 19px; } }
     body {
-      background-color: #090A0F;
-      background-image: 
-        radial-gradient(circle at 50% 0%, rgba(0, 126, 138, 0.12) 0px, transparent 65%);
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.3s ease, color 0.3s ease;
     }
   </style>
+
+  <script>
+    if (localStorage.getItem('theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
 </head>
-<body class="text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
+<body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
   <!-- 頂部導航列 -->
-  <header class="border-b border-brand-border backdrop-blur-xl bg-brand-black/60 sticky top-0 z-40">
+  <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-6 h-18 lg:h-22 flex items-center justify-between">
       
-      <div class="flex items-center space-x-4">
+      <div class="flex items-center space-x-3.5">
         <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
           CLC YA
         </div>
-        <div class="h-5 w-px bg-brand-border"></div>
-        <span class="text-xs lg:text-sm tracking-widest uppercase font-semibold text-brand-muted">
+        <div class="h-5 w-px bg-slate-300 dark:bg-white/10"></div>
+        <span class="text-xs lg:text-sm tracking-widest uppercase font-semibold text-slate-500 dark:text-[#8A92A6]">
           Young Adults Hub
         </span>
       </div>
 
-      <!-- 手機安裝 App 捷徑按鈕 -->
-      <button id="installAppBtn" onclick="triggerPwaInstall()" class="inline-flex items-center px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 border border-brand-border text-xs lg:text-sm font-medium transition active:scale-95">
-        <span class="mr-2">📲</span> 加到手機桌面
-      </button>
-
-    </div>
-  </header>
-
-  <!-- 主視覺核心區 -->
-  <main class="max-w-4xl w-full mx-auto px-6 py-20 lg:py-32 flex-1 flex flex-col justify-center items-center text-center">
-    
-    <div class="max-w-2xl mx-auto w-full space-y-8 lg:space-y-10">
-      
-      <div class="space-y-4 lg:space-y-6">
-        <p class="text-xs lg:text-sm font-semibold tracking-[0.3em] text-[#00A3B4] uppercase">
-          Leader Operations & Space
-        </p>
-        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
-          社青小組調配系統
-        </h1>
-        <p class="text-base lg:text-xl text-brand-muted font-normal leading-relaxed max-w-lg mx-auto">
-          CLC Young Adults 專屬服務通道。預設固定排程，僅需確認各週狀態與場地異動。
-        </p>
-      </div>
-
-      <!-- 核心按鈕：直連獨立的 venue.html -->
-      <div class="pt-6 flex flex-col items-center">
-        <a href="venue.html" 
-           class="group relative inline-flex items-center justify-center px-10 py-5 w-full sm:w-auto min-w-[320px] text-base lg:text-xl font-bold tracking-wide text-white bg-[#007E8A] hover:bg-[#006C77] rounded-full shadow-2xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98]">
-          <span class="mr-3">進入週六小組登記</span>
-          <svg class="w-5 h-5 lg:w-6 lg:h-6 text-white/80 group-hover:translate-x-1.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-          </svg>
-        </a>
-
-        <!-- 輔助資訊標籤 -->
-        <div class="mt-6 flex items-center space-x-6 text-xs lg:text-sm text-brand-muted">
-          <span>• 33 個社青小組名冊</span>
-          <span>• 支援登記與線上即時查詢</span>
-        </div>
-      </div>
-
-    </div>
-
-  </main>
-
-  <!-- 底部版權 -->
-  <footer class="border-t border-brand-border py-6 lg:py-8 text-center text-xs lg:text-sm text-brand-muted">
-    <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
-  </footer>
-
-  <!-- 註冊 Service Worker 與 PWA 安裝邏輯 -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').then((reg) => {
-          console.log('CLC YA Service Worker 註冊成功:', reg.scope);
-        }).catch((err) => {
-          console.warn('Service Worker 註冊失敗:', err);
-        });
-      });
-    }
-
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      const btn = document.getElementById('installAppBtn');
-      btn.classList.add('bg-[#007E8A]/20', 'border-[#007E8A]/40', 'text-teal-300');
-    });
-
-    function triggerPwaInstall() {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        deferredPrompt.userChoice.then((choiceResult) => {
-          if (choiceResult.outcome === 'accepted') {
-            document.getElementById('installAppBtn').classList.add('hidden');
-          }
-          deferredPrompt = null;
-        });
-      } else {
-        alert("【將 CLC YA 安裝到手機】\n\n• Android (Chrome)：\n點擊瀏覽器右上角選單（三個點）> 點選「安裝應用程式」。\n\n• iPhone (Safari)：\n點擊底部「分享按鈕（向上箭頭）」> 點選「加入主畫面」。");
-      }
-    }
-  </script>
-
-</body>
-</html>
+      <!-- 右側：切換深淺模式 + 手機加到桌面 -->
+      <div class="flex items-center space-x-2.5">
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-7
