@@ -39,13 +39,13 @@
   </script>
   <style>
     html { font-size: 16px; }
-    @media (min-width: 1024px) { html { font-size: 17px; } }
+    @media (min-width: 1024px) { html { font-size: 18px; } }
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
     
-    /* 總表專用凍結窗格與表格排版 */
+    /* 總表專用凍結窗格 */
     .matrix-table-container {
       max-height: 75vh;
       overflow: auto;
@@ -56,36 +56,35 @@
       border-collapse: separate;
       border-spacing: 0;
       text-align: center;
-      min-width: 1100px;
+      min-width: 980px;
     }
     .matrix-table th, .matrix-table td {
       border-right: 1px solid rgba(255,255,255,0.08);
       border-bottom: 1px solid rgba(255,255,255,0.08);
-      padding: 0.75rem 0.5rem;
+      padding: 0.75rem 0.6rem;
     }
-    .dark .matrix-table th { background-color: #161924; color: #E2E8F0; }
     .matrix-table th {
+      background-color: #161924;
+      color: #E2E8F0;
       position: sticky;
       top: 0;
       z-index: 10;
       font-weight: 700;
     }
-
-    /* 凍結前兩欄（空間與清潔公約） */
     .matrix-table th.sticky-col, .matrix-table td.sticky-col {
       position: sticky;
       z-index: 5;
+      background-color: #11131B;
     }
-    .dark .matrix-table td.sticky-col { background-color: #11131B; }
-    .matrix-table th.sticky-col:nth-child(1), .matrix-table td.sticky-col:nth-child(1) { left: 0; min-width: 130px; }
-    .matrix-table th.sticky-col:nth-child(2), .matrix-table td.sticky-col:nth-child(2) { left: 130px; min-width: 220px; text-align: left; }
-    .matrix-table th.sticky-col { z-index: 20; }
+    .matrix-table th.sticky-col:nth-child(1), .matrix-table td.sticky-col:nth-child(1) { left: 0; min-width: 140px; }
+    .matrix-table th.sticky-col:nth-child(2), .matrix-table td.sticky-col:nth-child(2) { left: 140px; min-width: 220px; text-align: left; }
+    .matrix-table th.sticky-col { z-index: 20; background-color: #161924; }
 
     /* 狀態配色 */
-    .cell-normal { color: #E2E8F0; font-weight: 500; }
+    .cell-normal { color: #F1F5F9; font-weight: 600; }
     .cell-na { color: #475569; font-style: italic; }
-    .cell-changed { background-color: rgba(34, 197, 94, 0.2); color: #4ADE80; font-weight: bold; border-radius: 0.375rem; }
-    .cell-garbage { background-color: rgba(234, 179, 8, 0.2); color: #FBBF24; font-weight: bold; border-radius: 0.375rem; }
+    .cell-changed { background-color: rgba(34, 197, 94, 0.18); color: #4ADE80; font-weight: bold; border-radius: 0.375rem; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .cell-garbage { background-color: rgba(234, 179, 8, 0.18); color: #FBBF24; font-weight: bold; border-radius: 0.375rem; border: 1px solid rgba(234, 179, 8, 0.3); }
     .cell-paused { color: #F87171; font-weight: 800; letter-spacing: 0.35rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.8; }
   </style>
 
@@ -97,7 +96,7 @@
     }
   </script>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between">
+<body class="bg-brand-black text-slate-100 min-h-screen flex flex-col justify-between">
 
   <!-- 頂部功能列 -->
   <header class="border-b border-brand-border backdrop-blur-xl bg-brand-black/80 sticky top-0 z-40">
@@ -110,7 +109,7 @@
 
       <div class="flex items-center space-x-2.5">
         <a href="signup.html" class="px-3.5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs lg:text-sm font-bold shadow-md transition">
-          📝 我要登記
+          📝 小組登記
         </a>
         <button onclick="toggleSettingsModal(true)" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs lg:text-sm font-semibold transition">
           ⚙️ 公休管理
@@ -121,36 +120,53 @@
   </header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-[1500px] w-full mx-auto px-4 sm:px-6 py-6 lg:py-8 flex-1 space-y-4">
+  <main class="max-w-[1500px] w-full mx-auto px-4 sm:px-6 py-6 lg:py-8 flex-1 space-y-6">
     
-    <!-- 標題與圖例說明 -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-brand-surface border border-brand-border p-4 lg:p-5 rounded-2xl">
-      <div>
-        <h1 class="text-base lg:text-xl font-bold text-white tracking-wide">社青江翠小組場地分配總表 (週六晚上)</h1>
-        <p class="text-xs text-brand-muted mt-1 flex items-center space-x-4">
-          <span><span class="inline-block w-3 h-3 bg-[rgba(234,179,8,0.2)] border border-[#FBBF24] rounded-sm align-middle mr-1"></span> 當週倒垃圾 (弟兄小組輪流)</span>
-          <span><span class="inline-block w-3 h-3 bg-[rgba(34,197,94,0.2)] border border-[#4ADE80] rounded-sm align-middle mr-1"></span> 場地異動申請</span>
-        </p>
-      </div>
-      <div class="flex items-center space-x-3">
-        <button onclick="fetchMatrixData()" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition flex items-center">
-          ↻ 重新整理總表
+    <!-- 頂部第一層 TAB：空間切換（教會 vs 副堂） -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-brand-border/60 pb-4">
+      
+      <!-- 教會 / 副堂 切換器 -->
+      <div class="flex p-1 bg-[#161924] border border-brand-border rounded-2xl w-full sm:w-auto">
+        <button id="btnLocChurch" onclick="switchLocation('church')" class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-bold bg-[#007E8A] text-white shadow-lg transition">
+          ⛪ 教會本堂
+        </button>
+        <button id="btnLocAnnex" onclick="switchLocation('annex')" class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-medium text-brand-muted hover:text-white transition">
+          🏠 文化路副堂
         </button>
       </div>
+
+      <!-- 說明圖例 -->
+      <div class="text-xs text-brand-muted flex flex-wrap items-center gap-3">
+        <span><span class="inline-block w-3 h-3 bg-[rgba(234,179,8,0.2)] border border-[#FBBF24] rounded-sm align-middle mr-1"></span> 倒垃圾小組輪值</span>
+        <span><span class="inline-block w-3 h-3 bg-[rgba(34,197,94,0.2)] border border-[#4ADE80] rounded-sm align-middle mr-1"></span> 場地異動申請</span>
+      </div>
+
     </div>
 
-    <!-- 矩陣總表容器 -->
-    <div class="matrix-table-container bg-[#11131B] border border-brand-border shadow-2xl">
-      <table class="matrix-table text-xs lg:text-sm" id="matrixTable">
-        <thead>
-          <tr id="matrixHeader">
-            <!-- JS 動態生成 X 軸日期表頭 -->
-          </tr>
-        </thead>
-        <tbody id="matrixBody">
-          <!-- JS 動態生成 Y 軸空間與分配狀態 -->
-        </tbody>
-      </table>
+    <!-- 空間內部：左邊標題 + 右邊「聚會日期選項 Tab」列 -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-brand-surface border border-brand-border p-4 lg:p-5 rounded-2xl">
+      
+      <!-- 當前空間區域標題 -->
+      <div>
+        <h2 id="currentLocationTitle" class="text-base lg:text-xl font-bold text-white tracking-wide">
+          教會本堂場地分配 (週六晚上)
+        </h2>
+        <p id="currentLocationSubtitle" class="text-xs text-brand-muted mt-0.5">
+          左側為空間與清潔公約，右側可點選各週查看或切換四週總覽
+        </p>
+      </div>
+
+      <!-- 右邊：當週聚會日期的選項 Tab（未展開前即有不同顏色辨別暫停） -->
+      <div id="weekTabsContainer" class="flex flex-wrap items-center gap-2">
+        <!-- JS 動態生成日期按鈕，公休週預設以紅底紅字標記 -->
+      </div>
+
+    </div>
+
+    <!-- 視圖呈現容器 -->
+    <div id="viewDisplayArea">
+      <!-- 模式 A：單週檢視模式（左邊空間 + 右邊小組格子） -->
+      <!-- 模式 B：四週總覽模式（矩陣大表格） -->
     </div>
 
   </main>
@@ -159,8 +175,8 @@
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & Firestore.</p>
   </footer>
 
-  <!-- 公休管理彈窗 Modal -->
-  <div id="settingsModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <!-- 公休管理彈窗 -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-brand-surface border border-brand-border rounded-2xl max-w-lg w-full p-6 space-y-5">
       <div class="flex items-center justify-between border-b border-brand-border pb-3">
         <h3 class="text-base font-bold text-white">⚙️ 調整 11 月週次公休狀態</h3>
@@ -175,47 +191,55 @@
   </div>
 
   <script>
-    // =========================================
-    // 空間名冊 (完整對照 Google 試算表結構)
-    // =========================================
-    const VENUES = [
-      { category: "文化路副堂", name: "沙發區(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { category: "文化路副堂", name: "沙發區(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { category: "文化路副堂", name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { category: "文化路副堂", name: "教室(後)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { category: "文化路副堂", name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { category: "文化路副堂", name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔" },
-      { category: "文化路副堂", name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { category: "幼幼教室", name: "舞蹈教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
-      { category: "圖書室", name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台、空地清潔，掃+拖" },
-      { category: "親子室(大)", name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對面牆擺好\n3. 桌子要上講台擺好\n4. 主會堂後方走廊，掃+拖" },
-      { category: "親子室(小)", name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖" },
-      { category: "講員休息室", name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室場地恢復打掃\n2. 茶水間整理(垃圾筒清空)\n3. 餐廳旁前方女廁清潔" },
-      { category: "交誼廳", name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主會堂右側走廊，掃+拖" },
-      { category: "兒主教室(前)", name: "兒主教室(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾筒垃圾集中到餐廳前垃圾筒" },
-      { category: "兒主教室(後)", name: "兒主教室(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔" },
-      { category: "小組長辦公室", name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖" },
-      { category: "主會堂", name: "左側音控台前", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜" },
-      { category: "主會堂", name: "後段前區", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳前方男廁清潔" },
-      { category: "大倉庫", name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面清潔用抹布擦\n3. 地面掃與拖地" },
-      { category: "餐廳", name: "餐廳", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦\n4. 地面掃與拖地\n5. 吧檯洗手槽濾網清潔" }
+    // ==========================================
+    // 1. 空間名冊：分離「教會本堂」與「文化路副堂」
+    // ==========================================
+    const VENUES_CHURCH = [
+      { name: "幼幼教室(舞蹈教室)", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
+      { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台、空地清潔，掃+拖" },
+      { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對面牆擺好\n3. 桌子要上講台擺好\n4. 主會堂後方走廊，掃+拖" },
+      { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖" },
+      { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室場地恢復打掃\n2. 茶水間整理(垃圾筒清空)\n3. 餐廳旁前方女廁清潔" },
+      { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主會堂右側走廊，掃+拖" },
+      { name: "兒主教室(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾筒垃圾集中到餐廳前垃圾筒" },
+      { name: "兒主教室(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔" },
+      { name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖" },
+      { name: "主會堂(左側音控台前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜" },
+      { name: "主會堂(後段前區)", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳前方男廁清潔" },
+      { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面清潔用抹布擦\n3. 地面掃與拖地" },
+      { name: "餐廳", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦\n4. 地面掃與拖地\n5. 吧檯洗手槽濾網清潔" }
+    ];
+
+    const VENUES_ANNEX = [
+      { name: "沙發區(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { name: "沙發區(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { name: "教室(後)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+      { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔" },
+      { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
     ];
 
     const CURRENT_MONTH = "2026-11";
 
+    // 11 月週次（11/14 預設公休，Tab 預設帶有紅底辨識）
     let monthWeeksConfig = [
-      { date: "11/07", title: "11月7日", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/14", title: "11月14日", isPaused: true, reason: "受洗禮拜\n\n小組暫停" },
-      { date: "11/21", title: "11月21日", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/28", title: "11月28日", isPaused: false, reason: "小組正常聚會" }
+      { date: "11/07", title: "11/07 (六)", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/14", title: "11/14 (六)", isPaused: true, reason: "受洗禮拜 小組暫停" },
+      { date: "11/21", title: "11/21 (六)", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/28", title: "11/28 (六)", isPaused: false, reason: "小組正常聚會" }
     ];
 
-    // 當週倒垃圾輪替設定 (黃底標記)
+    // 倒垃圾小組輪值（黃底標示）
     const GARBAGE_DUTY = {
       "11/07": "佳翰小組",
       "11/21": "建宇小組",
       "11/28": "忠雄小組"
     };
+
+    // 當前選取狀態
+    let activeLocation = 'church'; // 'church' 或 'annex'
+    let activeWeekKey = '11/07';   // '11/07', '11/14', '11/21', '11/28' 或 'all' (四週總覽)
 
     const firebaseConfig = {
       apiKey: "YOUR_API_KEY", authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
@@ -234,6 +258,242 @@
       console.warn("展示模式運行中");
     }
 
+    // ==========================================
+    // 2. 切換第一層 TAB：教會本堂 VS 文化路副堂
+    // ==========================================
+    function switchLocation(loc) {
+      activeLocation = loc;
+      const btnChurch = document.getElementById('btnLocChurch');
+      const btnAnnex = document.getElementById('btnLocAnnex');
+      const title = document.getElementById('currentLocationTitle');
+
+      if (loc === 'church') {
+        btnChurch.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-bold bg-[#007E8A] text-white shadow-lg transition";
+        btnAnnex.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-medium text-brand-muted hover:text-white transition";
+        title.innerText = "教會本堂場地分配 (週六晚上)";
+      } else {
+        btnAnnex.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-bold bg-[#007E8A] text-white shadow-lg transition";
+        btnChurch.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-medium text-brand-muted hover:text-white transition";
+        title.innerText = "文化路副堂場地分配 (週六晚上)";
+      }
+
+      renderContent();
+    }
+
+    // ==========================================
+    // 3. 渲染右側週次選項 TAB 列（公休預先不同顏色標記）
+    // ==========================================
+    function renderWeekTabs() {
+      const container = document.getElementById('weekTabsContainer');
+      container.innerHTML = "";
+
+      // 各週次 Tab
+      monthWeeksConfig.forEach(w => {
+        const btn = document.createElement('button');
+        const isSelected = activeWeekKey === w.date;
+
+        if (w.isPaused) {
+          // ★ 關鍵：暫停週一開始就以紅/玫瑰色高亮，不用展開前就知道暫停 ★
+          btn.className = isSelected 
+            ? "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-bold bg-rose-600 text-white shadow-md border border-rose-500 transition flex items-center"
+            : "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/40 hover:bg-rose-500/25 transition flex items-center";
+          btn.innerHTML = `<span class="mr-1">🛑</span> ${w.title} <span class="ml-1 text-[10px] bg-rose-900/60 px-1.5 py-0.2 rounded">暫停</span>`;
+        } else {
+          // 正常週
+          btn.className = isSelected
+            ? "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-bold bg-[#007E8A] text-white shadow-md transition"
+            : "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-brand-border transition";
+          btn.innerText = w.title;
+        }
+
+        btn.onclick = () => {
+          activeWeekKey = w.date;
+          renderWeekTabs();
+          renderContent();
+        };
+        container.appendChild(btn);
+      });
+
+      // 四週總覽 Tab
+      const btnAll = document.createElement('button');
+      const isAllSelected = activeWeekKey === 'all';
+      btnAll.className = isAllSelected
+        ? "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-bold bg-indigo-600 text-white shadow-md transition flex items-center"
+        : "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 transition flex items-center";
+      btnAll.innerHTML = `<span class="mr-1">🗓️</span> 四週總覽`;
+      btnAll.onclick = () => {
+        activeWeekKey = 'all';
+        renderWeekTabs();
+        renderContent();
+      };
+      container.appendChild(btnAll);
+    }
+
+    // ==========================================
+    // 4. 核心渲染：左邊空間 + 右邊當週格子 / 四週總覽
+    // ==========================================
+    function renderContent() {
+      const displayArea = document.getElementById('viewDisplayArea');
+      const venuesList = (activeLocation === 'church') ? VENUES_CHURCH : VENUES_ANNEX;
+
+      // 情況 A：四週總覽模式（Matrix）
+      if (activeWeekKey === 'all') {
+        renderFullMatrix(displayArea, venuesList);
+        return;
+      }
+
+      // 情況 B：單週檢視模式
+      const currentWeekConfig = monthWeeksConfig.find(w => w.date === activeWeekKey);
+      
+      // 判斷該週是否暫停
+      if (currentWeekConfig && currentWeekConfig.isPaused) {
+        // ★ 當週是暫停：展開即顯示鮮明暫停橫幅與說明 ★
+        displayArea.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-6 lg:p-8 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-center space-y-2">
+              <span class="inline-block text-2xl">🛑</span>
+              <h3 class="text-lg lg:text-2xl font-black text-rose-400 tracking-wide">${currentWeekConfig.title} 小組暫停一次</h3>
+              <p class="text-xs lg:text-sm text-rose-200/80 max-w-lg mx-auto leading-relaxed">
+                原因：${currentWeekConfig.reason}。當週全教會場地不進行常態排程借用。
+              </p>
+            </div>
+
+            <!-- 空間列表仍可檢視，但右側一致標記暫停 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 opacity-60">
+              ${venuesList.map(v => `
+                <div class="p-4 rounded-xl bg-brand-surface border border-brand-border flex items-center justify-between">
+                  <div>
+                    <h4 class="text-sm font-bold text-white">${v.name}</h4>
+                    <p class="text-[11px] text-brand-muted whitespace-pre-line mt-1">${v.clean.split('\n')[0]}</p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-400 text-xs font-semibold">
+                    暫停使用
+                  </span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 正常週：左側空間規範 + 右側小組格子
+      displayArea.innerHTML = `
+        <div class="grid grid-cols-1 gap-3">
+          ${venuesList.map(v => {
+            // 計算該空間在此週分配的小組
+            let assignedGroup = v.defaultGroup || "n/a";
+            let isGarbage = (GARBAGE_DUTY[activeWeekKey] === v.defaultGroup);
+            let isChanged = false;
+
+            // 比對 Firestore 登記紀錄
+            cloudBookings.forEach(b => {
+              const shortName = b.groupId.split('-').pop();
+              const weekStatus = b.weeks && b.weeks[activeWeekKey];
+
+              if (shortName === v.defaultGroup && weekStatus === "暫停聚會") {
+                assignedGroup = "n/a (小組休會釋出)";
+              }
+              if (b.note && b.note.includes(v.name) && weekStatus === "申請調動") {
+                assignedGroup = shortName;
+                isChanged = true;
+              }
+            });
+
+            return `
+              <div class="p-4 lg:p-5 rounded-2xl bg-brand-surface border border-brand-border flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-brand-border/80 transition">
+                <!-- 左邊：空間與清潔規範 -->
+                <div class="md:w-3/5 space-y-1">
+                  <div class="flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full ${assignedGroup !== 'n/a' ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+                    <h4 class="text-sm lg:text-base font-bold text-white">${v.name}</h4>
+                  </div>
+                  <div class="text-xs text-slate-400 whitespace-pre-line pl-4 leading-relaxed">
+                    ${v.clean}
+                  </div>
+                </div>
+
+                <!-- 右邊：該週小組格子 -->
+                <div class="md:w-2/5 flex items-center justify-start md:justify-end">
+                  <div class="w-full md:w-auto text-left md:text-right p-3 rounded-xl ${
+                    isChanged ? 'cell-changed' : 
+                    isGarbage ? 'cell-garbage' : 
+                    (assignedGroup !== 'n/a' ? 'bg-[#161924] border border-brand-border' : 'bg-black/30 text-slate-500')
+                  }">
+                    <div class="text-xs font-bold ${assignedGroup !== 'n/a' ? 'text-white' : 'text-slate-500'}">
+                      ${assignedGroup}
+                    </div>
+                    ${isGarbage ? `<div class="text-[10px] text-amber-300 font-semibold mt-0.5">*倒垃圾至B5</div>` : ''}
+                    ${isChanged ? `<div class="text-[10px] text-emerald-300 font-semibold mt-0.5">#場地調動</div>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // 四週總覽矩陣表格
+    function renderFullMatrix(container, venuesList) {
+      container.innerHTML = `
+        <div class="matrix-table-container bg-[#11131B] border border-brand-border shadow-2xl">
+          <table class="matrix-table text-xs lg:text-sm">
+            <thead>
+              <tr>
+                <th class="sticky-col">空間名稱</th>
+                <th class="sticky-col">打掃與公約說明</th>
+                ${monthWeeksConfig.map(w => `
+                  <th class="${w.isPaused ? 'bg-rose-950/40 text-rose-300' : ''}">
+                    ${w.title} ${w.isPaused ? '<span class="text-[10px] block text-rose-400">🛑 暫停</span>' : ''}
+                  </th>
+                `).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${venuesList.map((v, rowIdx) => `
+                <tr>
+                  <td class="sticky-col font-bold text-slate-200">${v.name}</td>
+                  <td class="sticky-col text-xs text-slate-400 whitespace-pre-line leading-relaxed">${v.clean}</td>
+                  ${monthWeeksConfig.map(w => {
+                    // 若公休週，首列跨行直立顯示紅字
+                    if (w.isPaused) {
+                      if (rowIdx === 0) {
+                        return `<td rowspan="${venuesList.length}" class="bg-[#161924] border-l border-brand-border align-middle">
+                                  <div class="cell-paused">${w.reason}</div>
+                                </td>`;
+                      }
+                      return '';
+                    }
+
+                    let cellName = v.defaultGroup || "n/a";
+                    let isGarbage = (GARBAGE_DUTY[w.date] === v.defaultGroup);
+                    let isChanged = false;
+
+                    cloudBookings.forEach(b => {
+                      const shortName = b.groupId.split('-').pop();
+                      const weekStatus = b.weeks && b.weeks[w.date];
+                      if (shortName === v.defaultGroup && weekStatus === "暫停聚會") cellName = "n/a";
+                      if (b.note && b.note.includes(v.name) && weekStatus === "申請調動") {
+                        cellName = shortName;
+                        isChanged = true;
+                      }
+                    });
+
+                    let style = isChanged ? 'cell-changed' : (isGarbage ? 'cell-garbage' : (cellName !== 'n/a' ? 'cell-normal' : 'cell-na'));
+                    return `<td><div class="inline-block px-2.5 py-1.5 ${style}">${cellName}${isGarbage ? '<br><span class="text-[10px]">*倒垃圾至B5</span>' : ''}</div></td>`;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 5. 資料拉取與公休設定彈窗
+    // ==========================================
     async function fetchMatrixData() {
       if (db) {
         try {
@@ -244,91 +504,14 @@
           console.error("讀取失敗:", e);
         }
       } else {
+        // 展示資料：建宇小組登記四週正常出席，並調動至兒主教室
         cloudBookings = [
-          { groupId: "CA301.漢威牧區-建宇小組", weeks: { "11/21": "申請調動" }, note: "11/21 借用圖書室" }
+          { groupId: "CA301.漢威牧區-建宇小組", weeks: { "11/07": "正常聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "" }
         ];
       }
-      renderMatrix();
+      renderContent();
     }
 
-    // 核心渲染：矩陣總表 (Matrix)[cite: 6]
-    function renderMatrix() {
-      const headerTr = document.getElementById('matrixHeader');
-      const bodyTbody = document.getElementById('matrixBody');
-      
-      let thHTML = `<th class="sticky-col">教會空間</th><th class="sticky-col">打掃與公約說明</th>`;
-      monthWeeksConfig.forEach(w => {
-        thHTML += `<th>${w.title}</th>`;
-      });
-      headerTr.innerHTML = thHTML;
-
-      let tbodyHTML = "";
-      
-      VENUES.forEach((venue, rowIdx) => {
-        tbodyHTML += `<tr>`;
-        tbodyHTML += `<td class="sticky-col font-semibold text-slate-200">${venue.category}<br><span class="text-xs text-brand-muted">${venue.name}</span></td>`;
-        tbodyHTML += `<td class="sticky-col text-xs text-slate-400 whitespace-pre-line text-left leading-relaxed">${venue.clean}</td>`;
-
-        monthWeeksConfig.forEach((w) => {
-          // 公休週：整行跨列合併 (rowspan)，呈現直式紅字[cite: 6]
-          if (w.isPaused) {
-            if (rowIdx === 0) {
-              tbodyHTML += `<td rowspan="${VENUES.length}" class="bg-[#161924] border-l border-brand-border align-middle">
-                              <div class="cell-paused">${w.reason}</div>
-                            </td>`;
-            }
-            return;
-          }
-
-          let cellContent = "n/a";
-          let cellStyle = "cell-na";
-          let extraTag = "";
-
-          // 1. 預設固定小組
-          if (venue.defaultGroup) {
-            cellContent = venue.defaultGroup;
-            cellStyle = "cell-normal";
-            
-            // 倒垃圾輪值檢查 (黃底標記)[cite: 6]
-            if (GARBAGE_DUTY[w.date] === venue.defaultGroup) {
-              cellStyle = "cell-garbage";
-              extraTag = `<br><span class="text-[10px]">*倒垃圾至B5</span>`;
-            }
-          }
-
-          // 2. 比對 Firestore 登記異動
-          cloudBookings.forEach(b => {
-            const shortName = b.groupId.split('-').pop();
-            const weekStatus = b.weeks && b.weeks[w.date];
-            
-            // 若原小組暫停釋出場地
-            if (shortName === venue.defaultGroup && weekStatus === "暫停聚會") {
-              cellContent = "n/a";
-              cellStyle = "cell-na";
-              extraTag = "";
-            }
-
-            // 若有小組申請調動至此空間 (綠底標記)[cite: 6]
-            if (b.note && b.note.includes(venue.name) && weekStatus === "申請調動") {
-              cellContent = shortName;
-              cellStyle = "cell-changed";
-              extraTag = `<br><span class="text-[10px]">#場地異動</span>`;
-            }
-          });
-
-          tbodyHTML += `<td>
-                          <div class="inline-block px-2.5 py-1.5 ${cellStyle}">
-                            ${cellContent}${extraTag}
-                          </div>
-                        </td>`;
-        });
-        tbodyHTML += `</tr>`;
-      });
-      
-      bodyTbody.innerHTML = tbodyHTML;
-    }
-
-    // 公休管理彈窗控制
     function toggleSettingsModal(open) {
       const modal = document.getElementById('settingsModal');
       if (open) {
@@ -349,8 +532,8 @@
           <div class="flex items-center justify-between">
             <span class="font-bold text-xs text-white">${w.title}</span>
             <label class="flex items-center space-x-1.5 text-xs cursor-pointer">
-              <input type="checkbox" id="modal_pause_${idx}" ${w.isPaused ? 'checked' : ''} class="w-4 h-4 text-amber-500 rounded focus:ring-0">
-              <span class="text-amber-400 font-semibold">小組暫停</span>
+              <input type="checkbox" id="modal_pause_${idx}" ${w.isPaused ? 'checked' : ''} class="w-4 h-4 text-rose-500 rounded focus:ring-0">
+              <span class="text-rose-400 font-semibold">此週小組暫停</span>
             </label>
           </div>
           <input type="text" id="modal_reason_${idx}" value="${w.reason}" class="w-full bg-[#11131B] border border-brand-border rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none">
@@ -373,12 +556,13 @@
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
         } catch (e) {
-          console.error("儲存設定失敗:", e);
+          console.error("儲存失敗:", e);
         }
       }
 
       toggleSettingsModal(false);
-      renderMatrix();
+      renderWeekTabs();
+      renderContent();
     }
 
     async function loadCloudMonthSettings() {
@@ -389,12 +573,13 @@
           monthWeeksConfig = doc.data().weeks;
         }
       } catch (e) {
-        console.warn("載入雲端設定失敗，使用預設。");
+        console.warn("載入設定失敗，使用預設值。");
       }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
       await loadCloudMonthSettings();
+      renderWeekTabs();
       fetchMatrixData();
     });
   </script>
