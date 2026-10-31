@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">CLC YA</title>
+<desc id="desc">Minimal typographic icon for CLC YA, white stacked lettering with a small line on teal.</desc>
+<rect width="512" height="512" fill="#007E8A"/>
+<g fill="#F6F9F7" transform="translate(79.078 239.748) scale(0.085038 -0.085038)"><path d="M768 -24C1132 -24 1396 199 1441 541H1079C1047 383 934 290 774 290C544 290 414 461 414 744C414 1028 545 1200 774 1200C934 1200 1048 1106 1078 947H1441C1397 1289 1132 1514 768 1514C359 1514 52 1231 52 744C52 261 359 -24 768 -24Z" transform="translate(0 0)"/><path d="M96 0H1116V306H456V1490H96Z" transform="translate(1500 0)"/><path d="M768 -24C1132 -24 1396 199 1441 541H1079C1047 383 934 290 774 290C544 290 414 461 414 744C414 1028 545 1200 774 1200C934 1200 1048 1106 1078 947H1441C1397 1289 1132 1514 768 1514C359 1514 52 1231 52 744C52 261 359 -24 768 -24Z" transform="translate(2668 0)"/></g>
+<rect x="221" y="258" width="70" height="7" fill="#F6F9F7"/>
+<g fill="#F6F9F7" transform="translate(133.087 424.120) scale(0.082631 -0.082631)"><path d="M558 0H907V533L1448 1490H1039L815 1057C787 1003 760 949 735 895C708 949 680 1003 651 1057L416 1490H5L558 533Z" transform="translate(0 0)"/><path d="M5 0H396L487 287H1016L1104 0H1506L991 1490H517ZM577 568 604 655C656 821 704 984 755 1167C805 984 853 821 902 655L929 568Z" transform="translate(1464 0)"/></g>
+</svg>
