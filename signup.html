@@ -13,12 +13,13 @@
   <link rel="apple-touch-icon" href="/icon.svg">
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDK (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   
   <script>
     tailwind.config = {
@@ -58,7 +59,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部導航列 -->
+  <!-- 頂部導航列 (與 Portal / Venue 保持一致) -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
       
@@ -72,58 +73,72 @@
         <a href="venue.html" class="px-3.5 py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs lg:text-sm font-semibold transition">
           👀 查看總表
         </a>
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
+          <span class="dark:hidden">🌙</span>
+          <span class="hidden dark:inline">☀️</span>
+        </button>
       </div>
 
     </div>
   </header>
 
   <!-- 登記表單主體 -->
-  <main class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-12 flex-1 space-y-6">
+  <main class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 lg:py-10 flex-1 space-y-5">
     
     <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-6 lg:p-8 space-y-6 shadow-xl">
       
       <div class="border-b border-slate-200 dark:border-white/10 pb-4">
         <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 dark:text-white">10 月份小組聚會登記</h1>
-        <p class="text-xs text-slate-500 dark:text-brand-muted mt-1">若全為正常聚會，登記後將直接排入總表；若有場地調動需經由同工審核確認。</p>
+        <p class="text-xs text-slate-500 dark:text-brand-muted mt-1">選取小組後系統將自動帶入預設時段與場地；各週若需調動時段、地點或請假，可直接在該週填寫。</p>
       </div>
 
-      <!-- 選擇所屬小組 -->
+      <!-- 1. 選擇所屬小組 (33組分類) -->
       <div class="space-y-2">
-        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">選擇所屬小組</label>
-        <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3.5 text-slate-800 dark:text-slate-100 text-sm focus:border-[#007E8A] focus:outline-none transition">
-          <option value="">-- 請選擇您的小組 --</option>
+        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">第 1 步：選擇所屬小組</label>
+        <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3.5 text-slate-800 dark:text-slate-100 text-sm lg:text-base font-bold focus:border-[#007E8A] focus:outline-none transition">
+          <option value="">-- 請先選擇您的小組 --</option>
         </select>
       </div>
 
-      <!-- 聚會時段確認 -->
-      <div class="space-y-2">
-        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">聚會時段確認</label>
-        <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm">
-          <label class="flex items-center p-3.5 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border cursor-pointer hover:border-[#007E8A] transition">
-            <input type="radio" name="timeSlot" value="週六晚上 8:00~9:30" checked class="text-[#007E8A] focus:ring-0 w-4 h-4">
-            <span class="ml-2.5 text-slate-700 dark:text-slate-200 font-medium">週六晚上 (20:00)</span>
-          </label>
-          <label class="flex items-center p-3.5 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border cursor-pointer hover:border-[#007E8A] transition">
-            <input type="radio" name="timeSlot" value="週六下午 4:00~5:30" class="text-[#007E8A] focus:ring-0 w-4 h-4">
-            <span class="ml-2.5 text-slate-700 dark:text-slate-200 font-medium">週六下午 (16:00)</span>
-          </label>
+      <!-- 2. 自動帶出的「預設時段與空間資訊卡」 -->
+      <div id="defaultInfoCard" class="hidden p-4 rounded-xl bg-teal-500/10 border border-teal-500/30 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[#007E8A] dark:text-[#2DD4BF] flex items-center">
+            <span class="mr-1.5">📌</span> 常態固定排程
+          </span>
+          <span id="presetCategoryBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#007E8A] text-white">
+            週六下午
+          </span>
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+          <div>
+            <span class="text-slate-500 dark:text-brand-muted">常態時段：</span>
+            <strong id="presetTimeText" class="text-slate-800 dark:text-white">16:00 ~ 18:00</strong>
+          </div>
+          <div>
+            <span class="text-slate-500 dark:text-brand-muted">固定場地：</span>
+            <strong id="presetVenueText" class="text-slate-800 dark:text-white">教會本堂 · 餐廳 (區A)</strong>
+          </div>
+        </div>
+        <p class="text-[11px] text-teal-700 dark:text-teal-300 pt-1 border-t border-teal-500/20">
+          ✓ 若本月皆依此安排正常聚會，下方各週維持「正常聚會」直接送出即可自動核准入表！
+        </p>
       </div>
 
-      <!-- 10 月各週狀態 -->
+      <!-- 3. 10 月各週狀態與獨立異動備註 -->
       <div class="space-y-3 pt-2">
         <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">
-          10 月份各週聚會狀態
+          第 2 步：確認 10 月各週聚會狀態 (有異動請選擇並填寫說明)
         </label>
-        <div id="dynamicWeeksContainer" class="space-y-2.5">
+        <div id="dynamicWeeksContainer" class="space-y-3">
           <!-- JS 動態生成 -->
         </div>
       </div>
 
-      <!-- 備註說明欄位 -->
-      <div class="space-y-2">
-        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">特殊借用或聯合小組說明（無則留空）</label>
-        <textarea id="bookingNote" rows="2" placeholder="例如：10/17 與其他小組聯合、需投影設備..." class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3 text-slate-800 dark:text-slate-200 text-xs sm:text-sm focus:border-[#007E8A] focus:outline-none transition"></textarea>
+      <!-- 4. 全月總備註 -->
+      <div class="space-y-1.5">
+        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">其他全月特殊說明 (選填)</label>
+        <textarea id="bookingNote" rows="2" placeholder="例如：需借用投影筆、講台電視設備..." class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-200 text-xs sm:text-sm focus:border-[#007E8A] focus:outline-none transition"></textarea>
       </div>
 
       <!-- 提交按鈕 -->
@@ -140,6 +155,7 @@
   </footer>
 
   <script>
+    // 33 個社青小組完整名冊
     const DEFAULT_GROUPS = [
       "CA101.璟佑牧區-稏倫小組", "CA102.璟佑牧區-祐嘉小組", "CA103.璟佑牧區-秉恩小組", "CA104.璟佑牧區-家豪小組",
       "CA201.彥伯牧區-學洋小組", "CA203.彥伯牧區-政憲小組", "CA204.彥伯牧區-佳翰小組", "CA205.彥伯牧區-圻燐小組",
@@ -150,6 +166,39 @@
       "DE102.欣芳牧區-宜君小組", "DE103.欣芳牧區-宇新小組", "DE104.欣芳牧區-莛雅小組", "DE105.欣芳牧區-婉萱小組", "DE106.欣芳牧區-霈縈小組",
       "DE201.莛喻牧區-雅慧小組", "DE202.莛喻牧區-雅惠小組", "DE204.莛喻牧區-才瑋小組"
     ];
+
+    // 預設常態小組對照表 (下午組 vs 晚上組 / 本堂 vs 副堂)
+    const GROUP_PRESETS = {
+      // 下午小組 (16:00~18:00)
+      "政憲小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "餐廳 (區A)", slot: "afternoon" },
+      "秉恩小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "餐廳 (區B)", slot: "afternoon" },
+      "鄭瑜小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "幼幼教室(舞蹈)", slot: "afternoon" },
+      "薏翎小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "圖書室", slot: "afternoon" },
+      "盈汝小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "兒主教室(前)", slot: "afternoon" },
+      "珮玲小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "兒主教室(後)", slot: "afternoon" },
+      "莛雅小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "小組長辦公室", slot: "afternoon" },
+      "雅慧小組": { time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "沙發區", slot: "afternoon" },
+      "威勛小組": { time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "教室區", slot: "afternoon" },
+      "婉萱小組": { time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "交誼廳", slot: "afternoon" },
+      "沛澄小組": { time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "會議室", slot: "afternoon" },
+
+      // 晚上小組 (20:00~22:00)
+      "之穎小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "幼幼教室(舞蹈)", slot: "night" },
+      "淑珠小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "圖書室", slot: "night" },
+      "薏芳小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "親子室(大)", slot: "night" },
+      "才瑋小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "親子室(小)", slot: "night" },
+      "雅惠小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "講員休息室", slot: "night" },
+      "文雅小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "交誼廳", slot: "night" },
+      "建宇小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "兒主教室(前)", slot: "night" },
+      "忠雄小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "兒主教室(後)", slot: "night" },
+      "霈縈小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "小組長辦公室", slot: "night" },
+      "稏倫小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "主會堂(音控前)", slot: "night" },
+      "祐嘉小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "主會堂(後段)", slot: "night" },
+      "家慈小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "大倉庫", slot: "night" },
+      "學洋小組": { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "餐廳", slot: "night" },
+      "宜君小組": { time: "週六晚上 (20:00~22:00)", loc: "文化路副堂", venue: "教室(前)", slot: "night" },
+      "佳翰小組": { time: "週六晚上 (20:00~22:00)", loc: "文化路副堂", venue: "會議室", slot: "night" }
+    };
 
     const CURRENT_MONTH = "2026-10";
 
@@ -174,6 +223,8 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
 
+    let currentPreset = null;
+
     function initGroupsDropdown() {
       const zones = {};
       DEFAULT_GROUPS.forEach(fullName => {
@@ -184,7 +235,7 @@
       });
 
       const select = document.getElementById('groupSelect');
-      select.innerHTML = '<option value="">-- 請選擇您的小組 --</option>';
+      select.innerHTML = '<option value="">-- 請先選擇您的小組 --</option>';
 
       Object.keys(zones).forEach(zone => {
         const optgroup = document.createElement('optgroup');
@@ -204,73 +255,139 @@
       container.innerHTML = "";
 
       monthWeeksConfig.forEach(w => {
+        const key = w.date.replace('/', '');
         const card = document.createElement('div');
-        card.className = "flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border";
+        card.className = "p-3.5 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border space-y-2";
         card.innerHTML = `
-          <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-white">${w.title}</span>
-          <select id="week_${w.date.replace('/', '')}" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none">
-            <option value="正常聚會" selected>正常聚會 (使用原場地)</option>
-            <option value="暫停聚會">小組休會 (釋出場地)</option>
-            <option value="聯合聚會">與其他小組聯合</option>
-            <option value="申請調動">需更換空間 (備註說明)</option>
-          </select>
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-white">${w.title}</span>
+            <select id="status_${key}" onchange="toggleWeekCustomInput('${key}')" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
+              <option value="正常聚會" selected>正常聚會 (依預設時段與場地)</option>
+              <option value="小組休會">小組休會 (釋出場地)</option>
+              <option value="聯合聚會">與其他小組聯合</option>
+              <option value="申請調動">申請調動時段/空間 (需審核)</option>
+            </select>
+          </div>
+          <!-- 異動說明輸入框 (當選擇非正常聚會時展開) -->
+          <div id="customBox_${key}" class="hidden pt-1">
+            <input type="text" id="customInput_${key}" placeholder="請填寫具體異動（例如：改到週六晚上 20:00 教會餐廳 / 請假事由）" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/50 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
+          </div>
         `;
         container.appendChild(card);
       });
     }
 
-    function handleGroupChange() {
-      const groupId = document.getElementById('groupSelect').value;
-      if (groupId) {
-        db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).get().then(doc => {
-          if (doc.exists) {
-            const data = doc.data();
-            if (data.weeks) {
-              monthWeeksConfig.forEach(w => {
-                const el = document.getElementById(`week_${w.date.replace('/', '')}`);
-                if (el && data.weeks[w.date]) el.value = data.weeks[w.date];
-              });
-            }
-            if (data.timeSlot) {
-              const r = document.querySelector(`input[name="timeSlot"][value="${data.timeSlot}"]`);
-              if (r) r.checked = true;
-            }
-            document.getElementById('bookingNote').value = data.note || "";
-          }
-        });
+    // 當週次選擇調動或休會時，自動切換展開/收合專屬說明框
+    function toggleWeekCustomInput(key) {
+      const selectVal = document.getElementById(`status_${key}`).value;
+      const customBox = document.getElementById(`customBox_${key}`);
+      const inputEl = document.getElementById(`customInput_${key}`);
+
+      if (selectVal !== "正常聚會") {
+        customBox.classList.remove('hidden');
+        if (selectVal === "小組休會" && !inputEl.value) inputEl.value = "小組休會釋出場地";
+        if (selectVal === "聯合聚會" && !inputEl.value) inputEl.value = "與 小組聯合聚會";
+        if (selectVal === "申請調動" && !inputEl.value) inputEl.value = "申請改至 週六晚上 20:00 ";
+      } else {
+        customBox.classList.add('hidden');
+        inputEl.value = "";
       }
     }
 
-    // ★ 核心邏輯：自動判定正常直接通過 / 異動需審核 ★
-    async function submitBooking() {
-      const groupId = document.getElementById('groupSelect').value;
-      if (!groupId) {
-        alert("請先選擇所屬小組！");
+    // 選取小組後，自動辨識預設時段與場地
+    function handleGroupChange() {
+      const fullGroupId = document.getElementById('groupSelect').value;
+      const infoCard = document.getElementById('defaultInfoCard');
+
+      if (!fullGroupId) {
+        infoCard.classList.add('hidden');
+        currentPreset = null;
         return;
       }
 
-      const selectedTime = document.querySelector('input[name="timeSlot"]:checked').value;
+      // 提取簡稱，例如「CA203.彥伯牧區-政憲小組」->「政憲小組」
+      const shortName = fullGroupId.split('-').pop();
+      currentPreset = GROUP_PRESETS[shortName] || {
+        time: "週六晚上 (20:00~22:00)",
+        loc: "教會本堂",
+        venue: "常態借用教室",
+        slot: "night"
+      };
+
+      document.getElementById('presetCategoryBadge').innerText = (currentPreset.slot === 'afternoon') ? '☀️ 週六下午小組' : '🌙 週六晚上小組';
+      document.getElementById('presetTimeText').innerText = currentPreset.time;
+      document.getElementById('presetVenueText').innerText = `${currentPreset.loc} · ${currentPreset.venue}`;
+      infoCard.classList.remove('hidden');
+
+      // 檢查是否已存在雲端登記資料
+      db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${fullGroupId}`).get().then(doc => {
+        if (doc.exists) {
+          const data = doc.data();
+          if (data.weeks) {
+            monthWeeksConfig.forEach(w => {
+              const key = w.date.replace('/', '');
+              const statusEl = document.getElementById(`status_${key}`);
+              const inputEl = document.getElementById(`customInput_${key}`);
+              const customBox = document.getElementById(`customBox_${key}`);
+              
+              if (data.weeks[w.date]) {
+                const recorded = data.weeks[w.date];
+                if (recorded === "正常聚會") {
+                  statusEl.value = "正常聚會";
+                  customBox.classList.add('hidden');
+                } else {
+                  if (recorded.includes("休會")) statusEl.value = "小組休會";
+                  else if (recorded.includes("聯合")) statusEl.value = "聯合聚會";
+                  else statusEl.value = "申請調動";
+
+                  inputEl.value = recorded;
+                  customBox.classList.remove('hidden');
+                }
+              }
+            });
+          }
+          if (data.note) document.getElementById('bookingNote').value = data.note;
+        }
+      });
+    }
+
+    // 提交登記
+    async function submitBooking() {
+      const fullGroupId = document.getElementById('groupSelect').value;
+      if (!fullGroupId) {
+        alert("請先選擇您所屬的小組！");
+        return;
+      }
+
       const note = document.getElementById('bookingNote').value.trim();
-      const weeks = {};
+      const weeksData = {};
       let hasChanges = false;
 
       monthWeeksConfig.forEach(w => {
         const key = w.date.replace('/', '');
-        const val = document.getElementById(`week_${key}`).value;
-        weeks[w.date] = val;
-        if (val !== "正常聚會") hasChanges = true;
+        const statusVal = document.getElementById(`status_${key}`).value;
+        const customDetail = document.getElementById(`customInput_${key}`).value.trim();
+
+        if (statusVal === "正常聚會") {
+          weeksData[w.date] = "正常聚會";
+        } else {
+          hasChanges = true;
+          weeksData[w.date] = customDetail || statusVal;
+        }
       });
 
       if (note !== "") hasChanges = true;
 
-      // 若完全無異動 -> approved: true；有異動 -> approved: false (需審核)
+      // 核心審核規則：若無任何異動與備註 -> approved: true (直接通過)；若有異動 -> approved: false (需管理者審核)
       const isApproved = !hasChanges;
 
       const payload = {
         month: CURRENT_MONTH,
-        groupId: groupId,
-        timeSlot: selectedTime,
-        weeks: weeks,
+        groupId: fullGroupId,
+        timeSlot: currentPreset ? currentPreset.time : "週六聚會",
+        defaultLocation: currentPreset ? currentPreset.loc : "教會本堂",
+        defaultVenue: currentPreset ? currentPreset.venue : "常態空間",
+        weeks: weeksData,
         note: note,
         hasChanges: hasChanges,
         approved: isApproved,
@@ -283,19 +400,31 @@
       btnText.innerText = "儲存中...";
 
       try {
-        await db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).set(payload, { merge: true });
+        await db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${fullGroupId}`).set(payload, { merge: true });
+        
         if (isApproved) {
-          alert(`【登記完成】\n「${groupId}」全為正常聚會，已直接通過並排入總表！`);
+          alert(`【登記完成】\n「${fullGroupId}」全月依常態預設聚會，已自動核准排入總表！`);
         } else {
-          alert(`【登記已送出】\n偵測到有場地調動/休會/備註需求，已送交同工審核確認！`);
+          alert(`【登記已送交審核】\n偵測到有週次異動需求（如改時段、換地點或休會），已送交管理同工確認！`);
         }
         window.location.href = 'venue.html';
       } catch (err) {
         console.error(err);
-        alert("儲存失敗，請檢查連線。");
+        alert("儲存失敗，請檢查網路連線。");
       } finally {
         btn.disabled = false;
         btnText.innerText = "確認送出 10 月登記";
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+      } else {
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
       }
     }
 
