@@ -40,15 +40,15 @@
     }
   </script>
   <style>
-    html { font-size: 16px; }
-    @media (min-width: 1024px) { html { font-size: 18px; } }
+    html { font-size: 15px; }
+    @media (min-width: 1024px) { html { font-size: 17px; } }
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
     
     .matrix-table-container {
-      max-height: 75vh;
+      max-height: 78vh;
       overflow: auto;
       border-radius: 0.75rem;
     }
@@ -57,12 +57,12 @@
       border-collapse: separate;
       border-spacing: 0;
       text-align: center;
-      min-width: 700px;
+      min-width: 390px; /* 手機端緊湊寬度，減少左右滑動負擔 */
     }
     .matrix-table th, .matrix-table td {
       border-right: 1px solid rgba(255,255,255,0.08);
       border-bottom: 1px solid rgba(255,255,255,0.08);
-      padding: 0.75rem 0.6rem;
+      padding: 0.5rem 0.25rem;
     }
     .matrix-table th {
       background-color: #161924;
@@ -72,23 +72,32 @@
       z-index: 10;
       font-weight: 700;
     }
-    /* 空間名稱欄位凍結與靠左對齊 */
+    
+    /* 空間名稱欄位凍結（寬度縮小適配手機，靠左對齊） */
     .matrix-table th.sticky-col, .matrix-table td.sticky-col {
       position: sticky;
       left: 0;
       z-index: 5;
       background-color: #11131B;
       text-align: left;
-      padding-left: 1.25rem;
-      padding-right: 1rem;
+      padding-left: 0.6rem;
+      padding-right: 0.5rem;
+      min-width: 110px;
+      max-width: 135px;
     }
     .matrix-table th.sticky-col { z-index: 20; background-color: #161924; }
+
+    /* 週次日期欄位寬度收緊 */
+    .col-week {
+      min-width: 60px;
+      max-width: 75px;
+    }
 
     .cell-normal { color: #F1F5F9; font-weight: 600; }
     .cell-na { color: #475569; font-style: italic; }
     .cell-changed { background-color: rgba(34, 197, 94, 0.18); color: #4ADE80; font-weight: bold; border-radius: 0.375rem; border: 1px solid rgba(34, 197, 94, 0.3); }
     .cell-garbage { background-color: rgba(234, 179, 8, 0.18); color: #FBBF24; font-weight: bold; border-radius: 0.375rem; border: 1px solid rgba(234, 179, 8, 0.3); }
-    .cell-paused { color: #F87171; font-weight: 800; letter-spacing: 0.35rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.8; }
+    .cell-paused { color: #F87171; font-weight: 800; letter-spacing: 0.2rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.4; font-size: 11px; }
   </style>
 
   <script>
@@ -103,32 +112,32 @@
 
   <!-- 頂部功能列 -->
   <header class="border-b border-brand-border backdrop-blur-xl bg-brand-black/80 sticky top-0 z-40">
-    <div class="max-w-[1500px] mx-auto px-4 sm:px-6 h-18 lg:h-20 flex items-center justify-between">
+    <div class="max-w-[1500px] mx-auto px-3 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
       <a href="index.html" class="inline-flex items-center text-xs lg:text-sm text-brand-muted hover:text-white transition group font-medium">
-        <svg class="w-4 h-4 mr-1.5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        返回 Portal
+        <svg class="w-4 h-4 mr-1 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        首頁
       </a>
 
       <!-- 右側：管理員標籤與功能按鈕 -->
-      <div class="flex items-center space-x-2.5">
+      <div class="flex items-center space-x-2">
         
-        <div id="adminBadgeBox" class="hidden items-center space-x-2 bg-amber-500/15 border border-amber-500/30 px-3 py-1.5 rounded-xl">
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          <span id="adminEmailText" class="text-xs text-amber-300 font-bold">👑 管理員模式</span>
-          <button onclick="handleAdminLogout()" class="text-[11px] text-amber-400/80 hover:text-amber-200 underline ml-1">登出</button>
+        <div id="adminBadgeBox" class="hidden items-center space-x-1 bg-amber-500/15 border border-amber-500/30 px-2 py-1 rounded-lg">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="adminEmailText" class="text-[11px] text-amber-300 font-bold">👑 管理員</span>
+          <button onclick="handleAdminLogout()" class="text-[10px] text-amber-400/80 hover:text-amber-200 underline ml-1">登出</button>
         </div>
 
-        <button id="adminRosterBtn" onclick="toggleRosterModal(true)" class="hidden px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs lg:text-sm font-bold shadow-md transition flex items-center">
-          <span class="mr-1">📋</span> 當月小組狀態
+        <button id="adminRosterBtn" onclick="toggleRosterModal(true)" class="hidden px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-md transition flex items-center">
+          <span class="mr-1">📋</span> 小組狀態
         </button>
 
-        <a href="signup.html" class="px-3.5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs lg:text-sm font-bold shadow-md transition">
-          📝 小組登記
+        <a href="signup.html" class="px-3 py-1.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold shadow-md transition">
+          📝 登記
         </a>
 
-        <button onclick="toggleSettingsModal(true)" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs lg:text-sm font-semibold transition">
-          ⚙️ 公休管理
+        <button onclick="toggleSettingsModal(true)" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 text-xs font-semibold transition">
+          ⚙️ 公休
         </button>
       </div>
 
@@ -136,54 +145,66 @@
   </header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-[1500px] w-full mx-auto px-4 sm:px-6 py-6 lg:py-8 flex-1 space-y-6">
+  <main class="max-w-[1500px] w-full mx-auto px-2 sm:px-6 py-4 lg:py-6 flex-1 space-y-4">
     
-    <!-- 第一層 TAB：空間切換（教會本堂 vs 文化路副堂） -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-brand-border/60 pb-4">
+    <!-- 第一層導航：時段切換 (晚上 vs 下午) + 空間切換 (教會本堂 vs 文化路副堂) -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-border/60 pb-3">
       
-      <div class="flex p-1 bg-[#161924] border border-brand-border rounded-2xl w-full sm:w-auto">
-        <button id="btnLocChurch" onclick="switchLocation('church')" class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-bold bg-[#007E8A] text-white shadow-lg transition">
-          ⛪ 教會本堂
-        </button>
-        <button id="btnLocAnnex" onclick="switchLocation('annex')" class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-medium text-brand-muted hover:text-white transition">
-          🏠 文化路副堂
-        </button>
+      <!-- 時段切換 -->
+      <div class="flex items-center space-x-2">
+        <span class="text-xs font-bold text-slate-400 shrink-0">時段：</span>
+        <div class="flex p-0.5 bg-[#161924] border border-brand-border rounded-xl">
+          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition">
+            🌙 晚上
+          </button>
+          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-brand-muted hover:text-white transition">
+            ☀️ 下午
+          </button>
+        </div>
       </div>
 
-      <div class="text-xs text-brand-muted flex flex-wrap items-center gap-3">
-        <span><span class="inline-block w-3 h-3 bg-[rgba(234,179,8,0.2)] border border-[#FBBF24] rounded-sm align-middle mr-1"></span> 倒垃圾小組輪值</span>
-        <span><span class="inline-block w-3 h-3 bg-[rgba(34,197,94,0.2)] border border-[#4ADE80] rounded-sm align-middle mr-1"></span> 場地異動申請</span>
+      <!-- 空間切換 -->
+      <div class="flex items-center space-x-2">
+        <span class="text-xs font-bold text-slate-400 shrink-0">空間：</span>
+        <div class="flex p-0.5 bg-[#161924] border border-brand-border rounded-xl">
+          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition">
+            ⛪ 本堂
+          </button>
+          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-brand-muted hover:text-white transition">
+            🏠 副堂
+          </button>
+        </div>
       </div>
 
     </div>
 
     <!-- 空間說明列 + 右側聚會週次選項 Tab 列 -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-brand-surface border border-brand-border p-4 lg:p-5 rounded-2xl">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-brand-surface border border-brand-border p-3 sm:p-4 rounded-xl">
       
       <div>
-        <h2 id="currentLocationTitle" class="text-base lg:text-xl font-bold text-white tracking-wide">
+        <h2 id="currentLocationTitle" class="text-sm sm:text-base lg:text-lg font-bold text-white tracking-wide">
           教會本堂場地分配 (週六晚上)
         </h2>
-        <p class="text-xs text-brand-muted mt-0.5">
-          左側空間名稱靠左對齊，可點選「🧹 公約」展開規範；右側選擇週次切換總表檢視
+        <p class="text-[11px] text-brand-muted mt-0.5">
+          點選空間下方「🧹 打掃區域」展開公約；各格名稱直式緊湊顯示
         </p>
       </div>
 
-      <!-- 右側週次選項 Tab（公休預設紅底辨識） -->
-      <div id="weekTabsContainer" class="flex flex-wrap items-center gap-2">
+      <!-- 右側週次選項 Tab（四週總覽排在第一個！） -->
+      <div id="weekTabsContainer" class="flex flex-wrap items-center gap-1.5">
         <!-- JS 動態生成 -->
       </div>
 
     </div>
 
-    <!-- 表格總表容器（單週與四週皆共用此結構） -->
+    <!-- 總表表格容器 -->
     <div id="viewDisplayArea">
       <!-- JS 動態生成 -->
     </div>
 
   </main>
 
-  <footer class="border-t border-brand-border py-6 text-center text-xs text-brand-muted">
+  <footer class="border-t border-brand-border py-4 text-center text-[11px] text-brand-muted">
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & Firestore.</p>
   </footer>
 
@@ -257,31 +278,50 @@
     let isAdmin = false;
     let currentAdminEmail = "";
 
-    // 空間名冊[cite: 6]
-    let VENUES_CHURCH = [
-      { name: "幼幼教室(舞蹈教室)", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
-      { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台、空地清潔，掃+拖" },
-      { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對面牆擺好\n3. 桌子要上講台擺好\n4. 主會堂後方走廊，掃+拖" },
-      { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖" },
-      { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室場地恢復打掃\n2. 茶水間整理(垃圾筒清空)\n3. 餐廳旁前方女廁清潔" },
-      { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主會堂右側走廊，掃+拖" },
-      { name: "兒主教室(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾筒垃圾集中到餐廳前垃圾筒" },
-      { name: "兒主教室(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔" },
-      { name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖" },
-      { name: "主會堂(左側音控台前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜" },
-      { name: "主會堂(後段前區)", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳前方男廁清潔" },
-      { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面清潔用抹布擦\n3. 地面掃與拖地" },
-      { name: "餐廳", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦\n4. 地面掃與拖地\n5. 吧檯洗手槽濾網清潔" }
+    // 空間名冊[cite: 6, 9]
+    let VENUES_CHURCH_NIGHT = [
+      { name: "幼幼教室(舞蹈)", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
+      { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台清潔，掃+拖" },
+      { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室打掃\n2. 椅子靠牆擺好\n3. 主堂後廊掃拖" },
+      { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室打掃\n2. 大門樓梯掃拖" },
+      { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 休息室打掃\n2. 茶水間清空\n3. 餐廳前女廁清潔" },
+      { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 桌椅復原打掃\n2. 主堂右廊掃拖" },
+      { name: "兒主教室(前)", defaultGroup: "建宇小組", clean: "1. 打掃\n2. 排椅子\n3. 垃圾集中餐廳" },
+      { name: "兒主教室(後)", defaultGroup: "忠雄小組", clean: "1. 打掃\n2. 排椅子\n3. 幼幼旁男廁清潔" },
+      { name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "1. 辦公室打掃\n2. 教會大廳掃拖" },
+      { name: "主會堂(音控前)", defaultGroup: "稏倫小組", clean: "排椅子(前半段+打掃)\n† 主堂敬拜" },
+      { name: "主會堂(後段)", defaultGroup: "祐嘉小組", clean: "1. 排椅子(後半段+打掃)\n2. 洗手台清潔\n3. 餐廳前男廁清潔" },
+      { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面擦拭\n3. 地面掃拖" },
+      { name: "餐廳", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 水槽濾網清潔" }
     ];
 
-    let VENUES_ANNEX = [
-      { name: "沙發區(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { name: "沙發區(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { name: "教室(後)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-      { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔" },
-      { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
+    let VENUES_ANNEX_NIGHT = [
+      { name: "沙發區(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
+      { name: "沙發區(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
+      { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
+      { name: "教室(後)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
+      { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
+      { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 男廁清潔" },
+      { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" }
+    ];
+
+    let VENUES_CHURCH_AFTERNOON = [
+      { name: "幼幼教室(舞蹈)", defaultGroup: "鄭瑜小組", clean: "幼幼教室打掃、恢復" },
+      { name: "圖書室", defaultGroup: "薏翎小組", clean: "圖書室打掃、恢復" },
+      { name: "兒主教室(前)", defaultGroup: "盈汝小組", clean: "兒主教室打掃、恢復" },
+      { name: "兒主教室(後)", defaultGroup: "珮玲小組", clean: "兒主教室打掃、恢復" },
+      { name: "小組長辦公室", defaultGroup: "莛雅小組", clean: "小組長辦公室打掃、恢復" },
+      { name: "餐廳 (區A)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 地面掃拖" },
+      { name: "餐廳 (區B)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 地面掃拖" }
+    ];
+
+    let VENUES_ANNEX_AFTERNOON = [
+      { name: "沙發區(窗/內)", defaultGroup: "雅慧小組", clean: "1. 桌椅歸位\n2. 女廁清潔\n3. 禁食物垃圾帶走" },
+      { name: "教室(前/後)", defaultGroup: "威勛小組", clean: "1. 桌椅歸位\n2. 禁食物垃圾帶走" },
+      { name: "交誼廳", defaultGroup: "婉萱小組", clean: "1. 桌椅歸位\n2. 禁食物垃圾帶走" },
+      { name: "會議室", defaultGroup: "沛澄小組", clean: "1. 桌椅歸位\n2. 禁食物垃圾帶走" },
+      { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅歸位\n2. 禁食物垃圾帶走" },
+      { name: "電梯大廳", defaultGroup: "", clean: "1. 桌椅歸位\n2. 禁食物垃圾帶走" }
     ];
 
     const DEFAULT_33_GROUPS = [
@@ -298,10 +338,10 @@
     const CURRENT_MONTH = "2026-11";
 
     let monthWeeksConfig = [
-      { date: "11/07", title: "11/07 (六)", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/14", title: "11/14 (六)", isPaused: true, reason: "受洗禮拜 小組暫停" },
-      { date: "11/21", title: "11/21 (六)", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/28", title: "11/28 (六)", isPaused: false, reason: "小組正常聚會" }
+      { date: "11/07", title: "11/07", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/14", title: "11/14", isPaused: true, reason: "受洗禮拜\n小組暫停" },
+      { date: "11/21", title: "11/21", isPaused: false, reason: "小組正常聚會" },
+      { date: "11/28", title: "11/28", isPaused: false, reason: "小組正常聚會" }
     ];
 
     const GARBAGE_DUTY = {
@@ -310,8 +350,9 @@
       "11/28": "忠雄小組"
     };
 
+    let activeTimeSlot = 'night';
     let activeLocation = 'church';
-    let activeWeekKey = '11/07'; // 預設顯示第一週
+    let activeWeekKey = 'all'; // ★ 預設開啟四週總覽 ★
 
     const firebaseConfig = {
       apiKey: "YOUR_API_KEY", authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
@@ -350,7 +391,7 @@
       document.getElementById('adminBadgeBox').classList.remove('hidden');
       document.getElementById('adminBadgeBox').classList.add('flex');
       document.getElementById('adminRosterBtn').classList.remove('hidden');
-      document.getElementById('adminEmailText').innerText = `👑 管理員 (${email.split('@')[0]})`;
+      document.getElementById('adminEmailText').innerText = `👑 管理員`;
       renderContent();
     }
 
@@ -366,45 +407,107 @@
     async function handleAdminLogout() {
       if (auth) await auth.signOut();
       localStorage.removeItem('clc_mock_admin');
-      alert("已安全退出管理員身分。");
+      alert("已退出管理員身分。");
       deactivateAdminMode();
+    }
+
+    function switchTimeSlot(slot) {
+      activeTimeSlot = slot;
+      const btnNight = document.getElementById('btnTimeNight');
+      const btnAfternoon = document.getElementById('btnTimeAfternoon');
+
+      if (slot === 'night') {
+        btnNight.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnAfternoon.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-brand-muted hover:text-white transition";
+      } else {
+        btnAfternoon.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnNight.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-brand-muted hover:text-white transition";
+      }
+
+      updatePageTitle();
+      renderContent();
     }
 
     function switchLocation(loc) {
       activeLocation = loc;
       const btnChurch = document.getElementById('btnLocChurch');
       const btnAnnex = document.getElementById('btnLocAnnex');
-      const title = document.getElementById('currentLocationTitle');
 
       if (loc === 'church') {
-        btnChurch.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-bold bg-[#007E8A] text-white shadow-lg transition";
-        btnAnnex.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-medium text-brand-muted hover:text-white transition";
-        title.innerText = "教會本堂場地分配 (週六晚上)";
+        btnChurch.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnAnnex.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-brand-muted hover:text-white transition";
       } else {
-        btnAnnex.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-bold bg-[#007E8A] text-white shadow-lg transition";
-        btnChurch.className = "flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm lg:text-base font-medium text-brand-muted hover:text-white transition";
-        title.innerText = "文化路副堂場地分配 (週六晚上)";
+        btnAnnex.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnChurch.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-brand-muted hover:text-white transition";
       }
+
+      updatePageTitle();
       renderContent();
     }
 
+    function updatePageTitle() {
+      const title = document.getElementById('currentLocationTitle');
+      const locText = (activeLocation === 'church') ? "教會本堂" : "文化路副堂";
+      const timeText = (activeTimeSlot === 'night') ? "週六晚上 20:00~22:00" : "週六下午 16:00~18:00";
+      title.innerText = `${locText}場地分配 (${timeText})`;
+    }
+
+    function getCurrentVenuesList() {
+      if (activeTimeSlot === 'night') {
+        return (activeLocation === 'church') ? VENUES_CHURCH_NIGHT : VENUES_ANNEX_NIGHT;
+      } else {
+        return (activeLocation === 'church') ? VENUES_CHURCH_AFTERNOON : VENUES_ANNEX_AFTERNOON;
+      }
+    }
+
+    // ★ 關鍵：將小組名稱拆成兩行緊湊顯示 (XX \n 小組) 節省空間 ★
+    function formatGroupName(name) {
+      if (!name || name === 'n/a') return '<span class="text-slate-500 font-normal text-[11px]">n/a</span>';
+      if (name.includes('休會')) return '<span class="text-slate-500 text-[10px] leading-tight block">休會<br>釋出</span>';
+      
+      if (name.endsWith('小組')) {
+        const prefix = name.replace('小組', '');
+        return `<div class="leading-tight font-bold">
+                  <div class="text-xs sm:text-sm text-slate-100">${prefix}</div>
+                  <div class="text-[9px] sm:text-[10px] font-normal text-slate-400">小組</div>
+                </div>`;
+      }
+      return `<div class="leading-tight text-xs">${name}</div>`;
+    }
+
+    // ★ 渲染右側週次選項 TAB 列（四週總覽放在第一個） ★
     function renderWeekTabs() {
       const container = document.getElementById('weekTabsContainer');
       container.innerHTML = "";
 
+      // 1. 四週總覽放在第一個
+      const btnAll = document.createElement('button');
+      const isAllSelected = activeWeekKey === 'all';
+      btnAll.className = isAllSelected
+        ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow transition flex items-center shrink-0"
+        : "px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 transition flex items-center shrink-0";
+      btnAll.innerHTML = `<span class="mr-1">🗓️</span> 四週總覽`;
+      btnAll.onclick = () => {
+        activeWeekKey = 'all';
+        renderWeekTabs();
+        renderContent();
+      };
+      container.appendChild(btnAll);
+
+      // 2. 依序排入各週
       monthWeeksConfig.forEach(w => {
         const btn = document.createElement('button');
         const isSelected = activeWeekKey === w.date;
 
         if (w.isPaused) {
           btn.className = isSelected 
-            ? "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-bold bg-rose-600 text-white shadow-md border border-rose-500 transition flex items-center"
-            : "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/40 hover:bg-rose-500/25 transition flex items-center";
-          btn.innerHTML = `<span class="mr-1">🛑</span> ${w.title} <span class="ml-1 text-[10px] bg-rose-900/60 px-1.5 py-0.2 rounded">暫停</span>`;
+            ? "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white shadow border border-rose-500 transition flex items-center shrink-0"
+            : "px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/40 hover:bg-rose-500/25 transition flex items-center shrink-0";
+          btn.innerHTML = `<span class="mr-0.5">🛑</span> ${w.title}`;
         } else {
           btn.className = isSelected
-            ? "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-bold bg-[#007E8A] text-white shadow-md transition"
-            : "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-brand-border transition";
+            ? "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition shrink-0"
+            : "px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-brand-border transition shrink-0";
           btn.innerText = w.title;
         }
 
@@ -415,23 +518,8 @@
         };
         container.appendChild(btn);
       });
-
-      // 四週總覽 Tab
-      const btnAll = document.createElement('button');
-      const isAllSelected = activeWeekKey === 'all';
-      btnAll.className = isAllSelected
-        ? "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-bold bg-indigo-600 text-white shadow-md transition flex items-center"
-        : "px-3.5 py-1.5 rounded-xl text-xs lg:text-sm font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 transition flex items-center";
-      btnAll.innerHTML = `<span class="mr-1">🗓️</span> 四週總覽`;
-      btnAll.onclick = () => {
-        activeWeekKey = 'all';
-        renderWeekTabs();
-        renderContent();
-      };
-      container.appendChild(btnAll);
     }
 
-    // ★ 切換打掃說明內嵌展開 / 收合 ★
     function toggleCleanBox(boxId) {
       const box = document.getElementById(boxId);
       const arrow = document.getElementById('arrow-' + boxId);
@@ -441,94 +529,85 @@
       }
     }
 
-    // ★ 核心渲染：前四週單週與四週總覽皆使用一致的總表檢視結構 ★
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
-      const venuesList = (activeLocation === 'church') ? VENUES_CHURCH : VENUES_ANNEX;
+      const venuesList = getCurrentVenuesList();
 
-      // 情況 A：四週總覽模式
       if (activeWeekKey === 'all') {
         renderFullMatrix(displayArea, venuesList);
-        return;
+      } else {
+        renderSingleWeekMatrix(displayArea, venuesList, activeWeekKey);
       }
-
-      // 情況 B：前四週單週檢視模式（同樣以乾淨表格呈現）
-      renderSingleWeekMatrix(displayArea, venuesList, activeWeekKey);
     }
 
-    // 單週表格檢視（跟總覽一樣的矩陣格式，空間名稱靠左對齊，打掃說明點選展開）
+    // 單週檢視模式
     function renderSingleWeekMatrix(container, venuesList, weekKey) {
       const currentWeekConfig = monthWeeksConfig.find(w => w.date === weekKey);
       const isPaused = currentWeekConfig ? currentWeekConfig.isPaused : false;
 
       container.innerHTML = `
         <div class="matrix-table-container bg-[#11131B] border border-brand-border shadow-2xl">
-          <table class="matrix-table text-xs lg:text-sm">
+          <table class="matrix-table text-xs">
             <thead>
               <tr>
-                <th class="sticky-col text-left px-4 min-w-[260px] w-2/3">空間名稱 (點選公約可展開說明)</th>
-                <th class="px-4 w-1/3 ${isPaused ? 'bg-rose-950/40 text-rose-300' : ''}">
-                  ${currentWeekConfig.title} 聚會使用狀況
-                  ${isPaused ? '<span class="text-[10px] block text-rose-400 font-normal">🛑 本週全教會小組暫停</span>' : ''}
+                <th class="sticky-col text-left">空間與清潔規範</th>
+                <th class="col-week ${isPaused ? 'bg-rose-950/40 text-rose-300' : ''}">
+                  ${currentWeekConfig.title} 聚會
+                  ${isPaused ? '<span class="text-[9px] block text-rose-400 font-normal">🛑 暫停</span>' : ''}
                 </th>
               </tr>
             </thead>
             <tbody>
               ${venuesList.map((v, rowIdx) => {
-                const cleanBoxId = `clean-single-${activeLocation}-${rowIdx}`;
+                const cleanBoxId = `clean-single-${activeTimeSlot}-${activeLocation}-${rowIdx}`;
 
-                // 計算該空間在此週的配置
                 let cellName = v.defaultGroup || "n/a";
-                let isGarbage = (GARBAGE_DUTY[weekKey] === v.defaultGroup);
+                let isGarbage = (activeTimeSlot === 'night' && GARBAGE_DUTY[weekKey] === v.defaultGroup);
                 let isChanged = false;
 
                 cloudBookings.forEach(b => {
                   const shortName = b.groupId.split('-').pop();
                   const weekStatus = b.weeks && b.weeks[weekKey];
-                  if (shortName === v.defaultGroup && weekStatus === "暫停聚會") cellName = "n/a (休會釋出)";
-                  if (b.note && b.note.includes(v.name) && weekStatus === "申請調動") {
-                    cellName = shortName;
-                    isChanged = true;
+                  const bookingTime = b.timeSlot || "";
+                  const matchTime = (activeTimeSlot === 'night' && bookingTime.includes("晚上")) || 
+                                    (activeTimeSlot === 'afternoon' && bookingTime.includes("下午"));
+
+                  if (matchTime) {
+                    if (shortName === v.defaultGroup && weekStatus === "暫停聚會") cellName = "n/a (休會)";
+                    if (b.note && b.note.includes(v.name) && weekStatus === "申請調動") {
+                      cellName = shortName;
+                      isChanged = true;
+                    }
                   }
                 });
 
-                let style = isChanged ? 'cell-changed' : (isGarbage ? 'cell-garbage' : (cellName !== 'n/a' && cellName !== 'n/a (休會釋出)' ? 'cell-normal' : 'cell-na'));
+                let style = isChanged ? 'cell-changed' : (isGarbage ? 'cell-garbage' : (cellName !== 'n/a' && !cellName.includes('休會') ? 'cell-normal' : 'cell-na'));
 
                 return `
                   <tr>
-                    <!-- 空間名稱欄：靠左對齊 + 點選展開公約按鈕 -->
-                    <td class="sticky-col text-left px-4 py-3">
-                      <div class="flex items-center justify-between gap-3">
-                        <span class="font-bold text-white text-sm">${v.name}</span>
-                        <button onclick="toggleCleanBox('${cleanBoxId}')" class="text-[11px] px-2 py-0.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-[#00A3B4] border border-[#007E8A]/30 transition shrink-0 flex items-center">
-                          <span>🧹 公約</span>
-                          <svg id="arrow-${cleanBoxId}" class="w-3 h-3 ml-0.5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        </button>
+                    <td class="sticky-col text-left">
+                      <div class="font-bold text-white text-xs sm:text-sm leading-tight">${v.name}</div>
+                      <!-- 打掃區域直接置於空間名稱下方 -->
+                      <button onclick="toggleCleanBox('${cleanBoxId}')" class="text-[10px] text-[#00A3B4] hover:underline flex items-center mt-0.5">
+                        <span>🧹 打掃區域</span>
+                        <svg id="arrow-${cleanBoxId}" class="w-2.5 h-2.5 ml-0.5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                      <div id="${cleanBoxId}" class="hidden mt-1 p-1.5 rounded bg-black/60 border border-white/10 text-[10px] text-slate-300 whitespace-pre-line leading-relaxed">
+                        <span class="text-[#00A3B4] font-bold block mb-0.5">規範：</span>${v.clean || '無'}
                       </div>
-                      
-                      <!-- 點選展開的打掃公約內容 (預設收合，不佔整欄) -->
-                      <div id="${cleanBoxId}" class="hidden mt-2 p-2.5 rounded-xl bg-black/50 border border-white/10 text-[11px] text-slate-300 whitespace-pre-line leading-relaxed">
-                        <span class="text-[#00A3B4] font-bold block mb-0.5">清潔與打掃規範：</span>${v.clean || '無特殊說明'}
-                      </div>
-
-                      ${isAdmin ? `
-                        <div class="mt-1">
-                          <button onclick="openEditVenueModal(${rowIdx})" class="text-[10px] text-amber-400 hover:underline">✏️ 編輯空間</button>
-                        </div>
-                      ` : ''}
+                      ${isAdmin ? `<button onclick="openEditVenueModal(${rowIdx})" class="text-[9px] text-amber-400 hover:underline block mt-0.5">✏️ 編輯</button>` : ''}
                     </td>
 
-                    <!-- 右側該週分配狀況 -->
-                    <td class="py-3 px-4">
+                    <td class="col-week">
                       ${isPaused ? `
-                        <div class="inline-block px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 font-semibold text-xs">
-                          暫停使用 (${currentWeekConfig.reason})
+                        <div class="inline-block px-1.5 py-1 rounded bg-rose-500/15 border border-rose-500/30 text-rose-400 font-semibold text-[10px] leading-tight">
+                          暫停
                         </div>
                       ` : `
-                        <div class="inline-block px-3 py-1.5 ${style}">
-                          ${cellName}
-                          ${isGarbage ? '<br><span class="text-[10px]">*倒垃圾至B5</span>' : ''}
-                          ${isChanged ? '<br><span class="text-[10px]">#場地調動</span>' : ''}
+                        <div class="inline-block px-1 py-1 rounded ${style}">
+                          ${formatGroupName(cellName)}
+                          ${isGarbage ? '<div class="text-[8px] text-amber-300 leading-none mt-0.5">*倒垃圾</div>' : ''}
+                          ${isChanged ? '<div class="text-[8px] text-emerald-300 leading-none mt-0.5">#調動</div>' : ''}
                         </div>
                       `}
                     </td>
@@ -541,74 +620,71 @@
       `;
     }
 
-    // 四週總覽表格檢視（空間名稱靠左對齊，打掃說明點選展開）
+    // 四週總覽模式
     function renderFullMatrix(container, venuesList) {
       container.innerHTML = `
         <div class="matrix-table-container bg-[#11131B] border border-brand-border shadow-2xl">
-          <table class="matrix-table text-xs lg:text-sm">
+          <table class="matrix-table text-xs">
             <thead>
               <tr>
-                <th class="sticky-col text-left px-4 min-w-[260px]">空間名稱 (點選公約展開)</th>
+                <th class="sticky-col text-left">空間與清潔規範</th>
                 ${monthWeeksConfig.map(w => `
-                  <th class="${w.isPaused ? 'bg-rose-950/40 text-rose-300' : ''}">
-                    ${w.title} ${w.isPaused ? '<span class="text-[10px] block text-rose-400">🛑 暫停</span>' : ''}
+                  <th class="col-week ${w.isPaused ? 'bg-rose-950/40 text-rose-300' : ''}">
+                    ${w.title}
+                    ${w.isPaused ? '<span class="text-[9px] block text-rose-400">🛑 暫停</span>' : ''}
                   </th>
                 `).join('')}
               </tr>
             </thead>
             <tbody>
               ${venuesList.map((v, rowIdx) => {
-                const cleanBoxId = `clean-all-${activeLocation}-${rowIdx}`;
+                const cleanBoxId = `clean-all-${activeTimeSlot}-${activeLocation}-${rowIdx}`;
 
                 return `
                   <tr>
-                    <!-- 空間名稱欄：靠左對齊 + 點選展開公約按鈕 -->
-                    <td class="sticky-col text-left px-4 py-3">
-                      <div class="flex items-center justify-between gap-3">
-                        <span class="font-bold text-white text-sm">${v.name}</span>
-                        <button onclick="toggleCleanBox('${cleanBoxId}')" class="text-[11px] px-2 py-0.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-[#00A3B4] border border-[#007E8A]/30 transition shrink-0 flex items-center">
-                          <span>🧹 公約</span>
-                          <svg id="arrow-${cleanBoxId}" class="w-3 h-3 ml-0.5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        </button>
+                    <td class="sticky-col text-left">
+                      <div class="font-bold text-white text-xs sm:text-sm leading-tight">${v.name}</div>
+                      <!-- 打掃區域直接置於空間名稱下方 -->
+                      <button onclick="toggleCleanBox('${cleanBoxId}')" class="text-[10px] text-[#00A3B4] hover:underline flex items-center mt-0.5">
+                        <span>🧹 打掃區域</span>
+                        <svg id="arrow-${cleanBoxId}" class="w-2.5 h-2.5 ml-0.5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                      <div id="${cleanBoxId}" class="hidden mt-1 p-1.5 rounded bg-black/60 border border-white/10 text-[10px] text-slate-300 whitespace-pre-line leading-relaxed">
+                        <span class="text-[#00A3B4] font-bold block mb-0.5">規範：</span>${v.clean || '無'}
                       </div>
-
-                      <!-- 點選展開的打掃說明 -->
-                      <div id="${cleanBoxId}" class="hidden mt-2 p-2.5 rounded-xl bg-black/50 border border-white/10 text-[11px] text-slate-300 whitespace-pre-line leading-relaxed">
-                        <span class="text-[#00A3B4] font-bold block mb-0.5">清潔與打掃規範：</span>${v.clean || '無特殊說明'}
-                      </div>
-
-                      ${isAdmin ? `
-                        <div class="mt-1">
-                          <button onclick="openEditVenueModal(${rowIdx})" class="text-[10px] text-amber-400 hover:underline">✏️ 編輯空間</button>
-                        </div>
-                      ` : ''}
+                      ${isAdmin ? `<button onclick="openEditVenueModal(${rowIdx})" class="text-[9px] text-amber-400 hover:underline block mt-0.5">✏️ 編輯</button>` : ''}
                     </td>
 
-                    <!-- 各週四欄狀態 -->
                     ${monthWeeksConfig.map(w => {
                       if (w.isPaused) {
                         if (rowIdx === 0) {
-                          return `<td rowspan="${venuesList.length}" class="bg-[#161924] border-l border-brand-border align-middle"><div class="cell-paused">${w.reason}</div></td>`;
+                          return `<td rowspan="${venuesList.length}" class="bg-[#161924] border-l border-brand-border align-middle col-week"><div class="cell-paused">${w.reason}</div></td>`;
                         }
                         return '';
                       }
 
                       let cellName = v.defaultGroup || "n/a";
-                      let isGarbage = (GARBAGE_DUTY[w.date] === v.defaultGroup);
+                      let isGarbage = (activeTimeSlot === 'night' && GARBAGE_DUTY[w.date] === v.defaultGroup);
                       let isChanged = false;
 
                       cloudBookings.forEach(b => {
                         const shortName = b.groupId.split('-').pop();
                         const weekStatus = b.weeks && b.weeks[w.date];
-                        if (shortName === v.defaultGroup && weekStatus === "暫停聚會") cellName = "n/a";
-                        if (b.note && b.note.includes(v.name) && weekStatus === "申請調動") {
-                          cellName = shortName;
-                          isChanged = true;
+                        const bookingTime = b.timeSlot || "";
+                        const matchTime = (activeTimeSlot === 'night' && bookingTime.includes("晚上")) || 
+                                          (activeTimeSlot === 'afternoon' && bookingTime.includes("下午"));
+
+                        if (matchTime) {
+                          if (shortName === v.defaultGroup && weekStatus === "暫停聚會") cellName = "n/a (休會)";
+                          if (b.note && b.note.includes(v.name) && weekStatus === "申請調動") {
+                            cellName = shortName;
+                            isChanged = true;
+                          }
                         }
                       });
 
-                      let style = isChanged ? 'cell-changed' : (isGarbage ? 'cell-garbage' : (cellName !== 'n/a' ? 'cell-normal' : 'cell-na'));
-                      return `<td><div class="inline-block px-2.5 py-1.5 ${style}">${cellName}${isGarbage ? '<br><span class="text-[10px]">*倒垃圾至B5</span>' : ''}</div></td>`;
+                      let style = isChanged ? 'cell-changed' : (isGarbage ? 'cell-garbage' : (cellName !== 'n/a' && !cellName.includes('休會') ? 'cell-normal' : 'cell-na'));
+                      return `<td class="col-week"><div class="inline-block px-1 py-1 rounded ${style}">${formatGroupName(cellName)}${isGarbage ? '<div class="text-[8px] text-amber-300 leading-none mt-0.5">*倒垃圾</div>' : ''}</div></td>`;
                     }).join('')}
                   </tr>
                 `;
@@ -619,9 +695,9 @@
       `;
     }
 
-    // 空間編輯邏輯
+    // 空間編輯邏輯 (管理員)
     function openEditVenueModal(idx) {
-      const list = (activeLocation === 'church') ? VENUES_CHURCH : VENUES_ANNEX;
+      const list = getCurrentVenuesList();
       const v = list[idx];
       document.getElementById('editVenueIdx').value = idx;
       document.getElementById('editVenueName').value = v.name;
@@ -636,7 +712,7 @@
 
     async function saveVenueEdit() {
       const idx = parseInt(document.getElementById('editVenueIdx').value, 10);
-      const list = (activeLocation === 'church') ? VENUES_CHURCH : VENUES_ANNEX;
+      const list = getCurrentVenuesList();
       
       list[idx].name = document.getElementById('editVenueName').value.trim();
       list[idx].defaultGroup = document.getElementById('editVenueGroup').value.trim();
@@ -644,7 +720,7 @@
 
       if (db) {
         try {
-          const docKey = (activeLocation === 'church') ? "venues_church" : "venues_annex";
+          const docKey = `venues_${activeLocation}_${activeTimeSlot}`;
           await db.collection("system_config").doc(docKey).set({ list: list, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         } catch (e) {
           console.error("更新空間失敗:", e);
@@ -653,7 +729,7 @@
 
       toggleEditVenueModal(false);
       renderContent();
-      alert("空間與打掃公約已成功儲存！");
+      alert("空間與打掃區域已成功儲存！");
     }
 
     // 33 組小組狀態總覽
@@ -680,28 +756,28 @@
         };
 
         const item = document.createElement('div');
-        item.className = "p-3.5 rounded-xl bg-[#161924] border border-brand-border space-y-2";
+        item.className = "p-3 rounded-xl bg-[#161924] border border-brand-border space-y-1.5";
         item.innerHTML = `
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-white/5 pb-1.5">
             <div>
-              <span class="font-bold text-white text-sm">${groupId}</span>
-              <span class="text-[11px] text-brand-muted ml-2">${booking.timeSlot}</span>
+              <span class="font-bold text-white text-xs">${groupId}</span>
+              <span class="text-[10px] text-brand-muted ml-1.5">${booking.timeSlot}</span>
             </div>
-            <button onclick="overrideGroupStatus('${groupId}')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-semibold self-start sm:self-auto hover:bg-amber-500/30">
-              ✏️ 修改此組狀態
+            <button onclick="overrideGroupStatus('${groupId}')" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-semibold self-start sm:self-auto hover:bg-amber-500/30">
+              ✏️ 修改狀態
             </button>
           </div>
-          <div class="grid grid-cols-4 gap-2 text-center text-[11px]">
+          <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
             ${monthWeeksConfig.map(w => `
-              <div class="bg-black/30 p-1.5 rounded">
-                <span class="text-brand-muted block text-[10px]">${w.date}</span>
+              <div class="bg-black/30 p-1 rounded">
+                <span class="text-brand-muted block text-[9px]">${w.date}</span>
                 <span class="${booking.weeks && booking.weeks[w.date] === '正常聚會' ? 'text-emerald-400' : 'text-slate-300'} font-medium">
                   ${booking.weeks ? (booking.weeks[w.date] || '-') : '-'}
                 </span>
               </div>
             `).join('')}
           </div>
-          ${booking.note ? `<div class="text-[11px] text-amber-300/80 bg-amber-500/10 px-2 py-1 rounded"><span class="font-bold">備註:</span> ${booking.note}</div>` : ''}
+          ${booking.note ? `<div class="text-[10px] text-amber-300/80 bg-amber-500/10 px-1.5 py-0.5 rounded"><span class="font-bold">備註:</span> ${booking.note}</div>` : ''}
         `;
         container.appendChild(item);
       });
@@ -755,7 +831,8 @@
         }
       } else {
         cloudBookings = [
-          { groupId: "CA301.漢威牧區-建宇小組", weeks: { "11/07": "正常聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "" }
+          { groupId: "CA301.漢威牧區-建宇小組", timeSlot: "週六晚上 8:00~9:30", weeks: { "11/07": "正常聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "" },
+          { groupId: "DE201.莛喻牧區-雅慧小組", timeSlot: "週六下午 4:00~5:30", weeks: { "11/07": "正常聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "" }
         ];
       }
       renderContent();
@@ -764,11 +841,17 @@
     async function loadCloudVenues() {
       if (!db) return;
       try {
-        const docChurch = await db.collection("system_config").doc("venues_church").get();
-        if (docChurch.exists && docChurch.data().list) VENUES_CHURCH = docChurch.data().list;
+        const dCN = await db.collection("system_config").doc("venues_church_night").get();
+        if (dCN.exists && dCN.data().list) VENUES_CHURCH_NIGHT = dCN.data().list;
 
-        const docAnnex = await db.collection("system_config").doc("venues_annex").get();
-        if (docAnnex.exists && docAnnex.data().list) VENUES_ANNEX = docAnnex.data().list;
+        const dAN = await db.collection("system_config").doc("venues_annex_night").get();
+        if (dAN.exists && dAN.data().list) VENUES_ANNEX_NIGHT = dAN.data().list;
+
+        const dCA = await db.collection("system_config").doc("venues_church_afternoon").get();
+        if (dCA.exists && dCA.data().list) VENUES_CHURCH_AFTERNOON = dCA.data().list;
+
+        const dAA = await db.collection("system_config").doc("venues_annex_afternoon").get();
+        if (dAA.exists && dAA.data().list) VENUES_ANNEX_AFTERNOON = dAA.data().list;
       } catch (e) {
         console.warn("載入雲端空間設定失敗");
       }
