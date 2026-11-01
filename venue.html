@@ -42,7 +42,6 @@
     }
   </script>
   <style>
-    /* 全螢幕維持一致精緻字級，不再人為於大螢幕放大 */
     html { font-size: 15px; }
     body {
       -webkit-font-smoothing: antialiased;
@@ -55,19 +54,27 @@
       overflow-x: auto;
       border-radius: 0.85rem;
     }
+    /* 表格 100% 貼齊兩側邊線 */
     .matrix-table {
       width: 100%;
       table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
       text-align: center;
-      min-width: 440px;
     }
     .matrix-table th, .matrix-table td {
       border-right: 1px solid rgba(148, 163, 184, 0.15);
       border-bottom: 1px solid rgba(148, 163, 184, 0.15);
       padding: 0.45rem 0.2rem;
     }
+    /* 最右側與最底列邊線收攏，完美貼齊外框 */
+    .matrix-table th:last-child, .matrix-table td:last-child {
+      border-right: none;
+    }
+    .matrix-table tr:last-child td {
+      border-bottom: none;
+    }
+
     .matrix-table th {
       position: sticky;
       top: 0;
@@ -75,7 +82,7 @@
       font-weight: 800;
     }
     
-    /* 手機版空間欄位寬度 */
+    /* 空間欄位寬度：手機版 84px，電腦版自動擴展至 110px */
     .matrix-table th.col-venue, .matrix-table td.col-venue {
       position: sticky;
       left: 0;
@@ -90,34 +97,16 @@
     }
     .matrix-table th.col-venue { z-index: 20; }
 
-    /* ======================================================== */
-    /* ★ 電腦與平板螢幕智慧偵測 (寬度 >= 768px) 緊湊優化 ★ */
-    /* ======================================================== */
+    /* 電腦版 (>= 768px)：滿版貼齊邊線，保持適度舒適內距 */
     @media (min-width: 768px) {
-      .matrix-table-container {
-        display: flex;
-        justify-content: center;
-      }
-      /* 取消強制 100% 拉伸，自動收攏為緊湊美觀尺寸 */
-      .matrix-table {
-        width: auto !important;
-        min-width: 0 !important;
-      }
-      /* 電腦版每週格子固定為舒適的 115px */
-      .col-week {
-        width: 115px !important;
-        min-width: 115px !important;
-        max-width: 130px !important;
-      }
-      /* 電腦版空間欄位固定為 96px */
       .matrix-table th.col-venue, .matrix-table td.col-venue {
-        width: 96px !important;
-        min-width: 96px !important;
-        max-width: 100px !important;
-        padding-left: 0.6rem !important;
+        width: 110px;
+        min-width: 110px;
+        max-width: 120px;
+        padding-left: 0.75rem;
       }
       .matrix-table th, .matrix-table td {
-        padding: 0.4rem 0.4rem !important;
+        padding: 0.65rem 0.5rem;
       }
     }
 
@@ -680,7 +669,6 @@
       const weeks = MONTH_WEEKS_MAP[activeMonth] || [];
       const garbageDuty = GARBAGE_DUTY_MAP[activeMonth] || {};
       const currentTargetWeek = getCurrentTargetWeekDate(weeks);
-      const colWidthPercent = weeks.length > 0 ? `calc((100% - 84px) / ${weeks.length})` : '20%';
 
       displayArea.innerHTML = `
         <div class="matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
@@ -691,7 +679,7 @@
                 ${weeks.map(w => {
                   const isCurrent = (w.date === currentTargetWeek && activeMonth === "2026-11");
                   return `
-                    <th style="width: ${colWidthPercent}; min-width: 68px;" class="col-week ${isCurrent ? 'current-week-header' : ''} ${w.isPaused ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ''}">
+                    <th class="col-week ${isCurrent ? 'current-week-header' : ''} ${w.isPaused ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ''}">
                       ${isCurrent ? '<span class="text-[9px] bg-white text-[#007E8A] px-1.5 py-0.2 rounded font-black block mx-auto w-fit mb-0.5 shadow-sm">當週</span>' : ''}
                       ${w.title}
                       ${w.isPaused ? '<span class="text-[9px] block text-rose-500 dark:text-rose-400 font-normal">🛑 暫停</span>' : ''}
