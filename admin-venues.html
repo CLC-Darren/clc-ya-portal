@@ -43,7 +43,7 @@
       transition: background-color 0.3s ease, color 0.3s ease;
     }
 
-    /* 手機直向滿版，徹底避免橫向捲動 */
+    /* 手機滿版排版，避免橫向捲動 */
     .matrix-table-container {
       max-height: 80vh;
       overflow-y: auto;
@@ -69,23 +69,20 @@
       font-weight: 800;
     }
 
-    /* 緊湊空間欄位 */
+    /* 欄位寬度最適化 */
     .col-venue {
       width: 78px;
       max-width: 82px;
       word-break: break-all;
     }
-    /* 緊湊小組欄位 */
     .col-group {
       width: 76px;
       max-width: 80px;
       word-break: break-all;
     }
-    /* 自適應打掃細則欄位 */
     .col-clean {
       width: auto;
     }
-    /* 極簡操作欄位 */
     .col-action {
       width: 24px;
       text-align: center;
@@ -119,7 +116,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部導航列 (與 venue.html 完全一致) -->
+  <!-- 頂部導航列 (已移除載入按鈕，乾淨簡潔) -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-3 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
@@ -128,15 +125,11 @@
         總表
       </a>
 
-      <!-- 右側動作群 -->
-      <div class="flex items-center space-x-1.5 sm:space-x-2">
-        <span class="text-[11px] font-bold text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/30">
-          👑 預設維護
+      <!-- 右側管理標籤與明暗模式切換 -->
+      <div class="flex items-center space-x-2">
+        <span class="text-[11px] font-bold text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/30">
+          👑 預設場地維護
         </span>
-
-        <button onclick="seedOfficialSpreadsheetDefaults()" title="載入試算表原始名冊" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold shadow transition active:scale-95">
-          🚀 載入名冊
-        </button>
 
         <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-xs transition">
           <span class="dark:hidden">🌙</span>
@@ -150,7 +143,7 @@
   <!-- 核心主內容區 -->
   <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
     
-    <!-- 第一層：時段切換 + 空間切換 (與 venue.html 完全一致) -->
+    <!-- 第一層：時段切換 + 空間切換 -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/60 pb-2.5">
       
       <!-- 時段切換 -->
@@ -181,14 +174,14 @@
 
     </div>
 
-    <!-- 標題與快捷按鈕 -->
+    <!-- 標題與操作按鈕 -->
     <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3 py-2 rounded-xl shadow-sm">
       <div class="min-w-0">
         <h2 id="currentLocationTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
           教會本堂常態空間 (週六晚上)
         </h2>
         <p class="text-[10px] text-slate-400 dark:text-brand-muted truncate">
-          點擊格子直接修改；小組留空即為空空間 (n/a)
+          點擊格子直接打字；小組留空即代表空空間 (n/a)
         </p>
       </div>
 
@@ -202,7 +195,7 @@
       </div>
     </div>
 
-    <!-- 緊湊滿版表格 (手機無橫向捲軸) -->
+    <!-- 緊湊滿版表格 -->
     <div id="tableDisplayArea">
       <!-- JS 動態生成 -->
     </div>
@@ -219,7 +212,7 @@
       "darren.lin@twclc.org"
     ];
 
-    // 試算表完整名冊
+    // 官方完整基準名冊 (Firestore 讀取為空時自動以此為預設底稿)
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
         { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
@@ -357,7 +350,6 @@
       renderVenuesTable();
     }
 
-    // 渲染完全不出橫向捲軸的精準表格
     function renderVenuesTable() {
       const container = document.getElementById('tableDisplayArea');
 
@@ -379,14 +371,12 @@
 
                 return `
                   <tr>
-                    <!-- 空間名稱 (緊湊 78px) -->
                     <td class="col-venue font-extrabold text-slate-900 dark:text-white">
                       <div contenteditable="true" spellcheck="false" 
                            onblur="updateRowField(${idx}, 'name', this.innerText)"
                            class="wysiwyg-cell leading-tight">${v.name}</div>
                     </td>
 
-                    <!-- 預設固定小組 (緊湊 76px) -->
                     <td class="col-group">
                       <div contenteditable="true" spellcheck="false" 
                            onblur="updateRowGroup(${idx}, this.innerText)"
@@ -395,16 +385,14 @@
                       </div>
                     </td>
 
-                    <!-- 打掃細則 (自適應寬度) -->
                     <td class="col-clean text-slate-600 dark:text-slate-300 whitespace-pre-line leading-tight text-[11px]">
                       <div contenteditable="true" spellcheck="false" 
                            onblur="updateRowField(${idx}, 'clean', this.innerText)"
                            class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
                     </td>
 
-                    <!-- 刪除鍵 (24px) -->
                     <td class="col-action">
-                      <button onclick="removeVenueRow(${idx})" title="刪除" class="text-rose-400 hover:text-rose-600 font-bold p-0.5 text-xs">
+                      <button onclick="removeVenueRow(${idx})" title="刪除此列" class="text-rose-400 hover:text-rose-600 font-bold p-0.5 text-xs">
                         ✕
                       </button>
                     </td>
@@ -456,33 +444,10 @@
         alert(`已成功儲存！總表已即時同步更新。`);
       } catch (e) {
         console.error("儲存失敗:", e);
-        alert("儲存失敗，請確認管理員權限。");
+        alert("儲存失敗，請確認管理員權限與網路。");
       } finally {
         btn.innerText = "儲存";
         btn.disabled = false;
-      }
-    }
-
-    async function seedOfficialSpreadsheetDefaults() {
-      if (!confirm("確定要將試算表上的「下午/晚上 本堂與副堂」四大分類官方名冊（含空空間）全數寫入 Firestore 嗎？")) {
-        return;
-      }
-
-      try {
-        const batch = db.batch();
-        for (const [key, list] of Object.entries(OFFICIAL_SHEET_DEFAULTS)) {
-          const docRef = db.collection("system_config").doc(key);
-          batch.set(docRef, {
-            list: list,
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-        }
-        await batch.commit();
-        alert("🎉 官方名冊已全數成功寫入 Firestore！");
-        loadCurrentConfig();
-      } catch (err) {
-        console.error("寫入失敗:", err);
-        alert("寫入失敗，請確認管理者權限。");
       }
     }
 
