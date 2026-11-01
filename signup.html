@@ -13,7 +13,6 @@
   <link rel="apple-touch-icon" href="/icon.svg">
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Firebase SDK (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
@@ -34,7 +33,6 @@
               surface: '#11131B',
               card: '#161924',
               border: 'rgba(255, 255, 255, 0.08)',
-              borderHover: 'rgba(255, 255, 255, 0.2)',
               muted: '#8A92A6',
             }
           }
@@ -47,7 +45,6 @@
     @media (min-width: 1024px) { html { font-size: 19px; } }
     body {
       -webkit-font-smoothing: antialiased;
-      -webkit-tap-highlight-color: transparent;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
   </style>
@@ -65,13 +62,14 @@
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
       
-      <a href="index.html" class="inline-flex items-center text-xs lg:text-base text-slate-500 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition group font-medium">
-        <svg class="w-4 h-4 lg:w-5 lg:h-5 mr-1.5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        返回 Portal
+      <a href="index.html" class="flex items-center group">
+        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
+          CLC YA
+        </div>
       </a>
 
-      <div class="flex items-center space-x-3">
-        <a href="venue.html" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs lg:text-sm font-semibold transition">
+      <div class="flex items-center space-x-2">
+        <a href="venue.html" class="px-3.5 py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs lg:text-sm font-semibold transition">
           👀 查看總表
         </a>
       </div>
@@ -80,74 +78,58 @@
   </header>
 
   <!-- 登記表單主體 -->
-  <main class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-12 flex-1">
+  <main class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-12 flex-1 space-y-6">
     
-    <div class="space-y-6 lg:space-y-8">
+    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-6 lg:p-8 space-y-6 shadow-xl">
       
-      <!-- 當月公休公告卡 -->
-      <div class="p-5 lg:p-6 rounded-2xl bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border text-sm lg:text-base leading-relaxed space-y-2 shadow-sm">
-        <div class="flex items-center justify-between text-amber-500 font-bold mb-1">
-          <span class="flex items-center">
-            <span class="mr-2 text-base lg:text-lg">⭐️</span> 2026.11 月小組公休與活動備註
-          </span>
-          <span class="text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-full border border-amber-500/20 font-medium">官方標準</span>
+      <div class="border-b border-slate-200 dark:border-white/10 pb-4">
+        <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 dark:text-white">10 月份小組聚會登記</h1>
+        <p class="text-xs text-slate-500 dark:text-brand-muted mt-1">若全為正常聚會，登記後將直接排入總表；若有場地調動需經由同工審核確認。</p>
+      </div>
+
+      <!-- 選擇所屬小組 -->
+      <div class="space-y-2">
+        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">選擇所屬小組</label>
+        <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3.5 text-slate-800 dark:text-slate-100 text-sm focus:border-[#007E8A] focus:outline-none transition">
+          <option value="">-- 請選擇您的小組 --</option>
+        </select>
+      </div>
+
+      <!-- 聚會時段確認 -->
+      <div class="space-y-2">
+        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">聚會時段確認</label>
+        <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+          <label class="flex items-center p-3.5 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border cursor-pointer hover:border-[#007E8A] transition">
+            <input type="radio" name="timeSlot" value="週六晚上 8:00~9:30" checked class="text-[#007E8A] focus:ring-0 w-4 h-4">
+            <span class="ml-2.5 text-slate-700 dark:text-slate-200 font-medium">週六晚上 (20:00)</span>
+          </label>
+          <label class="flex items-center p-3.5 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border cursor-pointer hover:border-[#007E8A] transition">
+            <input type="radio" name="timeSlot" value="週六下午 4:00~5:30" class="text-[#007E8A] focus:ring-0 w-4 h-4">
+            <span class="ml-2.5 text-slate-700 dark:text-slate-200 font-medium">週六下午 (16:00)</span>
+          </label>
         </div>
-        <div id="announcementList" class="space-y-1 text-slate-600 dark:text-slate-300 text-xs lg:text-sm pt-1">
+      </div>
+
+      <!-- 10 月各週狀態 -->
+      <div class="space-y-3 pt-2">
+        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">
+          10 月份各週聚會狀態
+        </label>
+        <div id="dynamicWeeksContainer" class="space-y-2.5">
           <!-- JS 動態生成 -->
         </div>
       </div>
 
-      <!-- 表單本體 -->
-      <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-6 lg:p-8 space-y-6 lg:space-y-8 shadow-xl">
-        
-        <!-- 選擇所屬小組 (33 組依牧區分類) -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">選擇所屬小組</label>
-            <span id="groupCountBadge" class="text-xs lg:text-sm text-slate-400 dark:text-brand-muted">共 33 組</span>
-          </div>
-          <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3.5 lg:py-4 text-slate-800 dark:text-slate-100 text-sm lg:text-base focus:border-[#007E8A] focus:outline-none transition">
-            <option value="">-- 請選擇您的小組 --</option>
-          </select>
-        </div>
-
-        <!-- 聚會時段確認 -->
-        <div id="timeSlotContainer" class="space-y-2">
-          <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">聚會時段確認</label>
-          <div class="grid grid-cols-2 gap-3 lg:gap-4 text-xs lg:text-sm">
-            <label class="flex items-center p-3.5 lg:p-4 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border cursor-pointer hover:border-[#007E8A] transition">
-              <input type="radio" name="timeSlot" value="週六晚上 8:00~9:30" checked class="text-[#007E8A] focus:ring-0 w-4 h-4">
-              <span class="ml-3 text-slate-700 dark:text-slate-200 font-medium">週六晚上 (8:00~9:30)</span>
-            </label>
-            <label class="flex items-center p-3.5 lg:p-4 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border cursor-pointer hover:border-[#007E8A] transition">
-              <input type="radio" name="timeSlot" value="週六下午 4:00~5:30" class="text-[#007E8A] focus:ring-0 w-4 h-4">
-              <span class="ml-3 text-slate-700 dark:text-slate-200 font-medium">週六下午 (4:00~5:30)</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- 11 月動態各週狀態 -->
-        <div class="space-y-4 pt-2">
-          <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">
-            11 月各週次聚會狀態
-          </label>
-          <div id="dynamicWeeksContainer" class="space-y-3 lg:space-y-4">
-            <!-- JS 動態生成 -->
-          </div>
-        </div>
-
-        <!-- 備註說明欄位 -->
-        <div class="space-y-2">
-          <label class="block text-xs lg:text-sm uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">場地調動、聯合或特殊備註</label>
-          <textarea id="bookingNote" rows="3" placeholder="例如：11/21 與其他小組聯合需大場地、需投影電視..." class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3 text-slate-800 dark:text-slate-200 text-xs lg:text-base focus:border-[#007E8A] focus:outline-none transition"></textarea>
-        </div>
-
-        <!-- 提交按鈕 -->
-        <button id="submitBtn" onclick="submitBooking()" class="w-full py-4 lg:py-5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-sm lg:text-lg font-bold text-white shadow-xl shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
-          <span id="submitBtnText">確認送出 11 月登記</span>
-        </button>
-
+      <!-- 備註說明欄位 -->
+      <div class="space-y-2">
+        <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">特殊借用或聯合小組說明（無則留空）</label>
+        <textarea id="bookingNote" rows="2" placeholder="例如：10/17 與其他小組聯合、需投影設備..." class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3 text-slate-800 dark:text-slate-200 text-xs sm:text-sm focus:border-[#007E8A] focus:outline-none transition"></textarea>
       </div>
+
+      <!-- 提交按鈕 -->
+      <button id="submitBtn" onclick="submitBooking()" class="w-full py-4 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-sm lg:text-base font-bold text-white shadow-xl shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
+        <span id="submitBtnText">確認送出 10 月登記</span>
+      </button>
 
     </div>
 
@@ -169,16 +151,16 @@
       "DE201.莛喻牧區-雅慧小組", "DE202.莛喻牧區-雅惠小組", "DE204.莛喻牧區-才瑋小組"
     ];
 
-    const CURRENT_MONTH = "2026-11";
+    const CURRENT_MONTH = "2026-10";
 
-    let monthWeeksConfig = [
-      { date: "11/07", title: "11/07 (六)", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/14", title: "11/14 (六)", isPaused: false, reason: "受洗禮拜 / 小組正常聚會" },
-      { date: "11/21", title: "11/21 (六)", isPaused: false, reason: "小組正常聚會" },
-      { date: "11/28", title: "11/28 (六)", isPaused: false, reason: "小組正常聚會" }
+    const monthWeeksConfig = [
+      { date: "10/03", title: "10/03 (六)" },
+      { date: "10/10", title: "10/10 (六)" },
+      { date: "10/17", title: "10/17 (六)" },
+      { date: "10/24", title: "10/24 (六)" },
+      { date: "10/31", title: "10/31 (六)" }
     ];
 
-    // Firebase 真實配置金鑰
     const firebaseConfig = {
       apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
       authDomain: "clc-ya-portal.firebaseapp.com",
@@ -219,52 +201,22 @@
 
     function renderBookingWeeks() {
       const container = document.getElementById('dynamicWeeksContainer');
-      const announcementBox = document.getElementById('announcementList');
-
       container.innerHTML = "";
-      announcementBox.innerHTML = "";
 
       monthWeeksConfig.forEach(w => {
-        const noticeEl = document.createElement('p');
-        noticeEl.innerHTML = `• <strong>${w.title}</strong>：${w.isPaused ? '<span class="text-amber-500 font-semibold">【小組暫停】</span>' : '<span class="text-[#007E8A] dark:text-[#00A3B4]">【正常聚會】</span>'} ${w.reason}`;
-        announcementBox.appendChild(noticeEl);
-
-        const weekCard = document.createElement('div');
-        weekCard.className = "p-4 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border space-y-2.5";
-        weekCard.innerHTML = `
-          <div class="flex items-center justify-between text-xs lg:text-sm">
-            <span class="font-bold text-slate-800 dark:text-white">${w.title}</span>
-            <span class="${w.isPaused ? 'text-amber-500 bg-amber-500/10 border-amber-500/20' : 'text-[#007E8A] bg-[#007E8A]/10 border-[#007E8A]/30'} px-2.5 py-0.5 rounded-full border text-[11px] lg:text-xs">
-              ${w.isPaused ? '公休週' : '小組正常週'}
-            </span>
-          </div>
-          <div class="text-[11px] lg:text-xs text-slate-500 dark:text-brand-muted">${w.reason}</div>
-          <select id="week_${w.date.replace('/', '')}" class="w-full bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-xs lg:text-sm text-slate-800 dark:text-slate-200 focus:outline-none">
-            ${w.isPaused ? `
-              <option value="暫停聚會" selected>暫停聚會（小組配合休會）</option>
-              <option value="正常聚會">自辦聚會 / 例外申請借場地</option>
-            ` : `
-              <option value="正常聚會" selected>正常聚會（使用固定場地）</option>
-              <option value="暫停聚會">小組休會一次（釋出場地）</option>
-              <option value="聯合聚會">與其他小組聯合</option>
-              <option value="申請調動">需更換其他空間（備註說明）</option>
-            `}
+        const card = document.createElement('div');
+        card.className = "flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border";
+        card.innerHTML = `
+          <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-white">${w.title}</span>
+          <select id="week_${w.date.replace('/', '')}" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none">
+            <option value="正常聚會" selected>正常聚會 (使用原場地)</option>
+            <option value="暫停聚會">小組休會 (釋出場地)</option>
+            <option value="聯合聚會">與其他小組聯合</option>
+            <option value="申請調動">需更換空間 (備註說明)</option>
           </select>
         `;
-        container.appendChild(weekCard);
+        container.appendChild(card);
       });
-    }
-
-    async function loadCloudMonthSettings() {
-      try {
-        const doc = await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).get();
-        if (doc.exists && doc.data().weeks) {
-          monthWeeksConfig = doc.data().weeks;
-          renderBookingWeeks();
-        }
-      } catch (e) {
-        console.warn("載入設定失敗，使用預設值。");
-      }
     }
 
     function handleGroupChange() {
@@ -289,6 +241,7 @@
       }
     }
 
+    // ★ 核心邏輯：自動判定正常直接通過 / 異動需審核 ★
     async function submitBooking() {
       const groupId = document.getElementById('groupSelect').value;
       if (!groupId) {
@@ -297,12 +250,21 @@
       }
 
       const selectedTime = document.querySelector('input[name="timeSlot"]:checked').value;
-      const note = document.getElementById('bookingNote').value;
+      const note = document.getElementById('bookingNote').value.trim();
       const weeks = {};
+      let hasChanges = false;
+
       monthWeeksConfig.forEach(w => {
         const key = w.date.replace('/', '');
-        weeks[w.date] = document.getElementById(`week_${key}`).value;
+        const val = document.getElementById(`week_${key}`).value;
+        weeks[w.date] = val;
+        if (val !== "正常聚會") hasChanges = true;
       });
+
+      if (note !== "") hasChanges = true;
+
+      // 若完全無異動 -> approved: true；有異動 -> approved: false (需審核)
+      const isApproved = !hasChanges;
 
       const payload = {
         month: CURRENT_MONTH,
@@ -310,6 +272,8 @@
         timeSlot: selectedTime,
         weeks: weeks,
         note: note,
+        hasChanges: hasChanges,
+        approved: isApproved,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
 
@@ -320,21 +284,24 @@
 
       try {
         await db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).set(payload, { merge: true });
-        alert(`【登記完成】\n已成功更新「${groupId}」的 11 月聚會狀況！\n即將為您跳轉至總表...`);
+        if (isApproved) {
+          alert(`【登記完成】\n「${groupId}」全為正常聚會，已直接通過並排入總表！`);
+        } else {
+          alert(`【登記已送出】\n偵測到有場地調動/休會/備註需求，已送交同工審核確認！`);
+        }
         window.location.href = 'venue.html';
       } catch (err) {
         console.error(err);
-        alert("儲存失敗，請檢查網路連線或 Firebase 權限。");
+        alert("儲存失敗，請檢查連線。");
       } finally {
         btn.disabled = false;
-        btnText.innerText = "確認送出 11 月登記";
+        btnText.innerText = "確認送出 10 月登記";
       }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       initGroupsDropdown();
       renderBookingWeeks();
-      loadCloudMonthSettings();
     });
   </script>
 </body>
