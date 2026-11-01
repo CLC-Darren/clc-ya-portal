@@ -43,7 +43,7 @@
   </script>
   <style>
     html { font-size: 15px; }
-    @media (min-width: 1024px) { html { font-size: 17px; } }
+    @media (min-width: 1024px) { html { font-size: 16px; } }
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
@@ -82,10 +82,10 @@
     </div>
   </header>
 
-  <!-- 登記表單主體 -->
-  <main class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 lg:py-8 flex-1 space-y-4">
+  <!-- 主內容區 -->
+  <main class="max-w-2xl w-full mx-auto px-3 sm:px-6 py-5 lg:py-8 flex-1 space-y-4">
     
-    <!-- 提交成功常駐提示卡 (送出後不跳頁，保留在登記頁面) -->
+    <!-- 提交成功常駐提示卡 (送出後不跳頁) -->
     <div id="successNoticeBox" class="hidden p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 space-y-1 text-emerald-800 dark:text-emerald-300 shadow-md">
       <div class="flex items-center font-extrabold text-sm sm:text-base">
         <span class="mr-2 text-lg">✅</span> 登記已成功儲存！
@@ -95,7 +95,7 @@
       </p>
     </div>
 
-    <!-- 情況 A：非登記時間鎖定卡 (僅限 20 號至月底開放，管理員可登入覆寫) -->
+    <!-- 情況 A：非登記時間鎖定卡 (20 號前鎖定，管理員可登入解鎖) -->
     <div id="lockedNoticeCard" class="hidden bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-6 text-center space-y-4 shadow-xl">
       <div class="w-14 h-14 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center mx-auto text-3xl">
         ⏳
@@ -114,20 +114,63 @@
       </div>
     </div>
 
-    <!-- 情況 B：表單本體 (開放登記時間或管理員解鎖後顯示) -->
-    <div id="bookingFormCard" class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-6 lg:p-8 space-y-5 shadow-xl">
+    <!-- ============================================== -->
+    <!-- ★ 第 1 步：使用公約須知確認卡 (必須先閱讀確認) ★ -->
+    <!-- ============================================== -->
+    <div id="guidelinesNoticeCard" class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-5 sm:p-7 space-y-4 shadow-xl">
+      
+      <div class="flex items-start justify-between border-b border-slate-200 dark:border-white/10 pb-3">
+        <div>
+          <span class="text-[11px] font-extrabold text-[#007E8A] dark:text-[#2DD4BF] tracking-wider uppercase">Important Notice</span>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
+            📋 在教會聚會小組請注意以下規定[cite: 8]
+          </h2>
+        </div>
+        <button id="adminEditNoticeBtn" onclick="toggleEditNoticeMode(true)" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-bold hover:bg-amber-500/25 transition">
+          ✏️ 編輯公約
+        </button>
+      </div>
+
+      <!-- 檢視模式：純文字與重點卡片 -->
+      <div id="noticeDisplayArea" class="space-y-3.5 text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+        <!-- 動態渲染公約內容 -->
+      </div>
+
+      <!-- 編輯模式 (管理員專屬) -->
+      <div id="noticeEditArea" class="hidden space-y-3">
+        <label class="block text-xs font-bold text-slate-400">管理員在線修改公約內容 (支援文字換行)：</label>
+        <textarea id="noticeEditTextarea" rows="14" class="w-full bg-slate-50 dark:bg-[#161924] border border-amber-500/50 rounded-xl p-3.5 text-xs sm:text-sm text-slate-800 dark:text-white leading-relaxed focus:outline-none"></textarea>
+        <div class="flex justify-end space-x-2">
+          <button onclick="toggleEditNoticeMode(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs font-bold">取消</button>
+          <button onclick="saveNoticeGuidelines()" class="px-5 py-2 rounded-xl bg-amber-500 text-brand-black text-xs font-extrabold shadow hover:bg-amber-400">💾 儲存公約至雲端</button>
+        </div>
+      </div>
+
+      <!-- 確認按鈕 (未點選前不開啟表單) -->
+      <div id="agreeNoticeActionBox" class="pt-2 border-t border-slate-200 dark:border-white/10">
+        <button id="agreeNoticeBtn" onclick="confirmReadNotice()" class="w-full py-3.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
+          <span>✅ 我已詳細閱讀，並確認遵守教會使用公約[cite: 8]</span>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- ============================================== -->
+    <!-- ★ 第 2 步：小組場地登記表單 (確認公約後解鎖顯示) ★ -->
+    <!-- ============================================== -->
+    <div id="bookingFormCard" class="hidden bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl">
       
       <div class="border-b border-slate-200 dark:border-white/10 pb-3 flex items-center justify-between">
         <div>
-          <h1 id="formMonthTitle" class="text-lg lg:text-xl font-extrabold text-slate-900 dark:text-white">11 月份小組聚會登記</h1>
-          <p class="text-xs text-slate-500 dark:text-brand-muted mt-0.5">未異動送出後直接排入；若有調動請於該週填寫原因。</p>
+          <h1 id="formMonthTitle" class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">11 月份小組聚會登記</h1>
+          <p class="text-xs text-slate-500 dark:text-brand-muted mt-0.5">未異動送出後直接排入；若有調動請於當週填寫原因。</p>
         </div>
         <div id="adminBadgeTag" class="hidden text-[10px] bg-amber-500/15 text-amber-500 border border-amber-500/30 px-2 py-0.5 rounded-md font-bold">
           👑 管理員特權解鎖
         </div>
       </div>
 
-      <!-- 1. 選擇所屬小組 -->
+      <!-- 選擇所屬小組 -->
       <div class="space-y-1.5">
         <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">第 1 步：選擇所屬小組</label>
         <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3 text-slate-800 dark:text-slate-100 text-sm font-bold focus:border-[#007E8A] focus:outline-none transition">
@@ -135,7 +178,7 @@
         </select>
       </div>
 
-      <!-- 2. 自動帶出的預設時段與空間資訊卡 -->
+      <!-- 自動帶出的預設時段與空間資訊卡 -->
       <div id="defaultInfoCard" class="hidden p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/30 space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-[#007E8A] dark:text-[#2DD4BF] flex items-center">
@@ -157,7 +200,7 @@
         </div>
       </div>
 
-      <!-- 3. 各週狀態 -->
+      <!-- 各週狀態 -->
       <div class="space-y-2.5 pt-1">
         <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">
           第 2 步：確認各週聚會狀態 (有調動時段/空間請選擇並說明)
@@ -167,13 +210,13 @@
         </div>
       </div>
 
-      <!-- 4. 全月總備註 -->
+      <!-- 全月總備註 -->
       <div class="space-y-1.5">
         <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">其他全月特殊說明 (選填)</label>
         <textarea id="bookingNote" rows="2" placeholder="例如：需借用投影電視、講台設備..." class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-2 text-slate-800 dark:text-slate-200 text-xs sm:text-sm focus:border-[#007E8A] focus:outline-none transition"></textarea>
       </div>
 
-      <!-- 提交按鈕 (送出後不跳頁，保留在登記頁面) -->
+      <!-- 提交按鈕 -->
       <button id="submitBtn" onclick="submitBooking()" class="w-full py-3.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-sm font-bold text-white shadow-xl shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
         <span id="submitBtnText">確認送出登記</span>
       </button>
@@ -189,6 +232,36 @@
   <script>
     const ADMIN_WHITELIST = ["darren710404@gmail.com", "darren.lin@twclc.org"];
     let isAdmin = false;
+
+    // =========================================================================
+    // 預設公約文字庫 (修飾錯字並排版)
+    // =========================================================================
+    const DEFAULT_GUIDELINES_TEXT = `1. 廁所清潔
+請不要拖到最後才打掃。負責倒垃圾的小組，需等廁所垃圾清出後才能一併拿去倒，因此請負責清潔廁所的小組務必準時清潔打掃，切勿耽誤到其他小組的清運時間。另外，廁所垃圾桶請靠牆角擺好，垃圾袋塞妥入縫、切勿外露露出一大截。
+
+2. 主會堂排椅子
+如果不清楚椅子的對位與擺法，務必先找值班全職同工（漢威）問清楚，切勿自行排妥後、星期日主日崇拜仍得重新排過，徒增人力消耗。
+
+3. 倒垃圾（弟兄小組標黃色週次）
+輪值之弟兄小組請於 22:00 後倒垃圾至 B5，直接從車庫對面的電梯下至 B5（無上鎖）。
+垃圾拿下去前，請務必先確認：兒主前垃圾桶、廁所垃圾、小組愛宴垃圾均已全數集中拿出來。
+
+⚠️ 垃圾桶專用塑膠袋注意：
+• 一般垃圾：紅色新北市專用垃圾袋（75公升）
+• 資源回收：大白色塑膠袋
+
+4. 小組愛宴與外盒清理
+小組慶生之蛋糕外盒，請務必「提前」丟入垃圾桶，以便讓倒垃圾的小組可以一併拿至 B5 丟棄。若慶生太晚拿出來，倒垃圾小組已清運完畢，則請務必「自行帶回家處理」或「親自拿至 B5 垃圾場丟棄」，切勿直接塞入已清空的垃圾桶中；因體積龐大會直接佔滿整個桶子，等同於沒清一樣。
+
+** 全教會資源回收提醒：
+目前江翠可回收物「僅有」：寶特瓶、鐵鋁罐、乾淨紙類。其他如便當盒、外帶咖啡紙杯、飲料杯等紙容器「一律不收」！請各小組丟垃圾時確實做好分類與環境清潔。如有任何問題請私訊 LINE 漢威，謝謝大家！
+打掃注意事項：https://bit.ly/2Zs7p3J
+
+*** 文化路副堂特別提醒：
+「文化路副堂」小組，聚會完畢後請務必提醒組員：垃圾一定要全數自行帶走，絕對不可留在辦公室垃圾桶內喔！
+文化路副堂公約：https://bit.ly/3QIDb3C`;
+
+    let currentGuidelinesText = DEFAULT_GUIDELINES_TEXT;
 
     const DEFAULT_GROUPS = [
       "CA101.璟佑牧區-稏倫小組", "CA102.璟佑牧區-祐嘉小組", "CA103.璟佑牧區-秉恩小組", "CA104.璟佑牧區-家豪小組",
@@ -231,7 +304,6 @@
       "佳翰小組": { time: "週六晚上 (20:00~22:00)", loc: "文化路副堂", venue: "會議室", slot: "night" }
     };
 
-    // 系統預設正式月份：2026-11
     let targetMonth = "2026-11";
 
     const MONTH_WEEKS_MAP = {
@@ -240,12 +312,6 @@
         { date: "11/14", title: "11/14 (六)" },
         { date: "11/21", title: "11/21 (六)" },
         { date: "11/28", title: "11/28 (六)" }
-      ],
-      "2026-12": [
-        { date: "12/05", title: "12/05 (六)" },
-        { date: "12/12", title: "12/12 (六)" },
-        { date: "12/19", title: "12/19 (六)" },
-        { date: "12/26", title: "12/26 (六)" }
       ]
     };
 
@@ -263,24 +329,31 @@
     const db = firebase.firestore();
     const auth = firebase.auth();
     let currentPreset = null;
+    let hasConfirmedGuidelines = false;
 
-    // 檢查登記開放時間 (每月 20 號至當月底)
+    // 檢查登記開放時段 (每月 20 號至當月底)
     function checkRegistrationTimeWindow() {
       const now = new Date();
       const day = now.getDate();
-      const isOpen = (day >= 20); // 20 號至月底開放
+      const isOpen = (day >= 20);
 
       const lockedCard = document.getElementById('lockedNoticeCard');
+      const guidelinesCard = document.getElementById('guidelinesNoticeCard');
       const formCard = document.getElementById('bookingFormCard');
 
       if (!isOpen && !isAdmin) {
         lockedCard.classList.remove('hidden');
+        guidelinesCard.classList.add('hidden');
         formCard.classList.add('hidden');
       } else {
         lockedCard.classList.add('hidden');
-        formCard.classList.remove('hidden');
+        guidelinesCard.classList.remove('hidden');
         if (isAdmin) {
           document.getElementById('adminBadgeTag').classList.remove('hidden');
+          document.getElementById('adminEditNoticeBtn').classList.remove('hidden');
+        }
+        if (hasConfirmedGuidelines) {
+          formCard.classList.remove('hidden');
         }
       }
     }
@@ -301,7 +374,7 @@
         if (ADMIN_WHITELIST.includes(res.user.email.toLowerCase())) {
           isAdmin = true;
           checkRegistrationTimeWindow();
-          alert(`歡迎管理員 ${res.user.displayName || res.user.email}，已解鎖填寫權限！`);
+          alert(`歡迎管理員 ${res.user.displayName || res.user.email}，已解鎖所有編輯權限！`);
         } else {
           await auth.signOut();
           alert("非授權管理員帳號！");
@@ -311,6 +384,88 @@
       }
     }
 
+    // ==============================================
+    // 公約內容載入、渲染與管理員修改
+    // ==============================================
+    async function loadNoticeGuidelines() {
+      try {
+        const doc = await db.collection("system_config").doc("notice_guidelines").get();
+        if (doc.exists && doc.data().content) {
+          currentGuidelinesText = doc.data().content;
+        }
+      } catch (e) {
+        console.warn("使用預設公約須知");
+      }
+      renderNoticeDisplay();
+    }
+
+    function renderNoticeDisplay() {
+      const container = document.getElementById('noticeDisplayArea');
+      
+      // 自動轉換 URL 為點擊連結，並將標題加粗醒目
+      let formattedHtml = currentGuidelinesText
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/\n\n/g, '<div class="my-3"></div>')
+        .replace(/\n/g, '<br>')
+        .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#007E8A] dark:text-[#2DD4BF] underline font-bold break-all inline-flex items-center">$1 ↗</a>');
+
+      container.innerHTML = `
+        <div class="p-3.5 sm:p-4 rounded-xl bg-slate-100/70 dark:bg-[#161924] border border-slate-200 dark:border-white/5 space-y-2">
+          ${formattedHtml}
+        </div>
+      `;
+    }
+
+    function toggleEditNoticeMode(isEdit) {
+      document.getElementById('noticeDisplayArea').classList.toggle('hidden', isEdit);
+      document.getElementById('agreeNoticeActionBox').classList.toggle('hidden', isEdit);
+      document.getElementById('noticeEditArea').classList.toggle('hidden', !isEdit);
+      if (isEdit) {
+        document.getElementById('noticeEditTextarea').value = currentGuidelinesText;
+      }
+    }
+
+    async function saveNoticeGuidelines() {
+      const newText = document.getElementById('noticeEditTextarea').value.trim();
+      if (!newText) {
+        alert("公約內容不可為空！");
+        return;
+      }
+
+      try {
+        await db.collection("system_config").doc("notice_guidelines").set({
+          content: newText,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        currentGuidelinesText = newText;
+        renderNoticeDisplay();
+        toggleEditNoticeMode(false);
+        alert("✅ 教會使用公約已成功儲存並同步！");
+      } catch (err) {
+        console.error(err);
+        alert("儲存公約失敗，請確認管理員權限與網路連線。");
+      }
+    }
+
+    // ★ 關鍵關卡：閱讀確認後解鎖登記表單 ★
+    function confirmReadNotice() {
+      hasConfirmedGuidelines = true;
+      const formCard = document.getElementById('bookingFormCard');
+      formCard.classList.remove('hidden');
+
+      // 替換確認按鈕外觀為「已確認」狀態
+      const agreeBtn = document.getElementById('agreeNoticeBtn');
+      agreeBtn.innerHTML = "<span>✓ 您已完成公約閱讀確認</span>";
+      agreeBtn.className = "w-full py-2.5 rounded-xl bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold cursor-default flex items-center justify-center";
+      agreeBtn.disabled = true;
+
+      // 順暢滾動至表單區塊
+      formCard.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ==============================================
+    // 表單初始化與登記送出邏輯
+    // ==============================================
     function initGroupsDropdown() {
       const zones = {};
       DEFAULT_GROUPS.forEach(fullName => {
@@ -356,7 +511,7 @@
             </select>
           </div>
           <div id="customBox_${key}" class="hidden pt-0.5">
-            <input type="text" id="customInput_${key}" placeholder="請填寫具體異動（例如：改到週六下午 16:00 / 請假事由）" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
+            <input type="text" id="customInput_${key}" placeholder="請填寫具體異動（例如：改至週六下午 16:00 / 請假事由）" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
           </div>
         `;
         container.appendChild(card);
@@ -402,7 +557,7 @@
       document.getElementById('presetVenueText').innerText = `${currentPreset.loc} · ${currentPreset.venue}`;
       infoCard.classList.remove('hidden');
 
-      // 檢查是否已有登記紀錄
+      // 檢查雲端登記紀錄
       db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
         if (doc.exists) {
           const data = doc.data();
@@ -435,7 +590,7 @@
       });
     }
 
-    // ★ 提交登記：送出後絕對留在登記頁面 (不跳轉)，並呈現確認卡 ★
+    // 提交登記 (留在當前登記頁面)
     async function submitBooking() {
       const fullGroupId = document.getElementById('groupSelect').value;
       if (!fullGroupId) {
@@ -485,12 +640,12 @@
       try {
         await db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).set(payload, { merge: true });
         
-        // ★ 核心亮點：留在登記頁面，顯示頂部綠色成功條並滾動至頂部 ★
+        // 留在登記頁面並顯示頂部成功提示條
         const successBox = document.getElementById('successNoticeBox');
         successBox.classList.remove('hidden');
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        alert(`【登記已完成】\n「${fullGroupId}」已順利儲存，畫面已為您保留在當前登記頁面。`);
+        alert(`【登記已完成】\n「${fullGroupId}」已順利儲存，頁面已為您保留在當前登記畫面。`);
       } catch (err) {
         console.error(err);
         alert("儲存失敗，請檢查網路連線。");
@@ -511,9 +666,10 @@
       }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       initGroupsDropdown();
       renderBookingWeeks();
+      await loadNoticeGuidelines();
       checkRegistrationTimeWindow();
     });
   </script>
