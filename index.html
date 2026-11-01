@@ -16,7 +16,7 @@
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Firebase App & Auth SDK -->
+  <!-- Firebase App & Auth SDK (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 
@@ -82,7 +82,7 @@
       <!-- 右側按鈕群：管理員登入 + 明暗切換 + 加到桌面 -->
       <div class="flex items-center space-x-2.5">
         
-        <!-- 管理員後台登入按鈕 -->
+        <!-- 管理員後台 Google 登入按鈕 -->
         <button id="adminLoginBtn" onclick="handleAdminLogin()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 dark:text-amber-400 border border-amber-500/30 text-xs lg:text-sm font-bold transition active:scale-95">
           <span class="mr-1.5">🔐</span> <span id="adminBtnText">管理員後台</span>
         </button>
@@ -117,7 +117,7 @@
         </p>
       </div>
 
-      <!-- 核心雙選項按鈕區 -->
+      <!-- 核心雙選項按鈕區：登記 VS 查看 -->
       <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-lg mx-auto">
         <a href="signup.html" 
            class="group relative inline-flex items-center justify-center px-8 py-5 w-full sm:w-1/2 text-base lg:text-xl font-bold tracking-wide text-white bg-[#007E8A] hover:bg-[#006C77] rounded-2xl shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98]">
@@ -151,64 +151,44 @@
   </footer>
 
   <script>
-    // 1. 管理員 Email 白名單
+    // 管理員白名單
     const ADMIN_WHITELIST = [
       "darren710404@gmail.com",
       "darren.lin@twclc.org"
     ];
 
-    // 請替換為您的 Firebase 專案設定
+    // Firebase 真實配置金鑰
     const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT_ID.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
+      apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
+      authDomain: "clc-ya-portal.firebaseapp.com",
+      projectId: "clc-ya-portal",
+      storageBucket: "clc-ya-portal.firebasestorage.app",
+      messagingSenderId: "503602694661",
+      appId: "1:503602694661:web:3cc621cd62a21c50556a6c",
+      measurementId: "G-GVLHE1PT24"
     };
 
-    let auth = null;
-    try {
-      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-        firebase.initializeApp(firebaseConfig);
-        auth = firebase.auth();
-        
-        // 監聽登入狀態更新按鈕文字
-        auth.onAuthStateChanged(user => {
-          if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
-            document.getElementById('adminBtnText').innerText = "👑 進入管理後台";
-          } else {
-            document.getElementById('adminBtnText').innerText = "🔐 管理員後台";
-          }
-        });
-      }
-    } catch (e) {
-      console.warn("展示模式（未配置 Firebase）");
-    }
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
 
-    // 管理員登入流程
+    // 監聽登入身分
+    auth.onAuthStateChanged(user => {
+      const btnText = document.getElementById('adminBtnText');
+      if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
+        btnText.innerText = "👑 進入管理後台";
+      } else {
+        btnText.innerText = "🔐 管理員後台";
+      }
+    });
+
+    // Google 登入驗證處理
     async function handleAdminLogin() {
-      if (!auth) {
-        // 展示模式模擬
-        const testEmail = prompt("【展示模式】請輸入管理員信箱測試：\n(如: darren710404@gmail.com 或 darren.lin@twclc.org)", "darren710404@gmail.com");
-        if (ADMIN_WHITELIST.includes((testEmail || '').trim().toLowerCase())) {
-          localStorage.setItem('clc_mock_admin', testEmail);
-          alert(`歡迎管理員 ${testEmail}！即將進入場地管理後台...`);
-          window.location.href = 'venue.html';
-        } else {
-          alert("登入失敗：此信箱非授權管理員！");
-        }
-        return;
-      }
-
-      // 若當前已經是已登入的管理員，直通 venue.html
       const currentUser = auth.currentUser;
       if (currentUser && ADMIN_WHITELIST.includes(currentUser.email.toLowerCase())) {
         window.location.href = 'venue.html';
         return;
       }
 
-      // 呼叫 Google 彈窗登入
       const provider = new firebase.auth.GoogleAuthProvider();
       try {
         const result = await auth.signInWithPopup(provider);
@@ -219,7 +199,7 @@
           window.location.href = 'venue.html';
         } else {
           await auth.signOut();
-          alert(`登入失敗：帳號【${email}】非授權管理員！\n目前僅開放官方指定帳號。`);
+          alert(`登入失敗：帳號【${email}】非授權管理員！\n目前僅開放指定帳號。`);
         }
       } catch (error) {
         console.error("登入錯誤:", error);
@@ -227,7 +207,6 @@
       }
     }
 
-    // 明暗模式切換
     function toggleTheme() {
       const html = document.documentElement;
       if (html.classList.contains('dark')) {
@@ -239,7 +218,6 @@
       }
     }
 
-    // PWA 與 Service Worker
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(err => console.warn('SW 失敗', err));
