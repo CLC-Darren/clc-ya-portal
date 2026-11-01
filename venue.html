@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>場地分配總表 | CLC YA</title>
 
+  <!-- PWA 設定 (已移除 theme-color，維持手機系統原生狀態列顏色) -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#007E8A">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon.svg">
@@ -80,9 +80,9 @@
       position: sticky;
       left: 0;
       z-index: 5;
-      width: 82px;
-      min-width: 82px;
-      max-width: 85px;
+      width: 84px;
+      min-width: 84px;
+      max-width: 88px;
       text-align: left;
       padding-left: 0.45rem;
       padding-right: 0.25rem;
@@ -92,7 +92,7 @@
 
     /* 5 週等寬分布 */
     .col-week {
-      width: calc((100% - 82px) / 5);
+      width: calc((100% - 84px) / 5);
       min-width: 70px;
     }
 
@@ -140,11 +140,33 @@
     .cell-garbage { background-color: rgba(234, 179, 8, 0.16); color: #D97706; font-weight: 800; border-radius: 0.375rem; border: 1px solid rgba(234, 179, 8, 0.3); }
     .dark .cell-garbage { color: #FBBF24; }
 
-    /* WYSIWYG 編輯中的格子外觀 */
-    .wysiwyg-editing {
-      outline: 2px solid #F59E0B !important;
-      background-color: rgba(245, 158, 11, 0.15) !important;
-      border-radius: 0.375rem;
+    /* ============================================== */
+    /* ★ 多重共用空間分組樣式 (兒主、主堂、餐廳、大教室) ★ */
+    /* ============================================== */
+    /* 共用大空間整體淡青色光暈 */
+    .shared-room-row {
+      background-color: rgba(0, 126, 138, 0.035);
+    }
+    .dark .shared-room-row {
+      background-color: rgba(0, 126, 138, 0.065);
+    }
+
+    /* 共用空間左側青色連貫邊條 */
+    .shared-col-venue {
+      border-left: 3.5px solid #007E8A !important;
+    }
+
+    /* 同一空間內部的細微虛線隔線 (代表同個空間通透) */
+    .shared-inner-border td {
+      border-bottom: 1px dashed rgba(0, 126, 138, 0.35) !important;
+    }
+
+    /* 與不同空間交界處的加厚分隔線 (明確區隔前後獨立房間) */
+    .room-divider td {
+      border-bottom: 2px solid rgba(100, 116, 139, 0.4) !important;
+    }
+    .dark .room-divider td {
+      border-bottom: 2px solid rgba(255, 255, 255, 0.18) !important;
     }
   </style>
 
@@ -158,7 +180,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部統一樣式導航列（純 Icon 快捷群，無多餘文字） -->
+  <!-- 頂部導航列 -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
       
@@ -183,8 +205,8 @@
           <span id="pendingBadge" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
         </button>
 
-        <!-- 管理者專屬：預設場地管理頁面連結 -->
-        <a id="adminVenuesLink" href="admin-venues.html" title="管理常態預設場地" class="hidden w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 items-center justify-center text-sm transition">
+        <!-- 管理者專屬：預設場地常態管理頁面連結 (齒輪) -->
+        <a id="adminVenuesLink" href="admin-venues.html" title="管理常態預設場地與公約 (齒輪後台)" class="hidden w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 items-center justify-center text-sm transition">
           ⚙️
         </a>
 
@@ -244,7 +266,7 @@
           教會本堂場地分配 (10月全月總表)
         </h2>
         <p class="text-[11px] text-slate-500 dark:text-brand-muted">
-          點「🧹 打掃」看規範；<span class="text-amber-500 font-bold">管理員直接點格子打字即可儲存</span>（未登記組不顯示）
+          左側具青色標線者為「同空間多重利用」；管理員直接點格子打字即可儲存
         </p>
       </div>
 
@@ -285,9 +307,7 @@
     </div>
   </div>
 
-  <!-- ============================================== -->
-  <!-- ★ 異動審核後台抽屜 (含「一次全部確認」全選按鈕) ★ -->
-  <!-- ============================================== -->
+  <!-- 異動審核後台抽屜 -->
   <div id="reviewDrawer" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-3">
@@ -301,7 +321,6 @@
         <button onclick="toggleReviewDrawer(false)" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">✕</button>
       </div>
 
-      <!-- 全選控制列 -->
       <div class="flex items-center justify-between bg-slate-100 dark:bg-black/30 p-2.5 rounded-xl text-xs">
         <label class="flex items-center space-x-2 font-bold cursor-pointer text-slate-800 dark:text-slate-200">
           <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 text-[#007E8A] rounded focus:ring-0">
@@ -310,10 +329,7 @@
         <span class="text-slate-400">核准後總表將即時同步更新</span>
       </div>
       
-      <!-- 審核清單 -->
-      <div id="reviewListContainer" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
-        <!-- JS 動態生成 -->
-      </div>
+      <div id="reviewListContainer" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs"></div>
 
       <div class="pt-2 border-t border-slate-200 dark:border-brand-border flex justify-end space-x-3">
         <button onclick="toggleReviewDrawer(false)" class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border text-slate-600 dark:text-slate-300 text-xs font-semibold">關閉</button>
@@ -331,28 +347,30 @@
     let isAdmin = false;
     let currentAdminEmail = "";
 
-    // 空間名冊預設資料[cite: 6, 9]
+    // ==============================================
+    // 空間名冊：設定 sharedGroup 標識同空間多重利用
+    // ==============================================
     let VENUES_CHURCH_NIGHT = [
       { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
       { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台清潔，掃+拖" },
-      { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室打掃\n2. 椅子靠牆擺好\n3. 主堂後廊掃拖" },
-      { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室打掃\n2. 大門樓梯掃拖" },
+      { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室打掃\n2. 椅子靠牆擺好\n3. 主堂後廊掃拖", sharedGroup: "parent_room" },
+      { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室打掃\n2. 大門樓梯掃拖", sharedGroup: "parent_room" },
       { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 休息室打掃\n2. 茶水間清空\n3. 餐廳前女廁清潔" },
       { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 桌椅復原打掃\n2. 主堂右廊掃拖" },
-      { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 打掃\n2. 排椅子\n3. 垃圾集中餐廳" },
-      { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 打掃\n2. 排椅子\n3. 幼幼旁男廁清潔" },
+      { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 打掃\n2. 排椅子\n3. 垃圾集中餐廳", sharedGroup: "children_room" },
+      { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 打掃\n2. 排椅子\n3. 幼幼旁男廁清潔", sharedGroup: "children_room" },
       { name: "辦公室", defaultGroup: "霈縈小組", clean: "1. 辦公室打掃\n2. 教會大廳掃拖" },
-      { name: "主堂(前)", defaultGroup: "稏倫小組", clean: "排椅子(前半段+打掃)\n† 主堂敬拜" },
-      { name: "主堂(後)", defaultGroup: "祐嘉小組", clean: "1. 排椅子(後半段+打掃)\n2. 洗手台清潔\n3. 餐廳前男廁清潔" },
+      { name: "主堂(前)", defaultGroup: "稏倫小組", clean: "排椅子(前半段+打掃)\n† 主堂敬拜", sharedGroup: "main_hall" },
+      { name: "主堂(後)", defaultGroup: "祐嘉小組", clean: "1. 排椅子(後半段+打掃)\n2. 洗手台清潔\n3. 餐廳前男廁清潔", sharedGroup: "main_hall" },
       { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面擦拭\n3. 地面掃拖" },
       { name: "餐廳", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 水槽濾網清潔" }
     ];
 
     let VENUES_ANNEX_NIGHT = [
-      { name: "沙發(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
-      { name: "沙發(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
-      { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
-      { name: "教室(後)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
+      { name: "沙發(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走", sharedGroup: "sofa_zone" },
+      { name: "沙發(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走", sharedGroup: "sofa_zone" },
+      { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走", sharedGroup: "annex_classroom" },
+      { name: "教室(後)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走", sharedGroup: "annex_classroom" },
       { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" },
       { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 男廁清潔" },
       { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁食物垃圾帶走" }
@@ -361,11 +379,11 @@
     let VENUES_CHURCH_AFTERNOON = [
       { name: "幼幼教室", defaultGroup: "鄭瑜小組", clean: "幼幼教室打掃、恢復" },
       { name: "圖書室", defaultGroup: "薏翎小組", clean: "圖書室打掃、恢復" },
-      { name: "兒主(前)", defaultGroup: "盈汝小組", clean: "兒主教室打掃、恢復" },
-      { name: "兒主(後)", defaultGroup: "珮玲小組", clean: "兒主教室打掃、恢復" },
+      { name: "兒主(前)", defaultGroup: "盈汝小組", clean: "兒主教室打掃、恢復", sharedGroup: "children_room" },
+      { name: "兒主(後)", defaultGroup: "珮玲小組", clean: "兒主教室打掃、恢復", sharedGroup: "children_room" },
       { name: "辦公室", defaultGroup: "莛雅小組", clean: "小組長辦公室打掃、恢復" },
-      { name: "餐廳(區A)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 地面掃拖" },
-      { name: "餐廳(區B)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 地面掃拖" }
+      { name: "餐廳(區A)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 地面掃拖", sharedGroup: "cafeteria" },
+      { name: "餐廳(區B)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃\n2. 垃圾清空\n3. 地面掃拖", sharedGroup: "cafeteria" }
     ];
 
     let VENUES_ANNEX_AFTERNOON = [
@@ -398,8 +416,6 @@
 
     let activeTimeSlot = 'night';
     let activeLocation = 'church';
-
-    // 儲存管理者在線 WYSIWYG 覆寫紀錄
     let cellOverrides = {};
 
     const firebaseConfig = {
@@ -539,13 +555,10 @@
       document.getElementById('cleaningBubbleModal').classList.add('hidden');
     }
 
-    // ==============================================
-    // ★ WYSIWYG 鍵盤事件與失焦自動儲存 (免開彈窗) ★
-    // ==============================================
     function handleWysiwygKeyDown(e, el) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        el.blur(); // 觸發 blur 自動存檔
+        el.blur();
       }
     }
 
@@ -568,12 +581,11 @@
         renderContent();
       } catch (err) {
         console.error("即時儲存失敗:", err);
-        alert("儲存失敗，請檢查網路連線。");
       }
     }
 
     // ==============================================
-    // 總表渲染：未登記不上表 + WYSIWYG 可編輯格子
+    // 總表渲染：含多重共用空間視覺串聯與明確前後隔線
     // ==============================================
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
@@ -597,16 +609,38 @@
               </tr>
             </thead>
             <tbody>
-              ${venuesList.map((v) => {
+              ${venuesList.map((v, idx) => {
+                const nextVenue = venuesList[idx + 1];
+                const prevVenue = venuesList[idx - 1];
+
+                const isShared = !!v.sharedGroup;
+                const isFirstOfGroup = isShared && (!prevVenue || prevVenue.sharedGroup !== v.sharedGroup);
+                const isLastOfGroup = isShared && (!nextVenue || nextVenue.sharedGroup !== v.sharedGroup);
+                const isMiddleOfGroup = isShared && !isLastOfGroup;
+
+                // 樣式類別判定：同一共用空間內部採虛線，不同房間之間加深實線
+                let rowBorderClass = "";
+                if (isMiddleOfGroup) {
+                  rowBorderClass = "shared-inner-border"; // 空間內部虛線
+                } else {
+                  rowBorderClass = "room-divider"; // 獨立房間之間明確加粗實心隔線
+                }
+
+                const sharedBgClass = isShared ? "shared-room-row" : "";
+                const venueColBorder = isShared ? "shared-col-venue" : "";
+
                 return `
-                  <tr>
-                    <td class="col-venue text-left">
+                  <tr class="${rowBorderClass} ${sharedBgClass}">
+                    <!-- 空間名稱格 -->
+                    <td class="col-venue text-left ${venueColBorder}">
+                      ${isFirstOfGroup ? `<span class="inline-block text-[9px] font-extrabold text-[#007E8A] dark:text-[#2DD4BF] bg-[#007E8A]/10 dark:bg-[#007E8A]/20 px-1 py-0.2 rounded mb-0.5">共用空間</span>` : ''}
                       <div class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm leading-tight">${v.name}</div>
                       <button onclick="openCleaningBubble('${v.name}', \`${v.clean.replace(/`/g, '\\`')}\`)" class="text-[10px] text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-1 font-semibold">
                         <span>🧹 打掃</span>
                       </button>
                     </td>
 
+                    <!-- 5 週分配格 -->
                     ${monthWeeksConfig.map(w => {
                       const isCurrent = (w.date === CURRENT_WEEK_DATE);
                       const currentCellClass = isCurrent ? 'current-week-cell' : '';
@@ -616,10 +650,9 @@
                       let badge = "";
                       let style = "cell-na";
 
-                      // 1. 優先判斷管理員 WYSIWYG 覆寫 (例如：教會裝修、建宇+忠雄)
+                      // 1. 管理員 WYSIWYG 覆寫優先
                       if (cellOverrides[overrideKey]) {
                         cellText = cellOverrides[overrideKey];
-                        
                         if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
                           style = "cell-paused";
                           badge = '<div class="text-[8px] leading-none mt-0.5 font-bold">🛑 暫停</div>';
@@ -631,7 +664,7 @@
                           badge = '<div class="text-[8px] leading-none mt-0.5 font-bold"># 調動</div>';
                         }
                       } else {
-                        // 2. ★ 核心規則：當月小組若未登記，就不會在表單上出現！ ★
+                        // 2. 當月小組未登記則不上表
                         const defaultGroup = v.defaultGroup;
                         const booking = cloudBookings.find(b => b.groupId.includes(defaultGroup));
 
@@ -639,14 +672,11 @@
                           cellText = "n/a";
                           style = "cell-na";
                         } else if (!booking) {
-                          // 該小組當月完全未登記 -> 不上表
                           cellText = "n/a";
                           style = "cell-na";
                           badge = '<div class="text-[8px] text-slate-400 leading-none mt-0.5">未登記</div>';
                         } else {
-                          // 已登記，檢查是否有審核中異動
                           const weekStatus = booking.weeks ? booking.weeks[w.date] : "正常聚會";
-                          
                           if (weekStatus === "暫停聚會") {
                             cellText = "n/a";
                             style = "cell-na";
@@ -685,9 +715,6 @@
       `;
     }
 
-    // ==============================================
-    // 異動審核後台抽屜邏輯 (含一次全部確認)
-    // ==============================================
     function toggleReviewDrawer(open) {
       const drawer = document.getElementById('reviewDrawer');
       if (open) {
@@ -702,7 +729,6 @@
       const container = document.getElementById('reviewListContainer');
       container.innerHTML = "";
 
-      // 篩選「當月已登記且有異動」的小組
       const changeList = cloudBookings.filter(b => b.hasChanges === true);
       const pendingCount = changeList.filter(b => b.approved !== true).length;
 
@@ -720,7 +746,7 @@
         return;
       }
 
-      changeList.forEach((b, idx) => {
+      changeList.forEach((b) => {
         const isApproved = (b.approved === true);
         const card = document.createElement('div');
         card.className = `p-3 rounded-xl border ${isApproved ? 'bg-slate-50/50 dark:bg-white/5 border-slate-200 dark:border-white/10 opacity-70' : 'bg-amber-500/10 border-amber-500/30'} flex items-start justify-between gap-3`;
@@ -765,7 +791,6 @@
         });
         await batch.commit();
 
-        // 更新本地快取
         cloudBookings.forEach(b => {
           if (selected.includes(b.groupId)) b.approved = true;
         });
@@ -785,7 +810,6 @@
         cloudBookings = [];
         snapshot.forEach(doc => cloudBookings.push(doc.data()));
 
-        // 刷新待審核小紅點計數
         const pendingCount = cloudBookings.filter(b => b.hasChanges === true && b.approved !== true).length;
         const badgeEl = document.getElementById('pendingBadge');
         if (pendingCount > 0) {
