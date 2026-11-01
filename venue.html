@@ -144,7 +144,6 @@
     .cell-paused { color: #DC2626; font-weight: 900; letter-spacing: 0.15rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.3; font-size: 13px; }
     .dark .cell-paused { color: #F87171; }
     
-    /* 倒垃圾高亮 (金黃框線與背景) */
     .cell-garbage {
       background-color: rgba(234, 179, 8, 0.18) !important;
       border-radius: 0.375rem;
@@ -210,7 +209,7 @@
   </header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-6 flex-1 space-y-3">
+  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-6 flex-1 space-y-3.5">
     
     <!-- 第一層：月份雙月切換 + 時段 + 空間 -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-brand-border/60 pb-3">
@@ -246,14 +245,14 @@
 
     </div>
 
-    <!-- 標題與圖例 (含 弟兄藍 / 姊妹粉 標籤) -->
+    <!-- 標題與圖例 -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
       <div class="min-w-0">
         <h2 id="currentLocationTitle" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white truncate">
           教會本堂場地分配 (11月總表)
         </h2>
         <p class="text-[10px] md:text-xs text-slate-500 dark:text-brand-muted truncate mt-0.5">
-          藍字為弟兄小組、粉字為姊妹小組；管理員可直接點擊格子修改
+          管理員點擊格子打字修改，<strong>雙擊格子可直接還原預設</strong>
         </p>
       </div>
 
@@ -267,14 +266,13 @@
       </div>
     </div>
 
-    <!-- ★ 晚上教會專屬：倒垃圾輪值資訊與管理列 ★ -->
+    <!-- 晚上教會專屬：倒垃圾輪值資訊與管理列 -->
     <div id="garbageDutyBar" class="hidden flex items-center justify-between bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl text-xs">
       <div class="flex items-center space-x-2 overflow-x-auto py-0.5">
         <span class="font-extrabold text-amber-600 dark:text-amber-400 flex items-center shrink-0">
           <span>🗑️ 晚上教會倒垃圾輪值：</span>
         </span>
         <div id="garbageDutyListText" class="flex items-center space-x-2.5 text-slate-700 dark:text-slate-200 shrink-0 font-bold text-xs md:text-sm">
-          <!-- JS 動態生成 -->
         </div>
       </div>
       <button id="adminGarbageEditBtn" onclick="openGarbageModal()" class="hidden ml-2 px-2.5 py-1 rounded-lg bg-amber-500 text-brand-black font-extrabold text-[11px] shadow hover:bg-amber-400 shrink-0 active:scale-95">
@@ -311,7 +309,7 @@
     </div>
   </div>
 
-  <!-- ★ 管理員自訂倒垃圾輪值彈窗 ★ -->
+  <!-- 管理員自訂倒垃圾輪值彈窗 -->
   <div id="garbageModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-2.5">
@@ -323,9 +321,7 @@
       <p class="text-xs text-slate-500 dark:text-brand-muted">
         僅週六晚上教會需要輪值，預設依表單順序輪值；您可在此自訂各週輪值小組。
       </p>
-      <div id="garbageModalList" class="space-y-2.5 text-xs">
-        <!-- JS 動態生成各週下拉選單 -->
-      </div>
+      <div id="garbageModalList" class="space-y-2.5 text-xs"></div>
       <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
         <button onclick="toggleGarbageModal(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
         <button onclick="saveGarbageDutyConfig()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-black text-xs font-extrabold shadow active:scale-95">確認儲存並同步</button>
@@ -369,13 +365,10 @@
     let isAdmin = false;
     let currentAdminEmail = "";
 
-    // ==============================================
-    // ★ 弟兄牧區小組判定 (璟佑、漢威、彥伯) ★
-    // ==============================================
     const BROTHER_GROUPS = [
-      "稏倫", "祐嘉", "秉恩", "家豪",  // 璟佑牧區
-      "學洋", "政憲", "佳翰", "圻燐",  // 彥伯牧區
-      "建宇", "威勛", "忠雄", "書豪"   // 漢威牧區
+      "稏倫", "祐嘉", "秉恩", "家豪",
+      "學洋", "政憲", "佳翰", "圻燐",
+      "建宇", "威勛", "忠雄", "書豪"
     ];
 
     function isBrotherGroup(name) {
@@ -388,7 +381,6 @@
       return !isBrotherGroup(name) && !name.includes('休會') && !name.includes('裝修') && !name.includes('暫停');
     }
 
-    // 官方基準名冊
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
         { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
@@ -463,15 +455,10 @@
       ]
     };
 
-    // ==============================================
-    // ★ 晚上教會倒垃圾常態順排輪值庫 ★
-    // 依表單由上而下：建宇 -> 忠雄 -> 稏倫 -> 祐嘉 -> 學洋 -> 圻燐
-    // ==============================================
     const CHURCH_NIGHT_ROTATION_GROUPS = [
       "建宇小組", "忠雄小組", "稏倫小組", "祐嘉小組", "學洋小組", "圻燐小組"
     ];
 
-    // 全年度基準週次排程 (依表單順延下去)
     const AUTO_GARBAGE_TIMELINE = {
       "2026-10": { "10/03": "忠雄小組", "10/24": "建宇小組", "10/31": "忠雄小組" },
       "2026-11": { "11/07": "稏倫小組", "11/14": "祐嘉小組", "11/21": "學洋小組", "11/28": "圻燐小組" },
@@ -479,7 +466,6 @@
     };
 
     let cloudGarbageDuty = {};
-
     let activeMonth = "2026-11";
     let availableMonths = ["2026-10", "2026-11"];
     let activeTimeSlot = 'night';
@@ -682,41 +668,71 @@
       }
     }
 
+    // =========================================================================
+    // ★ 關鍵修復：乾淨提取小組名稱，絕不再把標籤文字存入 Firestore！ ★
+    // =========================================================================
     async function handleWysiwygBlur(el, venueName, weekDate, defaultGroup) {
       if (!isAdmin) return;
-      const newText = el.innerText.trim();
-      const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
+      let rawText = el.innerText || "";
+      
+      // 徹底清除可能存在的舊標籤雜質
+      let cleanText = rawText
+        .replace(/#\s*調動/g, '')
+        .replace(/★\s*聯合/g, '')
+        .replace(/🛑\s*暫停/g, '')
+        .replace(/\*倒垃圾[^\n]*/g, '')
+        .replace(/[\r\n\t]+/g, '')
+        .trim();
 
-      if (!newText || newText === defaultGroup) {
+      const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
+      
+      // 正規化比較：若等於預設小組（例如 建宇 == 建宇小組），或輸入空值、恢復、reset
+      const normClean = cleanText.replace(/小組$/, '');
+      const normDefault = (defaultGroup || '').replace(/小組$/, '');
+
+      if (!cleanText || normClean === normDefault || cleanText === '恢復' || cleanText === 'reset' || cleanText === 'n/a') {
         delete cellOverrides[overrideKey];
       } else {
-        cellOverrides[overrideKey] = newText;
+        cellOverrides[overrideKey] = cleanText;
       }
 
       try {
         await db.collection("system_config").doc(`overrides_${activeMonth}`).set({
           data: cellOverrides,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+        });
         renderContent();
       } catch (err) {
         console.error("即時儲存失敗:", err);
       }
     }
 
-    // ==============================================
-    // ★ 格式化小組名稱：弟兄為藍色、姊妹為粉色 ★
-    // ==============================================
+    // ★ 雙擊格子一鍵快速還原預設 ★
+    function handleCellDoubleClick(venueName, weekDate, defaultGroup) {
+      if (!isAdmin) return;
+      const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
+      if (cellOverrides[overrideKey]) {
+        if (confirm(`確定要將【${venueName}】在 ${weekDate} 的狀態還原回預設（${defaultGroup || '空空間'}）嗎？`)) {
+          delete cellOverrides[overrideKey];
+          db.collection("system_config").doc(`overrides_${activeMonth}`).set({
+            data: cellOverrides,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).then(() => {
+            renderContent();
+          });
+        }
+      }
+    }
+
     function formatGroupName(name) {
       if (!name || name === 'n/a') return '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-sm">n/a</span>';
       if (name.includes('休會')) return '<span class="text-slate-400 dark:text-slate-500 text-[10px] md:text-xs leading-tight block font-semibold">休會<br>釋出</span>';
       
-      // 依性別判定顏色
       let colorClass = "text-slate-800 dark:text-white";
       if (isBrotherGroup(name)) {
-        colorClass = "text-blue-600 dark:text-sky-400"; // 弟兄天藍色
+        colorClass = "text-blue-600 dark:text-sky-400";
       } else if (isSisterGroup(name)) {
-        colorClass = "text-pink-600 dark:text-pink-400"; // 姊妹粉桃色
+        colorClass = "text-pink-600 dark:text-pink-400";
       }
 
       if (name.includes('+')) {
@@ -749,16 +765,13 @@
       return weeks.length > 0 ? weeks[weeks.length - 1].date : "";
     }
 
-    // 取得當週倒垃圾輪值小組 (僅限晚上教會)
     function getGarbageDutyForWeek(monthStr, dateStr) {
       if (activeTimeSlot !== 'night' || activeLocation !== 'church') return null;
 
-      // 1. 管理員雲端自訂覆寫優先
       if (cloudGarbageDuty[monthStr] && cloudGarbageDuty[monthStr][dateStr]) {
         return cloudGarbageDuty[monthStr][dateStr];
       }
 
-      // 2. 預設自動輪值
       if (AUTO_GARBAGE_TIMELINE[monthStr] && AUTO_GARBAGE_TIMELINE[monthStr][dateStr]) {
         return AUTO_GARBAGE_TIMELINE[monthStr][dateStr];
       }
@@ -766,7 +779,6 @@
       return null;
     }
 
-    // 渲染倒垃圾輪值條
     function renderGarbageDutyBar() {
       const bar = document.getElementById('garbageDutyBar');
       const listText = document.getElementById('garbageDutyListText');
@@ -793,7 +805,7 @@
     }
 
     // ==============================================
-    // ★ 總表渲染：含雙色標籤與晚上教會專屬倒垃圾 ★
+    // ★ 總表渲染：編輯框與標籤徹底拆分 ★
     // ==============================================
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
@@ -864,13 +876,13 @@
                         cellText = cellOverrides[overrideKey];
                         if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
                           style = "cell-paused";
-                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold">🛑 暫停</div>';
+                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">🛑 暫停</div>';
                         } else if (cellText.includes("聯合") || cellText.includes("+")) {
                           style = "cell-joint";
-                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold">★ 聯合</div>';
+                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">★ 聯合</div>';
                         } else {
                           style = "cell-changed";
-                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold"># 調動</div>';
+                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none"># 調動</div>';
                         }
                       } else {
                         const booking = cloudBookings.find(b => b.groupId.includes(v.defaultGroup));
@@ -879,26 +891,28 @@
                           if (weekStatus === "暫停聚會" || weekStatus === "小組休會" || weekStatus === "配合公休暫停") {
                             cellText = "n/a";
                             style = "cell-na";
-                            badge = '<div class="text-[8px] md:text-[10px] text-slate-400 leading-none mt-0.5 md:mt-1">休會釋出</div>';
+                            badge = '<div class="text-[8px] md:text-[10px] text-slate-400 leading-none mt-0.5 md:mt-1 pointer-events-none">休會釋出</div>';
                           } else if (booking.approved === false) {
                             style = "cell-changed";
-                            badge = '<div class="text-[8px] md:text-[10px] text-amber-500 leading-none mt-0.5 md:mt-1 font-bold">審核中</div>';
+                            badge = '<div class="text-[8px] md:text-[10px] text-amber-500 leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">審核中</div>';
                           }
                         }
 
-                        // 判斷是否為晚上教會倒垃圾輪值組
                         const dutyGroup = getGarbageDutyForWeek(activeMonth, w.date);
                         if (dutyGroup && cellText !== "n/a" && cellText.includes(dutyGroup.replace('小組',''))) {
                           style = "cell-garbage";
-                          badge = '<div class="text-[8px] md:text-[10px] text-amber-600 dark:text-amber-300 font-bold leading-none mt-0.5 md:mt-1">*倒垃圾至B5</div>';
+                          badge = '<div class="text-[8px] md:text-[10px] text-amber-600 dark:text-amber-300 font-bold leading-none mt-0.5 md:mt-1 pointer-events-none">*倒垃圾至B5</div>';
                         }
                       }
 
+                      // ★ 核心拆分：只有小組文字是 contenteditable，標籤置於外面且禁止游標聚焦 ★
                       return `
-                        <td class="col-week ${currentCellClass}">
-                          <div ${isAdmin ? `contenteditable="true" spellcheck="false" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊直接修改文字，按 Enter 存檔"` : ''}
-                               class="inline-block px-1 md:px-2 py-1 rounded ${style} ${isAdmin ? 'focus:ring-2 focus:ring-amber-400 focus:bg-amber-500/20 outline-none cursor-text' : ''}">
-                            ${formatGroupName(cellText)}
+                        <td class="col-week ${currentCellClass}" ondblclick="handleCellDoubleClick('${v.name}', '${w.date}', '${v.defaultGroup}')" title="${isAdmin && cellOverrides[overrideKey] ? '提示：雙擊滑鼠可一鍵還原預設' : ''}">
+                          <div class="inline-block px-1 md:px-2 py-1 rounded ${style}">
+                            <div ${isAdmin ? `contenteditable="true" spellcheck="false" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
+                                 class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
+                              ${formatGroupName(cellText)}
+                            </div>
                             ${badge}
                           </div>
                         </td>
@@ -913,9 +927,6 @@
       `;
     }
 
-    // ==============================================
-    // ★ 管理員自訂倒垃圾輪值邏輯 ★
-    // ==============================================
     function openGarbageModal() {
       const listContainer = document.getElementById('garbageModalList');
       listContainer.innerHTML = "";
@@ -986,7 +997,6 @@
       }
     }
 
-    // 審核抽屜邏輯
     function toggleReviewDrawer(open) {
       const drawer = document.getElementById('reviewDrawer');
       if (open) {
@@ -1096,11 +1106,33 @@
       renderContent();
     }
 
+    // =========================================================================
+    // ★ 自動清洗髒資料 (自動消滅重複 # 調動) ★
+    // =========================================================================
     async function loadCloudOverrides() {
       try {
         const doc = await db.collection("system_config").doc(`overrides_${activeMonth}`).get();
-        if (doc.exists && doc.data().data) cellOverrides = doc.data().data;
-        else cellOverrides = {};
+        if (doc.exists && doc.data().data) {
+          cellOverrides = doc.data().data;
+          
+          let dirtyFound = false;
+          for (const key of Object.keys(cellOverrides)) {
+            const val = cellOverrides[key];
+            if (typeof val === 'string' && (val.includes('調動') || val.includes('#'))) {
+              delete cellOverrides[key];
+              dirtyFound = true;
+            }
+          }
+
+          if (dirtyFound) {
+            await db.collection("system_config").doc(`overrides_${activeMonth}`).set({
+              data: cellOverrides,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+        } else {
+          cellOverrides = {};
+        }
       } catch (e) {
         cellOverrides = {};
       }
