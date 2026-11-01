@@ -59,21 +59,38 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部導航列 -->
+  <!-- 頂部統一樣式導航列（完全對齊 index.html） -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
       
+      <!-- Logo 區塊 -->
       <a href="index.html" class="flex items-center group">
-        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-xs sm:text-sm tracking-wider shadow-sm">
+        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
           CLC YA
         </div>
       </a>
 
+      <!-- 右側動作群 -->
       <div class="flex items-center space-x-2">
-        <a href="venue.html" class="px-3 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs font-semibold transition">
-          👀 查看總表
+        
+        <!-- 管理員登入 / 狀態純 Icon -->
+        <button id="adminLoginBtn" onclick="handleAdminIconClick()" title="管理員登入 / 登出" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
+          <span id="adminBtnIcon">🔐</span>
+          <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        </button>
+
+        <!-- 管理員後台齒輪 (管理員登入後顯示) -->
+        <a id="adminVenuesLink" href="admin-venues.html" title="常態預設場地維護" class="hidden w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 items-center justify-center text-sm transition">
+          ⚙️
         </a>
-        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-xs transition">
+
+        <!-- 查看場地總表 -->
+        <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
+          👀
+        </a>
+
+        <!-- 深淺模式切換 -->
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
         </button>
@@ -108,22 +125,20 @@
         </p>
       </div>
       <div class="pt-2">
-        <button onclick="handleAdminLogin()" class="px-5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-xs font-bold transition">
+        <button onclick="handleAdminIconClick()" class="px-5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-xs font-bold transition">
           🔐 管理員登入以隨時調整
         </button>
       </div>
     </div>
 
-    <!-- ============================================== -->
-    <!-- ★ 第 1 步：使用公約須知確認卡 (必須先閱讀確認) ★ -->
-    <!-- ============================================== -->
+    <!-- 第 1 步：使用公約須知確認卡 -->
     <div id="guidelinesNoticeCard" class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-5 sm:p-7 space-y-4 shadow-xl">
       
       <div class="flex items-start justify-between border-b border-slate-200 dark:border-white/10 pb-3">
         <div>
           <span class="text-[11px] font-extrabold text-[#007E8A] dark:text-[#2DD4BF] tracking-wider uppercase">Important Notice</span>
           <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
-            📋 在教會聚會小組請注意以下規定[cite: 8]
+            📋 在教會聚會小組請注意以下規定
           </h2>
         </div>
         <button id="adminEditNoticeBtn" onclick="toggleEditNoticeMode(true)" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-bold hover:bg-amber-500/25 transition">
@@ -131,9 +146,8 @@
         </button>
       </div>
 
-      <!-- 檢視模式：純文字與重點卡片 -->
+      <!-- 檢視模式 -->
       <div id="noticeDisplayArea" class="space-y-3.5 text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-        <!-- 動態渲染公約內容 -->
       </div>
 
       <!-- 編輯模式 (管理員專屬) -->
@@ -146,18 +160,16 @@
         </div>
       </div>
 
-      <!-- 確認按鈕 (未點選前不開啟表單) -->
+      <!-- 確認按鈕 -->
       <div id="agreeNoticeActionBox" class="pt-2 border-t border-slate-200 dark:border-white/10">
         <button id="agreeNoticeBtn" onclick="confirmReadNotice()" class="w-full py-3.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
-          <span>✅ 我已詳細閱讀，並確認遵守教會使用公約[cite: 8]</span>
+          <span>✅ 我已詳細閱讀，並確認遵守教會使用公約</span>
         </button>
       </div>
 
     </div>
 
-    <!-- ============================================== -->
-    <!-- ★ 第 2 步：小組場地登記表單 (確認公約後解鎖顯示) ★ -->
-    <!-- ============================================== -->
+    <!-- 第 2 步：小組場地登記表單 -->
     <div id="bookingFormCard" class="hidden bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl">
       
       <div class="border-b border-slate-200 dark:border-white/10 pb-3 flex items-center justify-between">
@@ -206,7 +218,6 @@
           第 2 步：確認各週聚會狀態 (有調動時段/空間請選擇並說明)
         </label>
         <div id="dynamicWeeksContainer" class="space-y-2.5">
-          <!-- JS 動態生成 -->
         </div>
       </div>
 
@@ -226,16 +237,14 @@
   </main>
 
   <footer class="border-t border-slate-200 dark:border-white/10 py-4 text-center text-xs text-slate-400 dark:text-brand-muted">
-    <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & Firestore.</p>
+    <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
   </footer>
 
   <script>
     const ADMIN_WHITELIST = ["darren710404@gmail.com", "darren.lin@twclc.org"];
     let isAdmin = false;
+    let currentAdminEmail = "";
 
-    // =========================================================================
-    // 預設公約文字庫 (修飾錯字並排版)
-    // =========================================================================
     const DEFAULT_GUIDELINES_TEXT = `1. 廁所清潔
 請不要拖到最後才打掃。負責倒垃圾的小組，需等廁所垃圾清出後才能一併拿去倒，因此請負責清潔廁所的小組務必準時清潔打掃，切勿耽誤到其他小組的清運時間。另外，廁所垃圾桶請靠牆角擺好，垃圾袋塞妥入縫、切勿外露露出一大截。
 
@@ -331,7 +340,6 @@
     let currentPreset = null;
     let hasConfirmedGuidelines = false;
 
-    // 檢查登記開放時段 (每月 20 號至當月底)
     function checkRegistrationTimeWindow() {
       const now = new Date();
       const day = now.getDate();
@@ -348,45 +356,80 @@
       } else {
         lockedCard.classList.add('hidden');
         guidelinesCard.classList.remove('hidden');
-        if (isAdmin) {
-          document.getElementById('adminBadgeTag').classList.remove('hidden');
-          document.getElementById('adminEditNoticeBtn').classList.remove('hidden');
-        }
         if (hasConfirmedGuidelines) {
           formCard.classList.remove('hidden');
         }
       }
     }
 
+    // 監聽登入狀態並更新頂部按鈕樣式
     auth.onAuthStateChanged(user => {
       if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
         isAdmin = true;
+        currentAdminEmail = user.email.toLowerCase();
       } else {
         isAdmin = false;
+        currentAdminEmail = "";
       }
+      updateAdminUI();
       checkRegistrationTimeWindow();
     });
 
-    async function handleAdminLogin() {
-      const provider = new firebase.auth.GoogleAuthProvider();
-      try {
-        const res = await auth.signInWithPopup(provider);
-        if (ADMIN_WHITELIST.includes(res.user.email.toLowerCase())) {
-          isAdmin = true;
-          checkRegistrationTimeWindow();
-          alert(`歡迎管理員 ${res.user.displayName || res.user.email}，已解鎖所有編輯權限！`);
-        } else {
-          await auth.signOut();
-          alert("非授權管理員帳號！");
-        }
-      } catch (e) {
-        alert(`登入異常: ${e.message}`);
+    function updateAdminUI() {
+      const btnIcon = document.getElementById('adminBtnIcon');
+      const dot = document.getElementById('adminActiveDot');
+      const venuesLink = document.getElementById('adminVenuesLink');
+      const badgeTag = document.getElementById('adminBadgeTag');
+      const editNoticeBtn = document.getElementById('adminEditNoticeBtn');
+
+      if (isAdmin) {
+        btnIcon.innerText = "👑";
+        dot.classList.remove('hidden');
+        venuesLink.classList.remove('hidden');
+        venuesLink.classList.add('flex');
+        badgeTag.classList.remove('hidden');
+        editNoticeBtn.classList.remove('hidden');
+      } else {
+        btnIcon.innerText = "🔐";
+        dot.classList.add('hidden');
+        venuesLink.classList.add('hidden');
+        venuesLink.classList.remove('flex');
+        badgeTag.classList.add('hidden');
+        editNoticeBtn.classList.add('hidden');
       }
     }
 
-    // ==============================================
-    // 公約內容載入、渲染與管理員修改
-    // ==============================================
+    // 管理員登入 / 登出操作
+    async function handleAdminIconClick() {
+      if (isAdmin) {
+        if (confirm(`目前已以管理員【${currentAdminEmail}】登入。\n是否要登出管理員身分？`)) {
+          await auth.signOut();
+          isAdmin = false;
+          currentAdminEmail = "";
+          updateAdminUI();
+          checkRegistrationTimeWindow();
+        }
+      } else {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        try {
+          const res = await auth.signInWithPopup(provider);
+          const email = res.user.email.toLowerCase();
+          if (ADMIN_WHITELIST.includes(email)) {
+            isAdmin = true;
+            currentAdminEmail = email;
+            updateAdminUI();
+            checkRegistrationTimeWindow();
+            alert(`歡迎管理員 ${res.user.displayName || email}，已解鎖填寫與管理權限！`);
+          } else {
+            await auth.signOut();
+            alert(`帳號【${email}】非授權管理員！`);
+          }
+        } catch (e) {
+          alert(`登入異常: ${e.message}`);
+        }
+      }
+    }
+
     async function loadNoticeGuidelines() {
       try {
         const doc = await db.collection("system_config").doc("notice_guidelines").get();
@@ -401,8 +444,6 @@
 
     function renderNoticeDisplay() {
       const container = document.getElementById('noticeDisplayArea');
-      
-      // 自動轉換 URL 為點擊連結，並將標題加粗醒目
       let formattedHtml = currentGuidelinesText
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         .replace(/\n\n/g, '<div class="my-3"></div>')
@@ -447,25 +488,19 @@
       }
     }
 
-    // ★ 關鍵關卡：閱讀確認後解鎖登記表單 ★
     function confirmReadNotice() {
       hasConfirmedGuidelines = true;
       const formCard = document.getElementById('bookingFormCard');
       formCard.classList.remove('hidden');
 
-      // 替換確認按鈕外觀為「已確認」狀態
       const agreeBtn = document.getElementById('agreeNoticeBtn');
       agreeBtn.innerHTML = "<span>✓ 您已完成公約閱讀確認</span>";
       agreeBtn.className = "w-full py-2.5 rounded-xl bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold cursor-default flex items-center justify-center";
       agreeBtn.disabled = true;
 
-      // 順暢滾動至表單區塊
       formCard.scrollIntoView({ behavior: 'smooth' });
     }
 
-    // ==============================================
-    // 表單初始化與登記送出邏輯
-    // ==============================================
     function initGroupsDropdown() {
       const zones = {};
       DEFAULT_GROUPS.forEach(fullName => {
@@ -557,7 +592,6 @@
       document.getElementById('presetVenueText').innerText = `${currentPreset.loc} · ${currentPreset.venue}`;
       infoCard.classList.remove('hidden');
 
-      // 檢查雲端登記紀錄
       db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
         if (doc.exists) {
           const data = doc.data();
@@ -590,7 +624,6 @@
       });
     }
 
-    // 提交登記 (留在當前登記頁面)
     async function submitBooking() {
       const fullGroupId = document.getElementById('groupSelect').value;
       if (!fullGroupId) {
@@ -640,7 +673,6 @@
       try {
         await db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).set(payload, { merge: true });
         
-        // 留在登記頁面並顯示頂部成功提示條
         const successBox = document.getElementById('successNoticeBox');
         successBox.classList.remove('hidden');
         window.scrollTo({ top: 0, behavior: 'smooth' });
