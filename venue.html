@@ -42,6 +42,7 @@
     }
   </script>
   <style>
+    /* 手機版基底維持 15px */
     html { font-size: 15px; }
     body {
       -webkit-font-smoothing: antialiased;
@@ -67,7 +68,6 @@
       border-bottom: 1px solid rgba(148, 163, 184, 0.15);
       padding: 0.45rem 0.2rem;
     }
-    /* 最右側與最底列邊線收攏，完美貼齊外框 */
     .matrix-table th:last-child, .matrix-table td:last-child {
       border-right: none;
     }
@@ -82,7 +82,7 @@
       font-weight: 800;
     }
     
-    /* 空間欄位寬度：手機版 84px，電腦版自動擴展至 110px */
+    /* 手機版空間欄位寬度 */
     .matrix-table th.col-venue, .matrix-table td.col-venue {
       position: sticky;
       left: 0;
@@ -97,16 +97,23 @@
     }
     .matrix-table th.col-venue { z-index: 20; }
 
-    /* 電腦版 (>= 768px)：滿版貼齊邊線，保持適度舒適內距 */
+    /* ======================================================== */
+    /* ★ 電腦版 (>= 768px)：文字放大一倍，維持寬版飽滿大器 ★ */
+    /* ======================================================== */
     @media (min-width: 768px) {
       .matrix-table th.col-venue, .matrix-table td.col-venue {
-        width: 110px;
-        min-width: 110px;
-        max-width: 120px;
-        padding-left: 0.75rem;
+        width: 135px !important;
+        min-width: 135px !important;
+        max-width: 150px !important;
+        padding-left: 0.9rem !important;
       }
       .matrix-table th, .matrix-table td {
-        padding: 0.65rem 0.5rem;
+        padding: 0.85rem 0.6rem !important;
+      }
+      .cell-paused {
+        font-size: 24px !important;
+        letter-spacing: 0.35rem !important;
+        line-height: 1.4 !important;
       }
     }
 
@@ -164,7 +171,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部導航列 -->
+  <!-- 頂部導航列 (保持原生小巧比例，不受放大影響) -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-3 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
@@ -176,30 +183,24 @@
 
       <!-- 右側動作群 -->
       <div class="flex items-center space-x-1.5 sm:space-x-2">
-        
-        <!-- 管理員登入純 Icon -->
         <button id="adminLoginBtn" onclick="handleAdminIconClick()" title="管理員登入 / 狀態" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
           <span id="adminIcon">🔐</span>
           <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
         </button>
 
-        <!-- 管理者專屬：異動審核抽屜 -->
         <button id="adminReviewBtn" onclick="toggleReviewDrawer(true)" title="小組異動審核後台" class="hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 items-center justify-center text-sm transition relative">
           📋
           <span id="pendingBadge" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
         </button>
 
-        <!-- 齒輪：前往常態預設場地後台 -->
         <a id="adminVenuesLink" href="admin-venues.html" title="常態預設場地維護" class="hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 items-center justify-center text-sm transition">
           ⚙️
         </a>
 
-        <!-- 登記純筆記 Icon -->
         <a href="signup.html" title="小組聚會登記" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm shadow-sm transition active:scale-95">
           ✏️
         </a>
 
-        <!-- 深淺切換 -->
         <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
@@ -209,36 +210,36 @@
     </div>
   </header>
 
-  <!-- 核心主內容區 -->
-  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
+  <!-- 核心主內容區 (電腦版字級全線加倍) -->
+  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-6 flex-1 space-y-3.5">
     
-    <!-- 第一層：月份雙月切換 + 時段 + 空間 -->
+    <!-- 第一層：月份雙月切換 + 時段 + 空間 (電腦版按鈕文字擴大) -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-brand-border/60 pb-3">
       
       <!-- 雙月份切換列 -->
       <div class="flex items-center space-x-2">
-        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">月份：</span>
+        <span class="text-xs md:text-base font-bold text-slate-500 dark:text-slate-400 shrink-0">月份：</span>
         <div id="monthSelectorContainer" class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <!-- JS 動態生成兩個切換按鈕 -->
+          <!-- JS 動態生成按鈕 -->
         </div>
       </div>
 
       <!-- 時段與空間切換膠囊 -->
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-2.5 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
+          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-bold bg-[#007E8A] text-white shadow transition">
             🌙 晚上
           </button>
-          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-2.5 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             ☀️ 下午
           </button>
         </div>
 
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
+          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-bold bg-[#007E8A] text-white shadow transition">
             ⛪ 本堂
           </button>
-          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-2.5 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             🏠 副堂
           </button>
         </div>
@@ -246,32 +247,32 @@
 
     </div>
 
-    <!-- 標題與圖例 -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3 py-2 rounded-xl shadow-sm">
+    <!-- 標題與圖例 (電腦版加大標題字體) -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
       <div class="min-w-0">
-        <h2 id="currentLocationTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+        <h2 id="currentLocationTitle" class="text-xs sm:text-sm md:text-xl font-extrabold text-slate-900 dark:text-white truncate">
           教會本堂場地分配 (11月總表)
         </h2>
-        <p class="text-[10px] text-slate-500 dark:text-brand-muted truncate">
+        <p class="text-[10px] md:text-sm text-slate-500 dark:text-brand-muted truncate mt-0.5">
           未填寫小組時間到自動按預設排入；管理員可直接點擊格子修改
         </p>
       </div>
 
-      <div class="text-[10px] flex items-center space-x-2 text-slate-500 dark:text-brand-muted shrink-0">
-        <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-purple-500/30 border border-purple-500 inline-block mr-1"></span> 聯合</span>
-        <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-emerald-500/30 border border-emerald-500 inline-block mr-1"></span> 調動</span>
-        <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-rose-500/30 border border-rose-500 inline-block mr-1"></span> 暫停</span>
+      <div class="text-[10px] md:text-sm flex items-center space-x-3 text-slate-500 dark:text-brand-muted shrink-0">
+        <span class="flex items-center"><span class="w-2 h-2 md:w-3.5 md:h-3.5 rounded-sm bg-purple-500/30 border border-purple-500 inline-block mr-1"></span> 聯合</span>
+        <span class="flex items-center"><span class="w-2 h-2 md:w-3.5 md:h-3.5 rounded-sm bg-emerald-500/30 border border-emerald-500 inline-block mr-1"></span> 調動</span>
+        <span class="flex items-center"><span class="w-2 h-2 md:w-3.5 md:h-3.5 rounded-sm bg-rose-500/30 border border-rose-500 inline-block mr-1"></span> 暫停</span>
       </div>
     </div>
 
-    <!-- 總表表格容器 -->
+    <!-- 總表表格容器 (電腦版文字加倍大) -->
     <div id="viewDisplayArea">
       <!-- JS 動態生成 -->
     </div>
 
   </main>
 
-  <footer class="border-t border-slate-200 dark:border-white/10 py-3 text-center text-[10px] text-slate-500 dark:text-brand-muted">
+  <footer class="border-t border-slate-200 dark:border-white/10 py-4 text-center text-[10px] md:text-xs text-slate-500 dark:text-brand-muted">
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & Firestore.</p>
   </footer>
 
@@ -536,8 +537,8 @@
         const isCurrentActive = (mStr === activeMonth);
         const btn = document.createElement('button');
         btn.className = isCurrentActive
-          ? "px-2.5 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition"
-          : "px-2.5 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+          ? "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-bold bg-[#007E8A] text-white shadow transition"
+          : "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
         btn.innerText = `${parseInt(m, 10)}月總表`;
         btn.onclick = () => {
           activeMonth = mStr;
@@ -556,11 +557,11 @@
       const btnAfternoon = document.getElementById('btnTimeAfternoon');
 
       if (slot === 'night') {
-        btnNight.className = "px-2.5 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnAfternoon.className = "px-2.5 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnNight.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-bold bg-[#007E8A] text-white shadow transition";
+        btnAfternoon.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       } else {
-        btnAfternoon.className = "px-2.5 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnNight.className = "px-2.5 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnAfternoon.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-bold bg-[#007E8A] text-white shadow transition";
+        btnNight.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       }
       updatePageTitle();
       loadCloudVenues();
@@ -572,11 +573,11 @@
       const btnAnnex = document.getElementById('btnLocAnnex');
 
       if (loc === 'church') {
-        btnChurch.className = "px-2.5 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnAnnex.className = "px-2.5 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnChurch.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-bold bg-[#007E8A] text-white shadow transition";
+        btnAnnex.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       } else {
-        btnAnnex.className = "px-2.5 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnChurch.className = "px-2.5 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnAnnex.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-bold bg-[#007E8A] text-white shadow transition";
+        btnChurch.className = "px-2.5 py-1 md:px-4 md:py-1.5 rounded text-xs md:text-base font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       }
       updatePageTitle();
       loadCloudVenues();
@@ -630,26 +631,27 @@
       }
     }
 
+    // ★ 格式化小組名稱：手機版緊湊，電腦版 (md:) 放大一倍 ★
     function formatGroupName(name) {
-      if (!name || name === 'n/a') return '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs">n/a</span>';
-      if (name.includes('休會')) return '<span class="text-slate-400 dark:text-slate-500 text-[10px] leading-tight block font-semibold">休會<br>釋出</span>';
+      if (!name || name === 'n/a') return '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-lg">n/a</span>';
+      if (name.includes('休會')) return '<span class="text-slate-400 dark:text-slate-500 text-[10px] md:text-base leading-tight block font-semibold">休會<br>釋出</span>';
       
       if (name.includes('+')) {
         const parts = name.split('+');
         return `<div class="leading-tight">
-                  <div class="text-[11px] sm:text-xs font-extrabold text-purple-700 dark:text-purple-300 tracking-tight">${parts[0]}+</div>
-                  <div class="text-[11px] sm:text-xs font-extrabold text-purple-700 dark:text-purple-300 tracking-tight">${parts[1]}</div>
+                  <div class="text-[11px] md:text-xl font-extrabold text-purple-700 dark:text-purple-300 tracking-tight">${parts[0]}+</div>
+                  <div class="text-[11px] md:text-xl font-extrabold text-purple-700 dark:text-purple-300 tracking-tight">${parts[1]}</div>
                 </div>`;
       }
 
       if (name.endsWith('小組')) {
         const prefix = name.replace('小組', '');
         return `<div class="leading-tight">
-                  <div class="text-xs sm:text-sm font-extrabold tracking-tight">${prefix}</div>
-                  <div class="text-[9px] sm:text-[10px] font-medium text-slate-500 dark:text-slate-400">小組</div>
+                  <div class="text-xs md:text-2xl font-extrabold tracking-tight">${prefix}</div>
+                  <div class="text-[9px] md:text-sm font-medium text-slate-500 dark:text-slate-400">小組</div>
                 </div>`;
       }
-      return `<div class="leading-tight text-xs sm:text-sm font-bold">${name}</div>`;
+      return `<div class="leading-tight text-xs md:text-xl font-bold">${name}</div>`;
     }
 
     function getCurrentTargetWeekDate(weeks) {
@@ -664,6 +666,7 @@
       return weeks.length > 0 ? weeks[weeks.length - 1].date : "";
     }
 
+    // ★ 總表渲染：滿版貼齊邊線，電腦版文字全線擴大 ★
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
       const weeks = MONTH_WEEKS_MAP[activeMonth] || [];
@@ -672,7 +675,7 @@
 
       displayArea.innerHTML = `
         <div class="matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
-          <table class="matrix-table text-xs">
+          <table class="matrix-table text-xs md:text-base">
             <thead>
               <tr>
                 <th class="col-venue text-left">空間</th>
@@ -680,9 +683,9 @@
                   const isCurrent = (w.date === currentTargetWeek && activeMonth === "2026-11");
                   return `
                     <th class="col-week ${isCurrent ? 'current-week-header' : ''} ${w.isPaused ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ''}">
-                      ${isCurrent ? '<span class="text-[9px] bg-white text-[#007E8A] px-1.5 py-0.2 rounded font-black block mx-auto w-fit mb-0.5 shadow-sm">當週</span>' : ''}
-                      ${w.title}
-                      ${w.isPaused ? '<span class="text-[9px] block text-rose-500 dark:text-rose-400 font-normal">🛑 暫停</span>' : ''}
+                      ${isCurrent ? '<span class="text-[9px] md:text-xs bg-white text-[#007E8A] px-1.5 md:px-2 py-0.2 md:py-0.5 rounded font-black block mx-auto w-fit mb-0.5 shadow-sm">當週</span>' : ''}
+                      <span class="text-xs md:text-lg font-extrabold">${w.title}</span>
+                      ${w.isPaused ? '<span class="text-[9px] md:text-sm block text-rose-500 dark:text-rose-400 font-normal">🛑 暫停</span>' : ''}
                     </th>
                   `;
                 }).join('')}
@@ -705,9 +708,9 @@
                 return `
                   <tr class="${rowBorderClass} ${sharedBgClass}">
                     <td class="col-venue text-left ${venueColBorder}">
-                      ${isFirstOfGroup ? `<span class="inline-block text-[9px] font-extrabold text-[#007E8A] dark:text-[#2DD4BF] bg-[#007E8A]/10 dark:bg-[#007E8A]/20 px-1 py-0.2 rounded mb-0.5">共用空間</span>` : ''}
-                      <div class="font-extrabold text-slate-900 dark:text-white text-xs leading-tight">${v.name}</div>
-                      <button onclick="openCleaningBubble('${v.name}', \`${v.clean.replace(/`/g, '\\`')}\`)" class="text-[10px] text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 font-semibold">
+                      ${isFirstOfGroup ? `<span class="inline-block text-[9px] md:text-xs font-extrabold text-[#007E8A] dark:text-[#2DD4BF] bg-[#007E8A]/10 dark:bg-[#007E8A]/20 px-1 py-0.2 rounded mb-0.5">共用空間</span>` : ''}
+                      <div class="font-extrabold text-slate-900 dark:text-white text-xs md:text-xl leading-tight">${v.name}</div>
+                      <button onclick="openCleaningBubble('${v.name}', \`${v.clean.replace(/`/g, '\\`')}\`)" class="text-[10px] md:text-sm text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
                         <span>🧹 打掃</span>
                       </button>
                     </td>
@@ -732,13 +735,13 @@
                         cellText = cellOverrides[overrideKey];
                         if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
                           style = "cell-paused";
-                          badge = '<div class="text-[8px] leading-none mt-0.5 font-bold">🛑 暫停</div>';
+                          badge = '<div class="text-[8px] md:text-xs leading-none mt-0.5 md:mt-1 font-bold">🛑 暫停</div>';
                         } else if (cellText.includes("聯合") || cellText.includes("+")) {
                           style = "cell-joint";
-                          badge = '<div class="text-[8px] leading-none mt-0.5 font-bold">★ 聯合</div>';
+                          badge = '<div class="text-[8px] md:text-xs leading-none mt-0.5 md:mt-1 font-bold">★ 聯合</div>';
                         } else {
                           style = "cell-changed";
-                          badge = '<div class="text-[8px] leading-none mt-0.5 font-bold"># 調動</div>';
+                          badge = '<div class="text-[8px] md:text-xs leading-none mt-0.5 md:mt-1 font-bold"># 調動</div>';
                         }
                       } else {
                         const booking = cloudBookings.find(b => b.groupId.includes(v.defaultGroup));
@@ -747,23 +750,23 @@
                           if (weekStatus === "暫停聚會" || weekStatus === "小組休會" || weekStatus === "配合公休暫停") {
                             cellText = "n/a";
                             style = "cell-na";
-                            badge = '<div class="text-[8px] text-slate-400 leading-none mt-0.5">休會釋出</div>';
+                            badge = '<div class="text-[8px] md:text-xs text-slate-400 leading-none mt-0.5 md:mt-1">休會釋出</div>';
                           } else if (booking.approved === false) {
                             style = "cell-changed";
-                            badge = '<div class="text-[8px] text-amber-500 leading-none mt-0.5 font-bold">審核中</div>';
+                            badge = '<div class="text-[8px] md:text-xs text-amber-500 leading-none mt-0.5 md:mt-1 font-bold">審核中</div>';
                           }
                         }
 
                         if (activeTimeSlot === 'night' && garbageDuty[w.date] === v.defaultGroup && cellText !== "n/a") {
                           style = "cell-garbage";
-                          badge = '<div class="text-[8px] text-amber-600 dark:text-amber-300 font-bold leading-none mt-0.5">*倒垃圾</div>';
+                          badge = '<div class="text-[8px] md:text-xs text-amber-600 dark:text-amber-300 font-bold leading-none mt-0.5 md:mt-1">*倒垃圾</div>';
                         }
                       }
 
                       return `
                         <td class="col-week ${currentCellClass}">
                           <div ${isAdmin ? `contenteditable="true" spellcheck="false" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊直接修改文字，按 Enter 存檔"` : ''}
-                               class="inline-block px-1 py-1 rounded ${style} ${isAdmin ? 'focus:ring-2 focus:ring-amber-400 focus:bg-amber-500/20 outline-none cursor-text' : ''}">
+                               class="inline-block px-1 md:px-2 py-1 rounded ${style} ${isAdmin ? 'focus:ring-2 focus:ring-amber-400 focus:bg-amber-500/20 outline-none cursor-text' : ''}">
                             ${formatGroupName(cellText)}
                             ${badge}
                           </div>
