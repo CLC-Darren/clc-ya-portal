@@ -42,8 +42,8 @@
     }
   </script>
   <style>
+    /* 全螢幕維持一致精緻字級，不再人為於大螢幕放大 */
     html { font-size: 15px; }
-    @media (min-width: 1024px) { html { font-size: 17px; } }
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
@@ -75,6 +75,7 @@
       font-weight: 800;
     }
     
+    /* 手機版空間欄位寬度 */
     .matrix-table th.col-venue, .matrix-table td.col-venue {
       position: sticky;
       left: 0;
@@ -88,6 +89,37 @@
       word-break: break-all;
     }
     .matrix-table th.col-venue { z-index: 20; }
+
+    /* ======================================================== */
+    /* ★ 電腦與平板螢幕智慧偵測 (寬度 >= 768px) 緊湊優化 ★ */
+    /* ======================================================== */
+    @media (min-width: 768px) {
+      .matrix-table-container {
+        display: flex;
+        justify-content: center;
+      }
+      /* 取消強制 100% 拉伸，自動收攏為緊湊美觀尺寸 */
+      .matrix-table {
+        width: auto !important;
+        min-width: 0 !important;
+      }
+      /* 電腦版每週格子固定為舒適的 115px */
+      .col-week {
+        width: 115px !important;
+        min-width: 115px !important;
+        max-width: 130px !important;
+      }
+      /* 電腦版空間欄位固定為 96px */
+      .matrix-table th.col-venue, .matrix-table td.col-venue {
+        width: 96px !important;
+        min-width: 96px !important;
+        max-width: 100px !important;
+        padding-left: 0.6rem !important;
+      }
+      .matrix-table th, .matrix-table td {
+        padding: 0.4rem 0.4rem !important;
+      }
+    }
 
     .dark .matrix-table th { background-color: #161924; color: #F1F5F9; }
     .dark .matrix-table td.col-venue { background-color: #11131B; }
@@ -191,14 +223,14 @@
   <!-- 核心主內容區 -->
   <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
     
-    <!-- 第一層：月份雙月切換 (20號前為前月+當月；20號後為當月+下月) + 時段 + 空間 -->
+    <!-- 第一層：月份雙月切換 + 時段 + 空間 -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-brand-border/60 pb-3">
       
-      <!-- 核心雙月份切換列 -->
+      <!-- 雙月份切換列 -->
       <div class="flex items-center space-x-2">
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">月份：</span>
         <div id="monthSelectorContainer" class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <!-- JS 動態生成兩個切換標籤 -->
+          <!-- JS 動態生成兩個切換按鈕 -->
         </div>
       </div>
 
@@ -308,7 +340,6 @@
     let isAdmin = false;
     let currentAdminEmail = "";
 
-    // 官方完整空間基準庫 (依試算表)
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
         { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
@@ -361,7 +392,6 @@
       ]
     };
 
-    // 月份週次配置庫
     const MONTH_WEEKS_MAP = {
       "2026-10": [
         { date: "10/03", title: "10/03", isPaused: false, reason: "正常聚會" },
@@ -390,9 +420,6 @@
       "2026-12": { "12/05": "佳翰小組", "12/19": "建宇小組", "12/26": "忠雄小組" }
     };
 
-    // ==============================================
-    // ★ 核心時間計算器：動態判斷雙月與預設當月 ★
-    // ==============================================
     let activeMonth = "2026-11";
     let availableMonths = ["2026-10", "2026-11"];
     let activeTimeSlot = 'night';
@@ -404,25 +431,22 @@
     function calculateDynamicMonths() {
       const now = new Date();
       const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth() + 1; // 1-12
+      const currentMonth = now.getMonth() + 1;
       const currentDay = now.getDate();
 
       const pad = n => String(n).padStart(2, '0');
       const currentMonthStr = `${currentYear}-${pad(currentMonth)}`;
 
       if (currentDay < 20) {
-        // 20 號前：前一個月 + 當月，主畫面預設當月
         const prevDate = new Date(currentYear, currentMonth - 2, 1);
         const prevMonthStr = `${prevDate.getFullYear()}-${pad(prevDate.getMonth() + 1)}`;
         availableMonths = [prevMonthStr, currentMonthStr];
         activeMonth = currentMonthStr;
       } else {
-        // 20 號含之後：當月 + 下個月
         const nextDate = new Date(currentYear, currentMonth, 1);
         const nextMonthStr = `${nextDate.getFullYear()}-${pad(nextDate.getMonth() + 1)}`;
         availableMonths = [currentMonthStr, nextMonthStr];
 
-        // 判斷當月最後一個週六是否已結束
         const weeks = MONTH_WEEKS_MAP[currentMonthStr] || [];
         const lastSaturday = weeks[weeks.length - 1];
         let isLastWeekFinished = false;
@@ -430,16 +454,13 @@
         if (lastSaturday) {
           const [m, d] = lastSaturday.date.split('/').map(Number);
           const lastSatEnd = new Date(currentYear, m - 1, d, 23, 59, 59);
-          if (now > lastSatEnd) {
-            isLastWeekFinished = true;
-          }
+          if (now > lastSatEnd) isLastWeekFinished = true;
         }
 
         activeMonth = isLastWeekFinished ? nextMonthStr : currentMonthStr;
       }
     }
 
-    // Firebase 配置
     const firebaseConfig = {
       apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
       authDomain: "clc-ya-portal.firebaseapp.com",
@@ -454,7 +475,6 @@
     const db = firebase.firestore();
     const auth = firebase.auth();
 
-    // 監聽管理員狀態
     auth.onAuthStateChanged(user => {
       if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
         activateAdminMode(user.email);
@@ -643,7 +663,6 @@
       return `<div class="leading-tight text-xs sm:text-sm font-bold">${name}</div>`;
     }
 
-    // 計算當前真實日期的當週
     function getCurrentTargetWeekDate(weeks) {
       const now = new Date();
       const nowMonth = now.getMonth() + 1;
@@ -656,9 +675,6 @@
       return weeks.length > 0 ? weeks[weeks.length - 1].date : "";
     }
 
-    // ==============================================
-    // 總表渲染：未填寫自動按預設排入 + 空空間保留
-    // ==============================================
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
       const weeks = MONTH_WEEKS_MAP[activeMonth] || [];
@@ -675,7 +691,7 @@
                 ${weeks.map(w => {
                   const isCurrent = (w.date === currentTargetWeek && activeMonth === "2026-11");
                   return `
-                    <th style="width: ${colWidthPercent}; min-width: 68px;" class="${isCurrent ? 'current-week-header' : ''} ${w.isPaused ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ''}">
+                    <th style="width: ${colWidthPercent}; min-width: 68px;" class="col-week ${isCurrent ? 'current-week-header' : ''} ${w.isPaused ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ''}">
                       ${isCurrent ? '<span class="text-[9px] bg-white text-[#007E8A] px-1.5 py-0.2 rounded font-black block mx-auto w-fit mb-0.5 shadow-sm">當週</span>' : ''}
                       ${w.title}
                       ${w.isPaused ? '<span class="text-[9px] block text-rose-500 dark:text-rose-400 font-normal">🛑 暫停</span>' : ''}
@@ -720,13 +736,10 @@
                       }
 
                       const overrideKey = `${activeTimeSlot}_${activeLocation}_${w.date}_${v.name}`;
-                      
-                      // ★ 核心規則：預設直接顯示該空間固定小組（小組長未登記自動按預設排入），空空間保留 n/a ★
                       let cellText = v.defaultGroup || "n/a";
                       let badge = "";
                       let style = (cellText === "n/a") ? "cell-na" : "cell-normal";
 
-                      // 1. 管理員線上打字最高優先級
                       if (cellOverrides[overrideKey]) {
                         cellText = cellOverrides[overrideKey];
                         if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
@@ -740,7 +753,6 @@
                           badge = '<div class="text-[8px] leading-none mt-0.5 font-bold"># 調動</div>';
                         }
                       } else {
-                        // 2. 比對小組長提報之資料
                         const booking = cloudBookings.find(b => b.groupId.includes(v.defaultGroup));
                         if (booking && v.defaultGroup !== "") {
                           const weekStatus = booking.weeks ? booking.weeks[w.date] : "正常聚會";
@@ -754,7 +766,6 @@
                           }
                         }
 
-                        // 3. 倒垃圾標註
                         if (activeTimeSlot === 'night' && garbageDuty[w.date] === v.defaultGroup && cellText !== "n/a") {
                           style = "cell-garbage";
                           badge = '<div class="text-[8px] text-amber-600 dark:text-amber-300 font-bold leading-none mt-0.5">*倒垃圾</div>';
@@ -762,7 +773,7 @@
                       }
 
                       return `
-                        <td class="${currentCellClass}">
+                        <td class="col-week ${currentCellClass}">
                           <div ${isAdmin ? `contenteditable="true" spellcheck="false" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊直接修改文字，按 Enter 存檔"` : ''}
                                class="inline-block px-1 py-1 rounded ${style} ${isAdmin ? 'focus:ring-2 focus:ring-amber-400 focus:bg-amber-500/20 outline-none cursor-text' : ''}">
                             ${formatGroupName(cellText)}
