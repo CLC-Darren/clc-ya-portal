@@ -43,7 +43,7 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   
   <style>
     html { font-size: 16px; }
@@ -55,6 +55,7 @@
     }
   </style>
 
+  <!-- 避免切換時閃爍的深淺主題預載腳本 -->
   <script>
     if (localStorage.getItem('theme') === 'light') {
       document.documentElement.classList.remove('dark');
@@ -65,42 +66,42 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部導航列 -->
+  <!-- 頂部統一樣式導航列（已移除 Young Adults Hub，管理員改純 Icon） -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-6 h-18 lg:h-22 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
       
-      <div class="flex items-center space-x-3.5">
+      <!-- Logo 區塊 -->
+      <a href="index.html" class="flex items-center group">
         <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
           CLC YA
         </div>
-        <div class="h-5 w-px bg-slate-300 dark:bg-white/10"></div>
-        <span class="text-xs lg:text-sm tracking-widest uppercase font-semibold text-slate-500 dark:text-[#8A92A6]">
-          Young Adults Hub
-        </span>
-      </div>
+      </a>
 
-      <!-- 右側按鈕群：管理員登入 + 明暗切換 + 加到桌面 -->
-      <div class="flex items-center space-x-2.5">
+      <!-- 右側純 Icon 動作群 + 首頁專屬安裝按鈕 -->
+      <div class="flex items-center space-x-2">
         
-        <!-- 管理員後台 Google 登入按鈕 -->
-        <button id="adminLoginBtn" onclick="handleAdminLogin()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 dark:text-amber-400 border border-amber-500/30 text-xs lg:text-sm font-bold transition active:scale-95">
-          <span class="mr-1.5">🔐</span> <span id="adminBtnText">管理員後台</span>
+        <!-- 管理員純 Icon -->
+        <button id="adminLoginBtn" onclick="handleAdminLogin()" title="管理員登入 / 進入後台" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
+          <span id="adminBtnIcon">🔐</span>
+          <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
         </button>
 
+        <!-- 深淺模式切換 -->
         <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
         </button>
 
+        <!-- 安裝按鈕 (僅首頁具備，縮為「安裝」) -->
         <button id="installAppBtn" onclick="triggerPwaInstall()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs lg:text-sm font-semibold transition active:scale-95">
-          <span class="mr-1.5">📲</span> 加到桌面
+          <span class="mr-1">📲</span> 安裝
         </button>
       </div>
 
     </div>
   </header>
 
-  <!-- 主視覺核心雙按鈕 -->
+  <!-- 主視覺核心區 -->
   <main class="max-w-4xl w-full mx-auto px-6 py-16 lg:py-28 flex-1 flex flex-col justify-center items-center text-center">
     
     <div class="max-w-2xl mx-auto w-full space-y-8 lg:space-y-10">
@@ -146,18 +147,17 @@
 
   </main>
 
+  <!-- 底部版權 -->
   <footer class="border-t border-slate-200 dark:border-white/10 py-6 lg:py-8 text-center text-xs lg:text-sm text-slate-500 dark:text-[#8A92A6]">
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
   </footer>
 
   <script>
-    // 管理員白名單
     const ADMIN_WHITELIST = [
       "darren710404@gmail.com",
       "darren.lin@twclc.org"
     ];
 
-    // Firebase 真實配置金鑰
     const firebaseConfig = {
       apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
       authDomain: "clc-ya-portal.firebaseapp.com",
@@ -171,17 +171,19 @@
     firebase.initializeApp(firebaseConfig);
     const auth = firebase.auth();
 
-    // 監聽登入身分
+    // 監聽管理員身分狀態
     auth.onAuthStateChanged(user => {
-      const btnText = document.getElementById('adminBtnText');
+      const icon = document.getElementById('adminBtnIcon');
+      const dot = document.getElementById('adminActiveDot');
       if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
-        btnText.innerText = "👑 進入管理後台";
+        icon.innerText = "👑";
+        dot.classList.remove('hidden');
       } else {
-        btnText.innerText = "🔐 管理員後台";
+        icon.innerText = "🔐";
+        dot.classList.add('hidden');
       }
     });
 
-    // Google 登入驗證處理
     async function handleAdminLogin() {
       const currentUser = auth.currentUser;
       if (currentUser && ADMIN_WHITELIST.includes(currentUser.email.toLowerCase())) {
@@ -195,15 +197,13 @@
         const email = result.user.email.toLowerCase();
 
         if (ADMIN_WHITELIST.includes(email)) {
-          alert(`驗證成功！歡迎管理員 ${result.user.displayName || email}。`);
           window.location.href = 'venue.html';
         } else {
           await auth.signOut();
-          alert(`登入失敗：帳號【${email}】非授權管理員！\n目前僅開放指定帳號。`);
+          alert(`帳號【${email}】非授權管理員！`);
         }
       } catch (error) {
         console.error("登入錯誤:", error);
-        alert(`登入發生異常: ${error.message}`);
       }
     }
 
@@ -224,6 +224,7 @@
       });
     }
 
+    // PWA 安裝邏輯 (Android 原生一鍵安裝 / iOS 引導說明)
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -235,9 +236,19 @@
     function triggerPwaInstall() {
       if (deferredPrompt) {
         deferredPrompt.prompt();
-        deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+        deferredPrompt.userChoice.then((res) => {
+          if (res.outcome === 'accepted') {
+            document.getElementById('installAppBtn').classList.add('hidden');
+          }
+          deferredPrompt = null;
+        });
       } else {
-        alert("【將 CLC YA 加到手機桌面】\n\n• Android (Chrome)：點擊三點選單 > 安裝應用程式。\n• iPhone (Safari)：點擊分享按鈕 > 加入主畫面。");
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+          alert("【iPhone 一鍵加到桌面】\n\n1. 點擊 Safari 螢幕底部的「分享按鈕（向上箭頭框 ⎋）」\n2. 往下滑動點選「加入主畫面 ⊞」\n3. 點擊右上角「新增」即完成安裝！");
+        } else {
+          alert("【應用程式安裝】\n若瀏覽器未自動跳出提示，可點選右上角選單（三個點）> 點擊「安裝應用程式」或「加到主畫面」。");
+        }
       }
     }
   </script>
