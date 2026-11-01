@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="/icon.svg">
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDK (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
@@ -177,24 +178,19 @@
       { date: "11/28", title: "11/28 (六)", isPaused: false, reason: "小組正常聚會" }
     ];
 
+    // Firebase 真實配置金鑰
     const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT_ID.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
+      apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
+      authDomain: "clc-ya-portal.firebaseapp.com",
+      projectId: "clc-ya-portal",
+      storageBucket: "clc-ya-portal.firebasestorage.app",
+      messagingSenderId: "503602694661",
+      appId: "1:503602694661:web:3cc621cd62a21c50556a6c",
+      measurementId: "G-GVLHE1PT24"
     };
 
-    let db = null;
-    try {
-      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-        firebase.initializeApp(firebaseConfig);
-        db = firebase.firestore();
-      }
-    } catch (e) {
-      console.warn("展示模式運行中");
-    }
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
 
     function initGroupsDropdown() {
       const zones = {};
@@ -260,7 +256,6 @@
     }
 
     async function loadCloudMonthSettings() {
-      if (!db) return;
       try {
         const doc = await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).get();
         if (doc.exists && doc.data().weeks) {
@@ -268,13 +263,13 @@
           renderBookingWeeks();
         }
       } catch (e) {
-        console.warn("載入雲端設定失敗，使用預設。");
+        console.warn("載入設定失敗，使用預設值。");
       }
     }
 
     function handleGroupChange() {
       const groupId = document.getElementById('groupSelect').value;
-      if (groupId && db) {
+      if (groupId) {
         db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).get().then(doc => {
           if (doc.exists) {
             const data = doc.data();
@@ -324,13 +319,8 @@
       btnText.innerText = "儲存中...";
 
       try {
-        if (db) {
-          await db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).set(payload, { merge: true });
-        } else {
-          await new Promise(r => setTimeout(r, 600));
-        }
+        await db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).set(payload, { merge: true });
         alert(`【登記完成】\n已成功更新「${groupId}」的 11 月聚會狀況！\n即將為您跳轉至總表...`);
-        // ★ 自動跳轉至查看頁面 ★
         window.location.href = 'venue.html';
       } catch (err) {
         console.error(err);
