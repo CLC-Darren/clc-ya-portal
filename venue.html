@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="/icon.svg">
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Firebase SDK -->
+  <!-- Firebase SDK (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
@@ -57,7 +57,7 @@
       border-collapse: separate;
       border-spacing: 0;
       text-align: center;
-      min-width: 390px; /* 手機端緊湊寬度，減少左右滑動負擔 */
+      min-width: 390px;
     }
     .matrix-table th, .matrix-table td {
       border-right: 1px solid rgba(255,255,255,0.08);
@@ -73,7 +73,6 @@
       font-weight: 700;
     }
     
-    /* 空間名稱欄位凍結（寬度縮小適配手機，靠左對齊） */
     .matrix-table th.sticky-col, .matrix-table td.sticky-col {
       position: sticky;
       left: 0;
@@ -87,7 +86,6 @@
     }
     .matrix-table th.sticky-col { z-index: 20; background-color: #161924; }
 
-    /* 週次日期欄位寬度收緊 */
     .col-week {
       min-width: 60px;
       max-width: 75px;
@@ -278,7 +276,7 @@
     let isAdmin = false;
     let currentAdminEmail = "";
 
-    // 空間名冊[cite: 6, 9]
+    // 空間名冊預設值
     let VENUES_CHURCH_NIGHT = [
       { name: "幼幼教室(舞蹈)", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃\n2. 旁側女廁清潔\n3. 旁親子廁所清潔" },
       { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台清潔，掃+拖" },
@@ -352,38 +350,32 @@
 
     let activeTimeSlot = 'night';
     let activeLocation = 'church';
-    let activeWeekKey = 'all'; // ★ 預設開啟四週總覽 ★
+    let activeWeekKey = 'all';
 
+    // Firebase 真實配置金鑰
     const firebaseConfig = {
-      apiKey: "YOUR_API_KEY", authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID", storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
+      authDomain: "clc-ya-portal.firebaseapp.com",
+      projectId: "clc-ya-portal",
+      storageBucket: "clc-ya-portal.firebasestorage.app",
+      messagingSenderId: "503602694661",
+      appId: "1:503602694661:web:3cc621cd62a21c50556a6c",
+      measurementId: "G-GVLHE1PT24"
     };
 
-    let db = null;
-    let auth = null;
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
     let cloudBookings = [];
 
-    try {
-      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-        firebase.initializeApp(firebaseConfig);
-        db = firebase.firestore();
-        auth = firebase.auth();
-        auth.onAuthStateChanged(user => {
-          if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
-            activateAdminMode(user.email);
-          } else {
-            deactivateAdminMode();
-          }
-        });
+    // 監聽管理員身分
+    auth.onAuthStateChanged(user => {
+      if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
+        activateAdminMode(user.email);
       } else {
-        const mock = localStorage.getItem('clc_mock_admin');
-        if (mock && ADMIN_WHITELIST.includes(mock.toLowerCase())) {
-          activateAdminMode(mock);
-        }
+        deactivateAdminMode();
       }
-    } catch (e) {
-      console.warn("展示模式運行中");
-    }
+    });
 
     function activateAdminMode(email) {
       isAdmin = true;
@@ -405,8 +397,7 @@
     }
 
     async function handleAdminLogout() {
-      if (auth) await auth.signOut();
-      localStorage.removeItem('clc_mock_admin');
+      await auth.signOut();
       alert("已退出管理員身分。");
       deactivateAdminMode();
     }
@@ -460,7 +451,6 @@
       }
     }
 
-    // ★ 關鍵：將小組名稱拆成兩行緊湊顯示 (XX \n 小組) 節省空間 ★
     function formatGroupName(name) {
       if (!name || name === 'n/a') return '<span class="text-slate-500 font-normal text-[11px]">n/a</span>';
       if (name.includes('休會')) return '<span class="text-slate-500 text-[10px] leading-tight block">休會<br>釋出</span>';
@@ -475,12 +465,10 @@
       return `<div class="leading-tight text-xs">${name}</div>`;
     }
 
-    // ★ 渲染右側週次選項 TAB 列（四週總覽放在第一個） ★
     function renderWeekTabs() {
       const container = document.getElementById('weekTabsContainer');
       container.innerHTML = "";
 
-      // 1. 四週總覽放在第一個
       const btnAll = document.createElement('button');
       const isAllSelected = activeWeekKey === 'all';
       btnAll.className = isAllSelected
@@ -494,7 +482,6 @@
       };
       container.appendChild(btnAll);
 
-      // 2. 依序排入各週
       monthWeeksConfig.forEach(w => {
         const btn = document.createElement('button');
         const isSelected = activeWeekKey === w.date;
@@ -540,7 +527,6 @@
       }
     }
 
-    // 單週檢視模式
     function renderSingleWeekMatrix(container, venuesList, weekKey) {
       const currentWeekConfig = monthWeeksConfig.find(w => w.date === weekKey);
       const isPaused = currentWeekConfig ? currentWeekConfig.isPaused : false;
@@ -587,7 +573,6 @@
                   <tr>
                     <td class="sticky-col text-left">
                       <div class="font-bold text-white text-xs sm:text-sm leading-tight">${v.name}</div>
-                      <!-- 打掃區域直接置於空間名稱下方 -->
                       <button onclick="toggleCleanBox('${cleanBoxId}')" class="text-[10px] text-[#00A3B4] hover:underline flex items-center mt-0.5">
                         <span>🧹 打掃區域</span>
                         <svg id="arrow-${cleanBoxId}" class="w-2.5 h-2.5 ml-0.5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -620,7 +605,6 @@
       `;
     }
 
-    // 四週總覽模式
     function renderFullMatrix(container, venuesList) {
       container.innerHTML = `
         <div class="matrix-table-container bg-[#11131B] border border-brand-border shadow-2xl">
@@ -644,7 +628,6 @@
                   <tr>
                     <td class="sticky-col text-left">
                       <div class="font-bold text-white text-xs sm:text-sm leading-tight">${v.name}</div>
-                      <!-- 打掃區域直接置於空間名稱下方 -->
                       <button onclick="toggleCleanBox('${cleanBoxId}')" class="text-[10px] text-[#00A3B4] hover:underline flex items-center mt-0.5">
                         <span>🧹 打掃區域</span>
                         <svg id="arrow-${cleanBoxId}" class="w-2.5 h-2.5 ml-0.5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -695,7 +678,6 @@
       `;
     }
 
-    // 空間編輯邏輯 (管理員)
     function openEditVenueModal(idx) {
       const list = getCurrentVenuesList();
       const v = list[idx];
@@ -718,21 +700,18 @@
       list[idx].defaultGroup = document.getElementById('editVenueGroup').value.trim();
       list[idx].clean = document.getElementById('editVenueClean').value.trim();
 
-      if (db) {
-        try {
-          const docKey = `venues_${activeLocation}_${activeTimeSlot}`;
-          await db.collection("system_config").doc(docKey).set({ list: list, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-        } catch (e) {
-          console.error("更新空間失敗:", e);
-        }
+      try {
+        const docKey = `venues_${activeLocation}_${activeTimeSlot}`;
+        await db.collection("system_config").doc(docKey).set({ list: list, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        toggleEditVenueModal(false);
+        renderContent();
+        alert("空間與打掃區域已成功儲存！");
+      } catch (e) {
+        console.error("更新空間失敗:", e);
+        alert("儲存失敗，請確認管理員權限。");
       }
-
-      toggleEditVenueModal(false);
-      renderContent();
-      alert("空間與打掃區域已成功儲存！");
     }
 
-    // 33 組小組狀態總覽
     function toggleRosterModal(open) {
       const modal = document.getElementById('rosterModal');
       if (open) {
@@ -807,39 +786,33 @@
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
 
-      if (db) {
+      try {
         await db.collection("venue_bookings").doc(`${CURRENT_MONTH}_${groupId}`).set(payload, { merge: true });
-      }
-      
-      const existingIdx = cloudBookings.findIndex(x => x.groupId === groupId);
-      if (existingIdx >= 0) cloudBookings[existingIdx] = payload;
-      else cloudBookings.push(payload);
+        const existingIdx = cloudBookings.findIndex(x => x.groupId === groupId);
+        if (existingIdx >= 0) cloudBookings[existingIdx] = payload;
+        else cloudBookings.push(payload);
 
-      alert(`已成功覆寫【${groupId}】之狀態！`);
-      renderRosterList();
-      renderContent();
+        alert(`已成功覆寫【${groupId}】之狀態！`);
+        renderRosterList();
+        renderContent();
+      } catch (err) {
+        console.error("覆寫失敗:", err);
+        alert("覆寫失敗，請確認管理員登入權限。");
+      }
     }
 
     async function fetchMatrixData() {
-      if (db) {
-        try {
-          const snapshot = await db.collection("venue_bookings").where("month", "==", CURRENT_MONTH).get();
-          cloudBookings = [];
-          snapshot.forEach(doc => cloudBookings.push(doc.data()));
-        } catch (e) {
-          console.error("讀取失敗:", e);
-        }
-      } else {
-        cloudBookings = [
-          { groupId: "CA301.漢威牧區-建宇小組", timeSlot: "週六晚上 8:00~9:30", weeks: { "11/07": "正常聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "" },
-          { groupId: "DE201.莛喻牧區-雅慧小組", timeSlot: "週六下午 4:00~5:30", weeks: { "11/07": "正常聚會", "11/21": "正常聚會", "11/28": "正常聚會" }, note: "" }
-        ];
+      try {
+        const snapshot = await db.collection("venue_bookings").where("month", "==", CURRENT_MONTH).get();
+        cloudBookings = [];
+        snapshot.forEach(doc => cloudBookings.push(doc.data()));
+      } catch (e) {
+        console.error("讀取失敗:", e);
       }
       renderContent();
     }
 
     async function loadCloudVenues() {
-      if (!db) return;
       try {
         const dCN = await db.collection("system_config").doc("venues_church_night").get();
         if (dCN.exists && dCN.data().list) VENUES_CHURCH_NIGHT = dCN.data().list;
@@ -853,7 +826,7 @@
         const dAA = await db.collection("system_config").doc("venues_annex_afternoon").get();
         if (dAA.exists && dAA.data().list) VENUES_ANNEX_AFTERNOON = dAA.data().list;
       } catch (e) {
-        console.warn("載入雲端空間設定失敗");
+        console.warn("使用預設空間名冊");
       }
     }
 
@@ -888,25 +861,23 @@
         w.reason = document.getElementById(`modal_reason_${idx}`).value;
       });
 
-      if (db) {
-        try {
-          await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).set({
-            month: CURRENT_MONTH,
-            weeks: monthWeeksConfig,
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-        } catch (e) {
-          console.error("儲存失敗:", e);
-        }
+      try {
+        await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).set({
+          month: CURRENT_MONTH,
+          weeks: monthWeeksConfig,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        toggleSettingsModal(false);
+        renderWeekTabs();
+        renderContent();
+        alert("公休設定已成功儲存並同步至所有同工總表！");
+      } catch (e) {
+        console.error("儲存失敗:", e);
+        alert("儲存公休失敗，請確認管理員權限。");
       }
-
-      toggleSettingsModal(false);
-      renderWeekTabs();
-      renderContent();
     }
 
     async function loadCloudMonthSettings() {
-      if (!db) return;
       try {
         const doc = await db.collection("system_config").doc(`month_${CURRENT_MONTH}`).get();
         if (doc.exists && doc.data().weeks) monthWeeksConfig = doc.data().weeks;
