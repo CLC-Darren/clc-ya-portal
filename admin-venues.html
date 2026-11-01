@@ -36,29 +36,31 @@
     }
   </script>
   <style>
-    html { font-size: 16px; }
-    @media (min-width: 1024px) { html { font-size: 18px; } }
+    html { font-size: 15px; }
+    @media (min-width: 1024px) { html { font-size: 17px; } }
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
 
+    /* 手機直向滿版，徹底避免橫向捲動 */
     .matrix-table-container {
-      max-height: 78vh;
-      overflow: auto;
-      border-radius: 0.85rem;
+      max-height: 80vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      border-radius: 0.75rem;
     }
     .matrix-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
       text-align: left;
-      min-width: 550px;
     }
     .matrix-table th, .matrix-table td {
       border-right: 1px solid rgba(148, 163, 184, 0.15);
       border-bottom: 1px solid rgba(148, 163, 184, 0.15);
-      padding: 0.6rem 0.5rem;
+      padding: 0.4rem 0.25rem;
     }
     .matrix-table th {
       position: sticky;
@@ -67,21 +69,43 @@
       font-weight: 800;
     }
 
+    /* 緊湊空間欄位 */
+    .col-venue {
+      width: 78px;
+      max-width: 82px;
+      word-break: break-all;
+    }
+    /* 緊湊小組欄位 */
+    .col-group {
+      width: 76px;
+      max-width: 80px;
+      word-break: break-all;
+    }
+    /* 自適應打掃細則欄位 */
+    .col-clean {
+      width: auto;
+    }
+    /* 極簡操作欄位 */
+    .col-action {
+      width: 24px;
+      text-align: center;
+      padding: 0.4rem 0.1rem !important;
+    }
+
     .dark .matrix-table th { background-color: #161924; color: #F1F5F9; }
     .dark .matrix-table td { background-color: #11131B; }
     html:not(.dark) .matrix-table th { background-color: #F8FAFC; color: #0F172A; }
     html:not(.dark) .matrix-table td { background-color: #FFFFFF; }
 
-    /* 表格內 WYSIWYG 編輯樣式 */
     .wysiwyg-cell {
       outline: none;
-      border-radius: 0.375rem;
-      padding: 0.25rem 0.35rem;
+      border-radius: 0.25rem;
+      padding: 0.15rem 0.2rem;
       transition: all 0.2s ease;
     }
     .wysiwyg-cell:focus {
       background-color: rgba(245, 158, 11, 0.12);
-      box-shadow: 0 0 0 2px #F59E0B;
+      box-shadow: 0 0 0 1.5px #F59E0B;
     }
   </style>
 
@@ -95,26 +119,26 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部統一樣式導航列 -->
+  <!-- 頂部導航列 (與 venue.html 完全一致) -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
       <a href="venue.html" class="inline-flex items-center text-xs lg:text-sm font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition group">
         <svg class="w-4 h-4 mr-1 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        返回總表
+        總表
       </a>
 
       <!-- 右側動作群 -->
-      <div class="flex items-center space-x-2">
-        <span class="text-xs font-bold text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-xl border border-amber-500/30">
-          👑 預設場地後台
+      <div class="flex items-center space-x-1.5 sm:space-x-2">
+        <span class="text-[11px] font-bold text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/30">
+          👑 預設維護
         </span>
 
-        <button onclick="seedOfficialSpreadsheetDefaults()" title="載入試算表原始名冊" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow transition active:scale-95">
-          🚀 載入官方名冊
+        <button onclick="seedOfficialSpreadsheetDefaults()" title="載入試算表原始名冊" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold shadow transition active:scale-95">
+          🚀 載入名冊
         </button>
 
-        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-xs transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
         </button>
@@ -124,19 +148,19 @@
   </header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-4 lg:py-6 flex-1 space-y-3.5">
+  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
     
     <!-- 第一層：時段切換 + 空間切換 (與 venue.html 完全一致) -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-brand-border/60 pb-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/60 pb-2.5">
       
       <!-- 時段切換 -->
       <div class="flex items-center space-x-2">
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">時段：</span>
-        <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl">
-          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition">
+        <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
+          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
             🌙 晚上
           </button>
-          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             ☀️ 下午
           </button>
         </div>
@@ -145,11 +169,11 @@
       <!-- 空間切換 -->
       <div class="flex items-center space-x-2">
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">空間：</span>
-        <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl">
-          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition">
+        <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
+          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
             ⛪ 本堂
           </button>
-          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             🏠 副堂
           </button>
         </div>
@@ -157,35 +181,35 @@
 
     </div>
 
-    <!-- 標題說明列與快捷儲存 -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
-      <div>
-        <h2 id="currentLocationTitle" class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-wide">
-          教會本堂常態空間名冊 (週六晚上)
+    <!-- 標題與快捷按鈕 -->
+    <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3 py-2 rounded-xl shadow-sm">
+      <div class="min-w-0">
+        <h2 id="currentLocationTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+          教會本堂常態空間 (週六晚上)
         </h2>
-        <p class="text-[11px] text-slate-500 dark:text-brand-muted mt-0.5">
-          直接點擊表格任一欄位打字修改；預設小組留空即代表空空間 (n/a)
+        <p class="text-[10px] text-slate-400 dark:text-brand-muted truncate">
+          點擊格子直接修改；小組留空即為空空間 (n/a)
         </p>
       </div>
 
-      <div class="flex items-center space-x-2">
-        <button onclick="addNewVenueRow()" class="px-3 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-bold transition">
-          + 新增空間
+      <div class="flex items-center space-x-1.5 shrink-0">
+        <button onclick="addNewVenueRow()" class="px-2.5 py-1 rounded-lg bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-[11px] font-bold">
+          + 新增
         </button>
-        <button id="saveBtn" onclick="saveCurrentVenues()" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-brand-black text-xs font-extrabold shadow transition active:scale-95">
-          儲存此表設定
+        <button id="saveBtn" onclick="saveCurrentVenues()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-brand-black text-[11px] font-extrabold shadow active:scale-95">
+          儲存
         </button>
       </div>
     </div>
 
-    <!-- 表格顯示區 (所見即所得 WYSIWYG 結構) -->
+    <!-- 緊湊滿版表格 (手機無橫向捲軸) -->
     <div id="tableDisplayArea">
       <!-- JS 動態生成 -->
     </div>
 
   </main>
 
-  <footer class="border-t border-slate-200 dark:border-white/10 py-4 text-center text-[11px] text-slate-500 dark:text-brand-muted">
+  <footer class="border-t border-slate-200 dark:border-white/10 py-3 text-center text-[10px] text-slate-400 dark:text-brand-muted">
     <p>© 2026 CLC Young Adults Ministry. Powered by Firestore.</p>
   </footer>
 
@@ -195,9 +219,7 @@
       "darren.lin@twclc.org"
     ];
 
-    // =========================================================================
-    // 試算表完整名冊常態庫 (含所有細分主堂及空空間)
-    // =========================================================================
+    // 試算表完整名冊
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
         { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
@@ -206,23 +228,23 @@
         { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖" },
         { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃\n2. 茶水間整理(垃圾清空)\n3. 餐廳旁前方女廁清潔" },
         { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主堂右側走廊(小組長辦公室到大門)" },
-        { name: "兒主教室(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾桶垃圾清空" },
-        { name: "兒主教室(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔\n*倒垃圾至B5" },
-        { name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖(辦公室、櫃台、樓梯)" },
-        { name: "主會堂: 左側音控台前", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜" },
-        { name: "主會堂: 左側講員室前", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
-        { name: "主會堂: 右側靠前門", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
-        { name: "主會堂: 右側門旁邊", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
-        { name: "主會堂: 舞台上", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
-        { name: "主會堂: 後段前區", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳旁前方男廁清潔" },
-        { name: "主會堂: 後段靠後門", defaultGroup: "", clean: "排主會堂椅子(後半段)" },
+        { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾桶垃圾清空" },
+        { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔\n*倒垃圾至B5" },
+        { name: "辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖(辦公室、櫃台、樓梯)" },
+        { name: "主堂(音控前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜" },
+        { name: "主堂(講員前)", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
+        { name: "主堂(靠前門)", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
+        { name: "主堂(門旁邊)", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
+        { name: "主堂(舞台上)", defaultGroup: "", clean: "排主會堂椅子(前半段)" },
+        { name: "主堂(後段前)", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳旁前方男廁清潔" },
+        { name: "主堂(後靠門)", defaultGroup: "", clean: "排主會堂椅子(後半段)" },
         { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面清潔用抹布擦拭\n3. 地面掃除拖地" },
         { name: "餐廳(區1)", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔" },
         { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔" }
       ],
       venues_annex_night: [
-        { name: "沙發區(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "沙發區(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+        { name: "沙發(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
+        { name: "沙發(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
         { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
         { name: "教室(後)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
         { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
@@ -230,17 +252,17 @@
         { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
       ],
       venues_church_afternoon: [
-        { name: "幼幼教室(舞蹈教室)", defaultGroup: "鄭瑜小組", clean: "幼幼教室打掃、恢復" },
+        { name: "幼幼教室", defaultGroup: "鄭瑜小組", clean: "幼幼教室打掃、恢復" },
         { name: "圖書室", defaultGroup: "薏翎小組", clean: "圖書室打掃、恢復" },
-        { name: "兒主教室(前)", defaultGroup: "盈汝小組", clean: "兒主教室打掃、恢復" },
-        { name: "兒主教室(後)", defaultGroup: "珮玲小組", clean: "兒主教室打掃、恢復" },
-        { name: "小組長辦公室", defaultGroup: "莛雅小組", clean: "小組長辦公室打掃、恢復" },
+        { name: "兒主(前)", defaultGroup: "盈汝小組", clean: "兒主教室打掃、恢復" },
+        { name: "兒主(後)", defaultGroup: "珮玲小組", clean: "兒主教室打掃、恢復" },
+        { name: "辦公室", defaultGroup: "莛雅小組", clean: "小組長辦公室打掃、恢復" },
         { name: "餐廳(區1)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地" },
         { name: "餐廳(區2)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地" }
       ],
       venues_annex_afternoon: [
-        { name: "沙發區(靠窗)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔" },
-        { name: "沙發區(內側)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔" },
+        { name: "沙發(靠窗)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔" },
+        { name: "沙發(內側)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔" },
         { name: "教室(前)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
         { name: "教室(後)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
         { name: "交誼廳", defaultGroup: "婉萱小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
@@ -268,7 +290,6 @@
     const db = firebase.firestore();
     const auth = firebase.auth();
 
-    // 監聽登入狀態
     auth.onAuthStateChanged(user => {
       if (!user || !ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
         alert("此頁面僅限系統管理員存取！即將跳轉回總表。");
@@ -288,11 +309,11 @@
       const btnAfternoon = document.getElementById('btnTimeAfternoon');
 
       if (slot === 'night') {
-        btnNight.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnAfternoon.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnNight.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnAfternoon.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       } else {
-        btnAfternoon.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnNight.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnAfternoon.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnNight.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       }
       updatePageTitle();
       loadCurrentConfig();
@@ -304,11 +325,11 @@
       const btnAnnex = document.getElementById('btnLocAnnex');
 
       if (loc === 'church') {
-        btnChurch.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnAnnex.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnChurch.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnAnnex.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       } else {
-        btnAnnex.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnChurch.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnAnnex.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
+        btnChurch.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       }
       updatePageTitle();
       loadCurrentConfig();
@@ -318,10 +339,9 @@
       const title = document.getElementById('currentLocationTitle');
       const locText = (activeLocation === 'church') ? "教會本堂" : "文化路副堂";
       const timeText = (activeTimeSlot === 'night') ? "週六晚上" : "週六下午";
-      title.innerText = `${locText}常態空間名冊 (${timeText})`;
+      title.innerText = `${locText}常態空間 (${timeText})`;
     }
 
-    // 載入資料
     async function loadCurrentConfig() {
       const docKey = getDocKey();
       try {
@@ -332,28 +352,24 @@
           currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey]));
         }
       } catch (e) {
-        console.error("載入失敗:", e);
         currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey]));
       }
       renderVenuesTable();
     }
 
-    // =========================================================================
-    // 渲染所見即所得（WYSIWYG）表格
-    // =========================================================================
+    // 渲染完全不出橫向捲軸的精準表格
     function renderVenuesTable() {
       const container = document.getElementById('tableDisplayArea');
 
       container.innerHTML = `
         <div class="matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
-          <table class="matrix-table text-xs sm:text-sm">
+          <table class="matrix-table text-xs">
             <thead>
               <tr>
-                <th class="w-12 text-center">#</th>
-                <th class="w-36 sm:w-44">空間名稱 (可修改)</th>
-                <th class="w-36 sm:w-44">預設固定小組 (留空=n/a)</th>
-                <th>打掃公約細則 (直接點擊編輯)</th>
-                <th class="w-14 text-center">操作</th>
+                <th class="col-venue">空間</th>
+                <th class="col-group">預設小組</th>
+                <th class="col-clean">打掃公約細則</th>
+                <th class="col-action">✕</th>
               </tr>
             </thead>
             <tbody>
@@ -363,34 +379,32 @@
 
                 return `
                   <tr>
-                    <td class="text-center font-bold text-slate-400 text-xs">${idx + 1}</td>
-                    
-                    <!-- 空間名稱格 -->
-                    <td class="font-extrabold text-slate-900 dark:text-white">
+                    <!-- 空間名稱 (緊湊 78px) -->
+                    <td class="col-venue font-extrabold text-slate-900 dark:text-white">
                       <div contenteditable="true" spellcheck="false" 
                            onblur="updateRowField(${idx}, 'name', this.innerText)"
-                           class="wysiwyg-cell">${v.name}</div>
+                           class="wysiwyg-cell leading-tight">${v.name}</div>
                     </td>
 
-                    <!-- 預設固定小組格 -->
-                    <td>
+                    <!-- 預設固定小組 (緊湊 76px) -->
+                    <td class="col-group">
                       <div contenteditable="true" spellcheck="false" 
                            onblur="updateRowGroup(${idx}, this.innerText)"
-                           class="wysiwyg-cell font-bold ${isBlank ? 'text-slate-400 italic' : 'text-[#007E8A] dark:text-[#2DD4BF]'}">
-                        ${isBlank ? '(空空間 n/a)' : groupText}
+                           class="wysiwyg-cell font-bold leading-tight ${isBlank ? 'text-slate-400 italic' : 'text-[#007E8A] dark:text-[#2DD4BF]'}">
+                        ${isBlank ? 'n/a' : groupText}
                       </div>
                     </td>
 
-                    <!-- 打掃細則格 -->
-                    <td class="text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed text-xs">
+                    <!-- 打掃細則 (自適應寬度) -->
+                    <td class="col-clean text-slate-600 dark:text-slate-300 whitespace-pre-line leading-tight text-[11px]">
                       <div contenteditable="true" spellcheck="false" 
                            onblur="updateRowField(${idx}, 'clean', this.innerText)"
-                           class="wysiwyg-cell min-h-[1.5rem]">${v.clean || ''}</div>
+                           class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
                     </td>
 
-                    <!-- 刪除按鈕 -->
-                    <td class="text-center">
-                      <button onclick="removeVenueRow(${idx})" title="刪除此列" class="text-rose-500 hover:text-rose-700 font-bold p-1 transition">
+                    <!-- 刪除鍵 (24px) -->
+                    <td class="col-action">
+                      <button onclick="removeVenueRow(${idx})" title="刪除" class="text-rose-400 hover:text-rose-600 font-bold p-0.5 text-xs">
                         ✕
                       </button>
                     </td>
@@ -411,13 +425,13 @@
 
     function updateRowGroup(idx, value) {
       if (!currentList[idx]) return;
-      const cleanVal = value.replace('(空空間 n/a)', '').trim();
+      const cleanVal = value.replace('n/a', '').trim();
       currentList[idx].defaultGroup = cleanVal;
       renderVenuesTable();
     }
 
     function addNewVenueRow() {
-      currentList.push({ name: "新空間", defaultGroup: "", clean: "桌椅打掃歸位，垃圾帶走。" });
+      currentList.push({ name: "新空間", defaultGroup: "", clean: "桌椅復原，帶走垃圾。" });
       renderVenuesTable();
     }
 
@@ -428,7 +442,6 @@
       }
     }
 
-    // 儲存至 Firestore
     async function saveCurrentVenues() {
       const docKey = getDocKey();
       const btn = document.getElementById('saveBtn');
@@ -440,17 +453,16 @@
           list: currentList,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        alert(`已成功儲存【${document.getElementById('currentLocationTitle').innerText}】！\n總表已即時同步更新。`);
+        alert(`已成功儲存！總表已即時同步更新。`);
       } catch (e) {
         console.error("儲存失敗:", e);
-        alert("儲存失敗，請確認管理員權限與網路。");
+        alert("儲存失敗，請確認管理員權限。");
       } finally {
-        btn.innerText = "儲存此表設定";
+        btn.innerText = "儲存";
         btn.disabled = false;
       }
     }
 
-    // 一鍵寫入試算表原始名冊
     async function seedOfficialSpreadsheetDefaults() {
       if (!confirm("確定要將試算表上的「下午/晚上 本堂與副堂」四大分類官方名冊（含空空間）全數寫入 Firestore 嗎？")) {
         return;
