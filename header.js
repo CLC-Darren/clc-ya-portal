@@ -3,10 +3,14 @@
  * 統一管理全站頂部導航、登入驗證、深淺主題、管理員下拉選單與登記時間全域設定
  */
 
-window.ADMIN_WHITELIST = [
+// 兩個原始帳號為永久受保護的 Superuser；後台不得新增、移除或變更其權限。
+// Firestore Rules 也必須使用相同名單，前端設定本身不構成安全防護。
+window.CLC_SUPERUSERS = Object.freeze([
   "darren710404@gmail.com",
   "darren.lin@twclc.org"
-];
+]);
+// 保留舊變數名稱供可能存在的其他頁面相容使用（不是完整動態管理員清單）。
+window.ADMIN_WHITELIST = window.CLC_SUPERUSERS;
 
 window.firebaseConfig = {
   apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
@@ -28,12 +32,13 @@ window.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
 
 window.isAdmin = false;
 window.currentAdminEmail = "";
+window.currentAdminRole = "";
+window.isSuperuser = false;
 window.configStartDay = 20;
 
 // 取得當前頁面類型
 function getCurrentPageType() {
   const path = window.location.pathname.toLowerCase();
-  if (path.includes('admin-users')) return 'admin-users';
   if (path.includes('admin-venues')) return 'admin-venues';
   if (path.includes('venue')) return 'venue';
   if (path.includes('signup')) return 'signup';
@@ -62,38 +67,7 @@ function renderHeaderComponent() {
       #clc-header a[title="查看場地總表"] { width: 34px !important; height: 34px !important; min-width: 34px !important; border-radius: 9px !important; font-size: 15px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
       #clc-header #installAppBtn { height: 34px !important; box-sizing: border-box !important; font-size: 12px !important; padding: 0 10px !important; border-radius: 9px !important; }
       #clc-header #adminActiveDot { width: 7px !important; height: 7px !important; top: 6px !important; right: 6px !important; }
-      /* 以 venue.html (root 15px) 為基準：所有頁面共用相同下拉選單像素尺寸，避免 index.html root 19px 的 rem 放大。 */
-      #clc-header #adminDropdown {
-        width: 210px !important;
-        margin-top: 7.5px !important;
-        padding-top: 7.5px !important;
-        padding-bottom: 7.5px !important;
-        border-radius: 11.25px !important;
-      }
-      #clc-header #adminDropdown > a,
-      #clc-header #adminDropdown > button {
-        padding: 9.375px 15px !important;
-        font-size: 13.125px !important;
-        line-height: 18.75px !important;
-      }
-      #clc-header #adminDropdown #adminEmailDisplay {
-        padding: 7.5px 15px !important;
-        font-size: 11.25px !important;
-        line-height: 15px !important;
-      }
-      #clc-header #adminDropdown > div:not(#adminEmailDisplay) {
-        margin-top: 5.625px !important;
-        margin-bottom: 5.625px !important;
-      }
-      #clc-header #adminDropdown #pendingBadgeSmall {
-        margin-left: 3.75px !important;
-        padding: 1.875px 5.625px !important;
-        border-radius: 3.75px !important;
-        font-size: 11px !important;
-      }
       @media (min-width: 640px) {
-        #clc-header #adminDropdown > a,
-        #clc-header #adminDropdown > button { font-size: 15px !important; }
         #clc-header > div { padding-left: 20px !important; padding-right: 20px !important; height: 48px !important; min-height: 48px !important; }
         #clc-header > div > a > div { height: 36px !important; line-height: 36px !important; font-size: 14px !important; padding: 0 14px !important; border-radius: 10px !important; }
         #clc-header #adminLoginBtn,
@@ -128,7 +102,7 @@ function renderHeaderComponent() {
         🔍
       </a>
     `;
-  } else if (page === 'admin-venues' || page === 'admin-users') {
+  } else if (page === 'admin-venues') {
     pageActionButtons = `
       <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
         🔍
@@ -187,14 +161,14 @@ function renderHeaderComponent() {
               ⚙️ 預設維護
             </a>
 
+            <!-- 管理員名單：動態新增一般 Admin，原始兩位 Superuser 永久保留 -->
+            <button onclick="openAdminManager()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+              👥 管理員管理
+            </button>
+
             <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
 
-            <!-- 5. 權限管理 -->
-            <a href="admin-users.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-              👤 權限管理
-            </a>
-
-            <!-- 6. 登出管理員 -->
+            <!-- 5. 登出管理員 -->
             <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold transition">
               🚪 登出管理員
             </button>
@@ -245,54 +219,71 @@ function renderHeaderComponent() {
     document.body.appendChild(modalDiv);
   }
 
-  // 不再從 localStorage 推定權限：須經 Firebase Auth 驗證。
-
+  // 為避免已被移除的管理員透過 localStorage 保留權限，改由 Firebase 驗證後再設定身分。
+  localStorage.removeItem('clc_ya_admin_email');
 }
 
-function applyAdminState(active, email) {
-  window.isAdmin = active;
-  window.currentAdminEmail = email;
+function applyAdminState(active, email, role = "") {
+  window.isAdmin = Boolean(active);
+  window.currentAdminEmail = active ? email : "";
+  window.currentAdminRole = active ? role : "";
+  window.isSuperuser = active && role === 'superuser';
   const icon = document.getElementById('adminBtnIcon');
   const dot = document.getElementById('adminActiveDot');
   const emailDisp = document.getElementById('adminEmailDisplay');
 
   if (icon && dot) {
     if (active) {
-      localStorage.setItem('clc_ya_admin_email', email);
-      icon.innerText = "👑";
+      icon.innerText = '👑';
       dot.classList.remove('hidden');
-      if (emailDisp) emailDisp.innerText = email;
+      if (emailDisp) emailDisp.innerText = `${email} · ${role === 'superuser' ? 'Superuser' : 'Admin'}`;
     } else {
-      localStorage.removeItem('clc_ya_admin_email');
-      icon.innerText = "🔐";
+      icon.innerText = '🔐';
       dot.classList.add('hidden');
       const dropdown = document.getElementById('adminDropdown');
       if (dropdown) dropdown.classList.add('hidden');
     }
   }
-
+  // 只使用經 Firebase 驗證過的管理員資料，不以本機快取授權。
+  localStorage.removeItem('clc_ya_admin_email');
   window.dispatchEvent(new CustomEvent('clc-admin-changed', {
-    detail: { isAdmin: active, email: email }
+    detail: { isAdmin: Boolean(active), email: active ? email : '', role: active ? role : '' }
   }));
 }
 
-// 既有管理員保留為初始權限；新增管理員由 Firestore admin_users 管理。
-window.clcIsAuthorizedAdmin = async function(user) {
-  if (!user || !user.email || !user.emailVerified) return false;
-  const email = user.email.toLowerCase().trim();
-  if (window.ADMIN_WHITELIST.includes(email)) return true;
-  try {
-    const snap = await window.db.collection('admin_users').doc(email).get();
-    return snap.exists && snap.data().role === 'admin' && snap.data().active === true;
-  } catch(err) { console.warn('管理員權限讀取失敗',err); return false; }
-};
-window.auth.onAuthStateChanged(async user => {
-  // 非同步驗證期間一律不開放後台功能。
-  applyAdminState(false, '');
-  if (!user) return;
-  const allowed = await window.clcIsAuthorizedAdmin(user);
-  if (window.auth.currentUser?.uid !== user.uid) return;
-  applyAdminState(allowed, allowed ? user.email.toLowerCase() : '');
+function clcVerifiedEmail(user) {
+  return user && user.emailVerified && user.email ? user.email.trim().toLowerCase() : '';
+}
+
+async function clcGetAdminRole(user) {
+  const email = clcVerifiedEmail(user);
+  if (!email) return '';
+  if (window.CLC_SUPERUSERS.includes(email)) return 'superuser';
+  const doc = await window.db.collection('admin_users').doc(email).get();
+  return doc.exists && doc.data().role === 'admin' && doc.data().email === email ? 'admin' : '';
+}
+
+// 透過即時訂閱在管理員被移除時撤銷前端權限；實際資料讀寫由 Firestore Rules 強制控管。
+let clcAdminUnsubscribe = null;
+window.auth.onAuthStateChanged(user => {
+  if (clcAdminUnsubscribe) { clcAdminUnsubscribe(); clcAdminUnsubscribe = null; }
+  const email = clcVerifiedEmail(user);
+  if (!email) { applyAdminState(false, ''); return; }
+  if (window.CLC_SUPERUSERS.includes(email)) {
+    applyAdminState(true, email, 'superuser');
+    return;
+  }
+  clcAdminUnsubscribe = window.db.collection('admin_users').doc(email).onSnapshot(
+    doc => {
+      if (window.auth.currentUser?.uid !== user.uid) return;
+      const allowed = doc.exists && doc.data().role === 'admin' && doc.data().email === email;
+      applyAdminState(allowed, allowed ? email : '', allowed ? 'admin' : '');
+    },
+    err => {
+      console.error('檢查管理員權限失敗:', err);
+      if (window.auth.currentUser?.uid === user.uid) applyAdminState(false, '');
+    }
+  );
 });
 
 function toggleAdminDropdown() {
@@ -308,19 +299,20 @@ async function triggerAdminLogin() {
   const provider = new firebase.auth.GoogleAuthProvider();
   try {
     const result = await window.auth.signInWithPopup(provider);
-    const email = result.user.email.toLowerCase();
-
-    if (await window.clcIsAuthorizedAdmin(result.user)) {
-      applyAdminState(true, email);
-      await result.user.getIdToken(true);
-      alert(`歡迎回來，管理員 ${result.user.displayName || email}！`);
+    const email = clcVerifiedEmail(result.user);
+    const role = await clcGetAdminRole(result.user);
+    if (window.auth.currentUser?.uid !== result.user.uid) return;
+    if (role) {
+      applyAdminState(true, email, role);
+      alert(`歡迎回來，${role === 'superuser' ? '超級管理員' : '管理員'} ${result.user.displayName || email}！`);
     } else {
       await window.auth.signOut();
-      applyAdminState(false, "");
-      alert(`帳號【${email}】非授權管理員！`);
+      applyAdminState(false, '');
+      alert(`帳號【${email || '未驗證的 Email'}】非授權管理員！請先由現有管理員在「管理員管理」新增。`);
     }
   } catch (error) {
-    console.error("登入錯誤:", error);
+    console.error('登入錯誤:', error);
+    alert('管理員登入失敗，請確認 Google 帳號與 Firebase 權限設定。');
   }
 }
 
@@ -332,6 +324,133 @@ async function handleAdminLogout() {
     if (page === 'admin-venues') {
       window.location.href = "venue.html";
     }
+  }
+}
+
+// ── 管理員管理：不改動既有小組／場地資料結構 ──
+function clcEscapeAdminText(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function clcEnsureAdminManagerModal() {
+  let modal = document.getElementById('clcAdminManagerModal');
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.id = 'clcAdminManagerModal';
+  modal.className = 'fixed inset-0 hidden z-[100] bg-black/75 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center';
+  modal.innerHTML = `
+    <div role="dialog" aria-modal="true" aria-label="管理員管理" class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 shadow-2xl p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
+        <div><h2 class="font-extrabold text-lg text-slate-900 dark:text-white">👥 管理員管理</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">原始兩個 Superuser 永久保留，僅可新增／移除一般 Admin。</p></div>
+        <button type="button" onclick="closeAdminManager()" aria-label="關閉" class="text-xl font-bold text-slate-500 px-2">✕</button>
+      </div>
+      <form id="clcAddAdminForm" onsubmit="event.preventDefault(); addClcAdmin();" class="space-y-2">
+        <label for="clcNewAdminEmail" class="block font-bold text-sm text-slate-700 dark:text-slate-200">新增管理員 Google Email</label>
+        <div class="flex gap-2">
+          <input id="clcNewAdminEmail" type="email" required autocomplete="off" placeholder="name@example.com" class="min-w-0 flex-1 rounded-lg px-3 py-2 text-sm bg-slate-50 dark:bg-[#11131B] text-slate-900 dark:text-white border border-slate-300 dark:border-white/20" />
+          <button id="clcAddAdminBtn" type="submit" class="shrink-0 px-4 py-2 text-sm font-bold text-white bg-[#007E8A] rounded-lg">新增</button>
+        </div>
+      </form>
+      <div id="clcAdminManagerMessage" role="status" class="text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></div>
+      <div id="clcAdminManagerList" class="space-y-2"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', ev => { if (ev.target === modal) closeAdminManager(); });
+  return modal;
+}
+
+function closeAdminManager() {
+  const modal = document.getElementById('clcAdminManagerModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function openAdminManager() {
+  if (!window.isAdmin || !window.auth.currentUser || clcVerifiedEmail(window.auth.currentUser) !== window.currentAdminEmail) {
+    alert('請先使用管理員帳號登入。'); return;
+  }
+  const dropdown = document.getElementById('adminDropdown');
+  if (dropdown) dropdown.classList.add('hidden');
+  clcEnsureAdminManagerModal().classList.remove('hidden');
+  await loadClcAdminManager();
+}
+
+async function loadClcAdminManager() {
+  const container = document.getElementById('clcAdminManagerList');
+  const msg = document.getElementById('clcAdminManagerMessage');
+  if (!container || !window.isAdmin) return;
+  container.innerHTML = '<p class="text-sm text-slate-500">載入管理員名單中…</p>';
+  if (msg) msg.textContent = '';
+  try {
+    const snapshot = await window.db.collection('admin_users').get();
+    if (!window.isAdmin) return;
+    const users = new Map();
+    window.CLC_SUPERUSERS.forEach(email => users.set(email, { email, role: 'superuser' }));
+    snapshot.forEach(doc => {
+      const entry = doc.data();
+      const email = doc.id.toLowerCase();
+      if (!users.has(email) && entry.email === email && entry.role === 'admin') {
+        users.set(email, { email, role: 'admin' });
+      }
+    });
+    container.innerHTML = Array.from(users.values()).map(user => {
+      const protectedUser = user.role === 'superuser';
+      const isSelf = user.email === window.currentAdminEmail;
+      return `<div class="flex items-center justify-between gap-3 border border-slate-200 dark:border-white/10 rounded-xl p-3">
+        <div class="min-w-0"><div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white break-all">${clcEscapeAdminText(user.email)}</div>
+          <div class="text-[11px] mt-1 ${protectedUser ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}">${protectedUser ? '🔒 Superuser · 不可刪除、不可更動權限' : 'Admin · 完整後台管理權限'}</div>
+        </div>${protectedUser || isSelf
+          ? '<span class="shrink-0 text-xs text-slate-400">' + (protectedUser ? '永久保留' : '目前登入') + '</span>'
+          : `<button type="button" data-remove-clc-admin="${clcEscapeAdminText(user.email)}" class="shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold text-rose-600 bg-rose-500/10">移除</button>`
+        }</div>`;
+    }).join('');
+    container.querySelectorAll('[data-remove-clc-admin]').forEach(btn => {
+      btn.addEventListener('click', () => removeClcAdmin(btn.getAttribute('data-remove-clc-admin')));
+    });
+  } catch (err) {
+    console.error('載入管理員名單失敗:', err);
+    container.innerHTML = '<p class="text-rose-500 text-sm">管理員名單讀取失敗。請先完成 Firestore Rules 更新，並確認目前帳號具有管理員權限。</p>';
+  }
+}
+
+async function addClcAdmin() {
+  const input = document.getElementById('clcNewAdminEmail');
+  const btn = document.getElementById('clcAddAdminBtn');
+  const msg = document.getElementById('clcAdminManagerMessage');
+  const email = (input?.value || '').trim().toLowerCase();
+  if (!window.isAdmin || !window.auth.currentUser || clcVerifiedEmail(window.auth.currentUser) !== window.currentAdminEmail) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { if (msg) msg.textContent = '請輸入有效的 Email。'; return; }
+  if (window.CLC_SUPERUSERS.includes(email)) { if (msg) msg.textContent = '此帳號已是不可更動的 Superuser。'; return; }
+  if (btn) btn.disabled = true;
+  try {
+    // 只允許建立 role=admin 的新文件；禁止在後台升格為 superuser。
+    await window.db.collection('admin_users').doc(email).set({
+      email, role: 'admin', addedBy: window.currentAdminEmail,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    if (input) input.value = '';
+    await loadClcAdminManager();
+    if (msg) msg.textContent = `已授權 ${email} 為管理員。對方可使用該 Google 帳號登入。`;
+  } catch (err) {
+    console.error('新增管理員失敗:', err);
+    if (msg) msg.textContent = '新增失敗：可能已經存在相同管理員，或 Firestore Rules 尚未正確設定。';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function removeClcAdmin(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!window.isAdmin || !window.auth.currentUser || clcVerifiedEmail(window.auth.currentUser) !== window.currentAdminEmail) return;
+  if (!email || window.CLC_SUPERUSERS.includes(email) || email === window.currentAdminEmail) return;
+  if (!confirm(`確定移除管理員 ${email}？對方將失去 CLC YA 後台管理權限。`)) return;
+  try {
+    await window.db.collection('admin_users').doc(email).delete();
+    await loadClcAdminManager();
+  } catch (err) {
+    console.error('移除管理員失敗:', err);
+    alert('移除失敗，請確認 Firestore 權限。');
   }
 }
 
@@ -835,7 +954,7 @@ window.batchApproveGlobalSelected = async function() {
 
 // 回復未登記：刪除指定月份的正式登記文件，預設場地仍保留。
 window.deleteBookingToUnregistered = async function(docId,groupId) {
-  if (!window.isAdmin || !window.auth.currentUser) { alert('只有管理員可刪除登記'); return; }
+  if (!window.isAdmin || !window.auth.currentUser || clcVerifiedEmail(window.auth.currentUser) !== window.currentAdminEmail) { alert('只有管理員可刪除登記'); return; }
   if (!confirm(`確定刪除「${groupId}」在 ${currentStatusMonth} 的登記紀錄？\n刪除後將恢復未登記，並套用常態預設。此動作無法直接復原。`)) return;
   try {
     await window.db.collection('venue_bookings').doc(docId).delete();
