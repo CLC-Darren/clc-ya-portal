@@ -48,9 +48,7 @@
       transition: background-color 0.3s ease, color 0.3s ease;
     }
     
-    .matrix-table-container {
-      max-height: 82vh;
-      overflow-y: auto;
+        .matrix-table-container {
       overflow-x: auto;
       border-radius: 0.85rem;
     }
@@ -944,8 +942,8 @@
                 return `
                   <tr class="${rowClasses.join(' ')}">
                     <td class="col-venue text-left ${venueColBorder}">
-                      <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[14px] md:text-base leading-tight md:whitespace-nowrap">${v.name}</div>
-                      <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
+                      <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[14px] md:text-base leading-tight md:whitespace-nowrap">${v.name.replace('(', '<br class="md:hidden">(')}</div>
+                      <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\\`')}\`)" class="text-[10px] sm:text-[11px] md:text-sm text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-1 font-bold">
                         <span>🧹 打掃</span>
                       </button>
                     </td>
