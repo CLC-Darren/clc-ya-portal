@@ -290,8 +290,8 @@
     function groupHasPreset(fullGroupId) {
       const short = String(fullGroupId).split('-').pop();
       const registered = (window.liveSignupRegistry || []).find(g=>g.fullName===fullGroupId || g.shortName===short);
-      if (registered) return !!registered.venue && registered.venue !== '常態空間' && registered.venue !== '未設定';
-      return Object.prototype.hasOwnProperty.call(GROUP_PRESETS,short) && GROUP_PRESETS[short].venue !== '常態空間';
+      if (registered) return !!registered.venue && !['常態空間', '未設定', 'n/a', 'N/A', '無', ''].includes(String(registered.venue).trim());
+      return Object.prototype.hasOwnProperty.call(GROUP_PRESETS,short) && !['常態空間', '未設定', 'n/a', 'N/A', '無', ''].includes(String(GROUP_PRESETS[short].venue || '').trim());
     }
     let currentPreset = null;
     let hasConfirmedGuidelines = false;
@@ -646,7 +646,7 @@
         weeks: weeksData,
         note: note,
         hasChanges: hasChanges,
-        approved: isNewVenueRequest ? false : isApproved,
+        approved: isNewVenueRequest ? false : isApproved, // 無固定場地的申請一定要管理員核准
         venueRequest: isNewVenueRequest,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
@@ -659,9 +659,12 @@
       try {
         await window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).set(payload, { merge: true });
         
-        // 需求 1：登記送出後直接跳轉場地查看總表頁面
-        alert(`【登記已完成】
-「${fullGroupId}」已順利儲存，即將為您跳轉至場地總表！`);
+        // 送出申請不等於核准場地；需等待管理員確認可使用空間
+        if (isNewVenueRequest) {
+          alert(`【場地申請已送出・等待審核】\n「${fullGroupId}」的場地申請已送交管理員。\n目前尚未核准，請勿視為已取得場地；待管理員確認可使用場地後才算核准。`);
+        } else {
+          alert(`【登記已完成】\n「${fullGroupId}」已順利儲存，即將為您跳轉至場地總表！`);
+        }
         window.location.href = "venue.html";
       } catch (err) {
         console.error(err);
