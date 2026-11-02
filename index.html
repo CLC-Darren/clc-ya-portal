@@ -156,8 +156,19 @@
     });
   </script>
 
-  <!-- PWA 安裝邏輯 -->
+  <!-- PWA 安裝邏輯 (包含防重複顯示機制) -->
   <script>
+    // 檢查是否已安裝或處於 App 模式中
+    function checkPwaInstalledState() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isMarkedInstalled = localStorage.getItem('clc_pwa_installed') === 'true';
+
+      if (isStandalone || isMarkedInstalled) {
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.classList.add('hidden');
+      }
+    }
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(err => console.warn('SW 失敗', err));
@@ -169,7 +180,17 @@
       e.preventDefault();
       deferredPrompt = e;
       const btn = document.getElementById('installAppBtn');
-      if (btn) btn.classList.add('bg-[#007E8A]/15', 'border-[#007E8A]/50', 'text-[#007E8A]', 'dark:text-teal-300');
+      // 只有在還沒安裝過的情況下才顯示特殊樣式
+      if (btn && localStorage.getItem('clc_pwa_installed') !== 'true') {
+        btn.classList.add('bg-[#007E8A]/15', 'border-[#007E8A]/50', 'text-[#007E8A]', 'dark:text-teal-300');
+      }
+    });
+
+    // 監聽瀏覽器原生安裝完成事件
+    window.addEventListener('appinstalled', () => {
+      localStorage.setItem('clc_pwa_installed', 'true');
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.add('hidden');
     });
 
     window.triggerPwaInstall = function() {
@@ -177,6 +198,7 @@
         deferredPrompt.prompt();
         deferredPrompt.userChoice.then((res) => {
           if (res.outcome === 'accepted') {
+            localStorage.setItem('clc_pwa_installed', 'true');
             const btn = document.getElementById('installAppBtn');
             if (btn) btn.classList.add('hidden');
           }
@@ -186,11 +208,18 @@
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
         if (isIOS) {
           alert("【iPhone 一鍵加到桌面】\n\n1. 點擊 Safari 螢幕底部的「分享按鈕（向上箭頭框 ⎋）」\n2. 往下滑動點選「加入主畫面 ⊞」\n3. 點擊右上角「新增」即完成安裝！");
+          // iOS 使用者點擊提示後，預設他已了解並加入，避免一直干擾
+          localStorage.setItem('clc_pwa_installed', 'true');
+          const btn = document.getElementById('installAppBtn');
+          if (btn) btn.classList.add('hidden');
         } else {
           alert("【應用程式安裝】\n若瀏覽器未自動跳出提示，可點選右上角選單（三個點）> 點擊「安裝應用程式」或「加到主畫面」。");
         }
       }
     };
+
+    // 頁面載入時立即執行檢查
+    document.addEventListener('DOMContentLoaded', checkPwaInstalledState);
   </script>
 
 </body>
