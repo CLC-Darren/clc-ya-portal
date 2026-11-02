@@ -33,6 +33,7 @@ window.configStartDay = 20;
 // 取得當前頁面類型
 function getCurrentPageType() {
   const path = window.location.pathname.toLowerCase();
+  if (path.includes('admin-users')) return 'admin-users';
   if (path.includes('admin-venues')) return 'admin-venues';
   if (path.includes('venue')) return 'venue';
   if (path.includes('signup')) return 'signup';
@@ -96,7 +97,7 @@ function renderHeaderComponent() {
         🔍
       </a>
     `;
-  } else if (page === 'admin-venues') {
+  } else if (page === 'admin-venues' || page === 'admin-users') {
     pageActionButtons = `
       <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
         🔍
@@ -208,11 +209,8 @@ function renderHeaderComponent() {
     document.body.appendChild(modalDiv);
   }
 
-  // 立即套用本機快取的管理員身分
-  const cachedAdmin = localStorage.getItem('clc_ya_admin_email');
-  if (cachedAdmin && window.ADMIN_WHITELIST.includes(cachedAdmin)) {
-    applyAdminState(true, cachedAdmin);
-  }
+  // 不再從 localStorage 推定權限：須經 Firebase Auth 驗證。
+
 }
 
 function applyAdminState(active, email) {
@@ -242,15 +240,23 @@ function applyAdminState(active, email) {
   }));
 }
 
-window.auth.onAuthStateChanged(user => {
-  if (user && window.ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
-    applyAdminState(true, user.email.toLowerCase());
-  } else {
-    const cached = localStorage.getItem('clc_ya_admin_email');
-    if (!cached || !window.ADMIN_WHITELIST.includes(cached)) {
-      applyAdminState(false, "");
-    }
-  }
+// 既有管理員保留為初始權限；新增管理員由 Firestore admin_users 管理。
+window.clcIsAuthorizedAdmin = async function(user) {
+  if (!user || !user.email || !user.emailVerified) return false;
+  const email = user.email.toLowerCase().trim();
+  if (window.ADMIN_WHITELIST.includes(email)) return true;
+  try {
+    const snap = await window.db.collection('admin_users').doc(email).get();
+    return snap.exists && snap.data().role === 'admin' && snap.data().active === true;
+  } catch(err) { console.warn('管理員權限讀取失敗',err); return false; }
+};
+window.auth.onAuthStateChanged(async user => {
+  // 非同步驗證期間一律不開放後台功能。
+  applyAdminState(false, '');
+  if (!user) return;
+  const allowed = await window.clcIsAuthorizedAdmin(user);
+  if (window.auth.currentUser?.uid !== user.uid) return;
+  applyAdminState(allowed, allowed ? user.email.toLowerCase() : '');
 });
 
 function toggleAdminDropdown() {
@@ -268,7 +274,7 @@ async function triggerAdminLogin() {
     const result = await window.auth.signInWithPopup(provider);
     const email = result.user.email.toLowerCase();
 
-    if (window.ADMIN_WHITELIST.includes(email)) {
+    if (await window.clcIsAuthorizedAdmin(result.user)) {
       applyAdminState(true, email);
       await result.user.getIdToken(true);
       alert(`歡迎回來，管理員 ${result.user.displayName || email}！`);
@@ -793,7 +799,7 @@ window.batchApproveGlobalSelected = async function() {
 
 // 回復未登記：刪除指定月份的正式登記文件，預設場地仍保留。
 window.deleteBookingToUnregistered = async function(docId,groupId) {
-  if (!window.isAdmin || !window.auth.currentUser || !window.ADMIN_WHITELIST.includes((window.auth.currentUser.email || '').toLowerCase())) { alert('只有管理員可刪除登記'); return; }
+  if (!window.isAdmin || !window.auth.currentUser) { alert('只有管理員可刪除登記'); return; }
   if (!confirm(`確定刪除「${groupId}」在 ${currentStatusMonth} 的登記紀錄？\n刪除後將恢復未登記，並套用常態預設。此動作無法直接復原。`)) return;
   try {
     await window.db.collection('venue_bookings').doc(docId).delete();

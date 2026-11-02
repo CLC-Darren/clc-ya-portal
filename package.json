@@ -1,0 +1,10 @@
+{
+  "name": "clc-ya-review-mailer",
+  "private": true,
+  "engines": {"node": "20"},
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.3.2",
+    "nodemailer": "^6.10.0"
+  }
+}

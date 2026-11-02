@@ -1,0 +1,19 @@
+// 請合併到現有 Firestore Rules，不要直接用此片段覆蓋整份 rules。
+// 本片段新增 admin_users 路徑。既有 venue_bookings 等 collection 規則仍需獨立確認。
+function isBootstrapAdmin() {
+  return request.auth != null && request.auth.token.email_verified == true &&
+    request.auth.token.email in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+}
+function isDynamicAdmin() {
+  return request.auth != null && request.auth.token.email_verified == true &&
+    exists(/databases/$(database)/documents/admin_users/$(request.auth.token.email)) &&
+    get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.active == true &&
+    get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.role == 'admin';
+}
+function isCLCAdmin() { return isBootstrapAdmin() || isDynamicAdmin(); }
+match /admin_users/{email} {
+  allow read: if isCLCAdmin() && (email == request.auth.token.email || isCLCAdmin());
+  allow create, update, delete: if isCLCAdmin();
+}
+// 警告：必須確保 venue_bookings 的 approved=true 僅能由 isCLCAdmin() 提交。
+// 若原本還有 allow write: if true，則上面的規則仍不足以保護資料。
