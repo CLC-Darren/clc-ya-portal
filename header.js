@@ -367,6 +367,21 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 
+// Navigation to venue week-holiday editor (the modal exists only in venue.html).
+window.triggerHolidaySettings = function() {
+  const dropdown = document.getElementById('adminDropdown');
+  if (dropdown) dropdown.classList.add('hidden');
+  if (!window.isAdmin) {
+    alert('請先使用管理員帳號登入。');
+    return;
+  }
+  if (getCurrentPageType() === 'venue' && typeof window.openWeeksHolidayModal === 'function') {
+    window.openWeeksHolidayModal();
+  } else {
+    window.location.href = 'venue.html?openHoliday=1';
+  }
+};
+
 // =========================================================================
 // ★ 全官方社青 33 小組名單與小組登記狀況查閱後台 ★
 // =========================================================================

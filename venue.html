@@ -417,7 +417,7 @@
   
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261102-compact2"></script>
+  <script src="header.js?v=20261102-repair3"></script>
 
   <script>
     const BROTHER_GROUPS = [
@@ -1435,6 +1435,17 @@
       await loadCloudOverrides();
       await loadCloudGarbageDuty();
       fetchMatrixData();
+      // Open the requested holiday editor only after the venue data is ready.
+      if (new URLSearchParams(window.location.search).get('openHoliday') === '1') {
+        const openRequestedHoliday = () => {
+          if (!window.isAdmin || typeof window.openWeeksHolidayModal !== 'function') return;
+          window.openWeeksHolidayModal();
+          window.history.replaceState({}, '', window.location.pathname);
+          window.removeEventListener('clc-admin-changed', openRequestedHoliday);
+        };
+        window.addEventListener('clc-admin-changed', openRequestedHoliday);
+        openRequestedHoliday();
+      }
     });
   </script>
 </body>
