@@ -183,12 +183,12 @@
       border-bottom: 3px double rgba(255, 255, 255, 0.35) !important;
     }
 
-    /* 同一共享空間內部的列：細虛線分隔 */
+        /* 同一共享空間內部的列 (改為與一般分界線相同，且更加柔和) */
     .matrix-table tr.shared-inner-border td {
-      border-bottom: 1px dashed rgba(148, 163, 184, 0.22) !important;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
     }
     .dark .matrix-table tr.shared-inner-border td {
-      border-bottom: 1px dashed rgba(255, 255, 255, 0.12) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
     }
 
     /* 前一列避免底線與緊接的雙隔線重疊 */
@@ -196,12 +196,12 @@
       border-bottom: none !important;
     }
 
-    /* 普通空間一般分界線 */
+    /* 普通空間一般分界線 (柔和細線) */
     .matrix-table tr.room-divider td {
       border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
     }
     .dark .matrix-table tr.room-divider td {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
     }
   </style>
 
@@ -266,23 +266,23 @@
       </div>
 
       <!-- 圖例列 -->
-      <div class="text-[10px] md:text-xs flex flex-wrap items-center gap-2 text-slate-500 dark:text-brand-muted shrink-0">
+      <div class="text-[11px] md:text-sm flex flex-wrap items-center gap-2 text-slate-500 dark:text-brand-muted shrink-0">
         <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block mr-1"></span> 弟兄</span>
         <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block mr-1"></span> 姊妹</span>
         <span class="flex items-center"><span class="w-1 h-3 rounded-full bg-teal-400/50 inline-block mr-1"></span> 共享</span>
         <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-emerald-500/40 border border-emerald-500 inline-block mr-1"></span> 調動</span>
         <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-amber-500/50 border border-amber-500 inline-block mr-1"></span> 垃圾</span>
-        <button id="adminWeekHolidayHeaderBtn" onclick="openWeeksHolidayModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px]">
+        <button id="adminWeekHolidayHeaderBtn" onclick="openWeeksHolidayModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px] md:text-xs">
           ⚙️ 編輯休會
         </button>
-        <button id="adminReorderBtn" onclick="openReorderVenuesModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px]">
+        <button id="adminReorderBtn" onclick="openReorderVenuesModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px] md:text-xs">
           ↕️ 排序 / 顯示管理
         </button>
       </div>
     </div>
 
     <!-- 晚上教會專屬：倒垃圾輪值資訊與管理列 -->
-    <div id="garbageDutyBar" class="hidden flex items-center justify-between bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl text-xs">
+    <div id="garbageDutyBar" class="hidden flex items-center justify-between bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl text-xs md:text-sm">
       <div class="flex items-center space-x-2 overflow-x-auto py-0.5">
         <span class="font-extrabold text-amber-600 dark:text-amber-400 flex items-center shrink-0">
           <span>🗑️ 晚上教會倒垃圾輪值：</span>
