@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>常態預設場地管理 | CLC YA</title>
+  <title>常態預設維護 | CLC YA</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Firebase SDK (Compat) -->
@@ -44,9 +44,7 @@
     }
 
     .matrix-table-container {
-      max-height: 80vh;
-      overflow-y: auto;
-      overflow-x: hidden;
+      overflow-x: auto;
       border-radius: 0.75rem;
     }
     .matrix-table {
@@ -59,7 +57,7 @@
     .matrix-table th, .matrix-table td {
       border-right: 1px solid rgba(148, 163, 184, 0.15);
       border-bottom: 1px solid rgba(148, 163, 184, 0.15);
-      padding: 0.4rem 0.25rem;
+      padding: 0.5rem 0.35rem;
     }
     .matrix-table th {
       position: sticky;
@@ -68,24 +66,10 @@
       font-weight: 800;
     }
 
-    .col-venue {
-      width: 82px;
-      max-width: 86px;
-      word-break: break-all;
-    }
-    .col-group {
-      width: 78px;
-      max-width: 82px;
-      word-break: break-all;
-    }
-    .col-clean {
-      width: auto;
-    }
-    .col-action {
-      width: 90px;
-      text-align: center;
-      padding: 0.35rem 0.2rem !important;
-    }
+    .col-venue { width: 95px; max-width: 110px; word-break: break-all; }
+    .col-group { width: 95px; max-width: 110px; word-break: break-all; }
+    .col-clean { width: auto; }
+    .col-action { width: 92px; text-align: center; padding: 0.35rem 0.2rem !important; }
 
     .dark .matrix-table th { background-color: #161924; color: #F1F5F9; }
     .dark .matrix-table td { background-color: #11131B; }
@@ -95,7 +79,7 @@
     .wysiwyg-cell {
       outline: none;
       border-radius: 0.25rem;
-      padding: 0.15rem 0.2rem;
+      padding: 0.2rem 0.25rem;
       transition: all 0.2s ease;
     }
     .wysiwyg-cell:focus {
@@ -118,60 +102,119 @@
   <header id="clc-header"></header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
+  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-4">
     
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/60 pb-2.5">
+    <!-- 主模式切換頁籤：常態空間維護 VS 社青小組管理 -->
+    <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border/80 pb-3">
+      <div class="flex items-center p-1 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl">
+        <button id="tabModeVenues" onclick="switchAdminMainTab('venues')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-[#007E8A] text-white shadow transition flex items-center space-x-1.5">
+          <span>🏛️ 常態空間管理</span>
+        </button>
+        <button id="tabModeGroups" onclick="switchAdminMainTab('groups')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition flex items-center space-x-1.5">
+          <span>👥 社青小組管理</span>
+          <span id="badgeGroupCount" class="px-1.5 py-0.2 text-[10px] rounded-full bg-slate-300 dark:bg-white/10 font-bold ml-1">33</span>
+        </button>
+      </div>
+
+      <button onclick="openGlobalSettings()" class="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-white/10 text-xs font-bold transition flex items-center space-x-1">
+        <span>🕒 登記時間設定</span>
+      </button>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- 區塊 A：常態空間維護面板 -->
+    <!-- ========================================================================= -->
+    <div id="sectionVenuesManagement" class="space-y-3">
       
-      <div class="flex items-center space-x-2">
-        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">時段：</span>
-        <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
-            🌙 晚上
+      <!-- 第一層：時段與空間選擇 -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/60 pb-2.5">
+        <div class="flex items-center space-x-2">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">時段：</span>
+          <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
+            <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
+              🌙 晚上
+            </button>
+            <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+              ☀️ 下午
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-2">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">空間：</span>
+          <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
+            <button id="btnLocChurch" onclick="switchLocation('church')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
+              ⛪ 本堂
+            </button>
+            <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+              🏠 副堂
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 標題與動作列 -->
+      <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2 rounded-xl shadow-sm">
+        <div class="min-w-0">
+          <h2 id="currentLocationTitle" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white truncate">
+            教會本堂常態空間 (週六晚上)
+          </h2>
+          <p class="text-[11px] text-slate-400 dark:text-brand-muted truncate">
+            點擊文字可直接打字編輯；預設小組留空即為空空間 (n/a)
+          </p>
+        </div>
+
+        <div class="flex items-center space-x-1.5 shrink-0">
+          <button onclick="addNewVenueRow()" class="px-2.5 py-1.5 rounded-lg bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-bold">
+            + 新增空間
           </button>
-          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
-            ☀️ 下午
+          <button id="saveBtn" onclick="saveCurrentVenues()" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-brand-black text-xs font-extrabold shadow active:scale-95">
+            儲存空間設定
           </button>
         </div>
       </div>
 
-      <div class="flex items-center space-x-2">
-        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">空間：</span>
-        <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
-            ⛪ 本堂
+      <div id="tableDisplayArea"></div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- 區塊 B：社青小組管理面板 (與登記選單動態連動) -->
+    <!-- ========================================================================= -->
+    <div id="sectionGroupsManagement" class="hidden space-y-3">
+      
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
+        <div>
+          <h2 class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+            <span>👥 社青小組名冊與常態預設管理</span>
+          </h2>
+          <p class="text-[11px] text-slate-400 dark:text-brand-muted mt-0.5">
+            在此新增或調整小組，<strong>登記頁面（signup.html）與後台統計將即時同步連動</strong>。
+          </p>
+        </div>
+
+        <div class="flex items-center space-x-2 shrink-0">
+          <button onclick="openGroupEditModal()" class="px-3 py-1.5 rounded-lg bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-bold hover:bg-teal-500/25 transition">
+            + 新增小組
           </button>
-          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
-            🏠 副堂
+          <button id="saveGroupsBtn" onclick="saveGroupsRegistry()" class="px-4 py-1.5 rounded-lg bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95 transition">
+            💾 儲存小組名冊
           </button>
         </div>
       </div>
 
-    </div>
-
-    <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3 py-2 rounded-xl shadow-sm">
-      <div class="min-w-0">
-        <h2 id="currentLocationTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
-          教會本堂常態空間 (週六晚上)
-        </h2>
-        <p class="text-[10px] text-slate-400 dark:text-brand-muted truncate">
-          點擊格子直接打字；小組留空即代表空空間 (n/a)
-        </p>
-      </div>
-
-      <div class="flex items-center space-x-1.5 shrink-0">
-        <button onclick="openGlobalSettings()" class="px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-white/10 text-[11px] font-bold transition">
-          🕒 登記時間設定
-        </button>
-        <button onclick="addNewVenueRow()" class="px-2.5 py-1 rounded-lg bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-[11px] font-bold">
-          + 新增
-        </button>
-        <button id="saveBtn" onclick="saveCurrentVenues()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-brand-black text-[11px] font-extrabold shadow active:scale-95">
-          儲存
+      <div class="flex items-center justify-between gap-2">
+        <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-2">
+          <span>篩選牧區：</span>
+          <select id="groupZoneFilter" onchange="renderGroupsTable()" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
+            <option value="all">全部牧區</option>
+          </select>
+        </div>
+        <button onclick="resetGroupsToDefault()" class="text-xs text-rose-500 hover:underline font-bold">
+          🔄 還原官方預設 33 組
         </button>
       </div>
-    </div>
 
-    <div id="tableDisplayArea">
+      <div id="groupsTableArea"></div>
     </div>
 
   </main>
@@ -180,59 +223,133 @@
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
   </footer>
 
+  <!-- 新增/編輯小組 Modal -->
+  <div id="groupEditModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-2.5">
+        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+          <span id="groupModalTitle">➕ 新增社青小組</span>
+        </h3>
+        <button onclick="closeGroupEditModal()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">所屬牧區 *</label>
+          <input type="text" id="inputModalZone" placeholder="例如：璟佑牧區、彥伯牧區、新創牧區" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none font-bold">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">小組代號 (選填)</label>
+          <input type="text" id="inputModalCode" placeholder="例如：CA105、DE205" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">小組簡稱 / 小組長姓名 *</label>
+          <input type="text" id="inputModalName" placeholder="例如：冠霖小組、天愛小組" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none font-bold">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">常態聚會時段</label>
+            <select id="inputModalSlot" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-2 text-slate-800 dark:text-white font-bold focus:outline-none">
+              <option value="night">週六晚上 (20:00~22:00)</option>
+              <option value="afternoon">週六下午 (16:00~18:00)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">堂別地點</label>
+            <select id="inputModalLoc" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-2 text-slate-800 dark:text-white font-bold focus:outline-none">
+              <option value="教會本堂">教會本堂</option>
+              <option value="文化路副堂">文化路副堂</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">固定常態場地空間</label>
+          <input type="text" id="inputModalVenue" placeholder="例如：主會堂(控台前)、餐廳(區1)、交誼廳" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none">
+        </div>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
+        <button onclick="closeGroupEditModal()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
+        <button onclick="confirmSaveGroupModal()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">確認加入</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 引入獨立共用 Header 腳本 -->
   <script src="header.js?v=20261102-compact2"></script>
 
   <script>
     // =========================================================================
-    // ★ 需求 1：主會堂括弧說明微調完成 ★
+    // 預設 33 小組名冊與常態預設排程
     // =========================================================================
-    // ★ 強制正規化函數：保證無論 Firestore 存入何種歷史舊名稱或缺少屬性，一律轉正為最新名稱與 sharedGroup ★
+    const DEFAULT_OFFICIAL_GROUPS = [
+      { fullName: "CA101.璟佑牧區-稏倫小組", zone: "璟佑牧區", shortName: "稏倫小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "主會堂(控台前)", slot: "night" },
+      { fullName: "CA102.璟佑牧區-祐嘉小組", zone: "璟佑牧區", shortName: "祐嘉小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "主會堂(後段前)", slot: "night" },
+      { fullName: "CA103.璟佑牧區-秉恩小組", zone: "璟佑牧區", shortName: "秉恩小組", time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "餐廳(區2)", slot: "afternoon" },
+      { fullName: "CA104.璟佑牧區-家豪小組", zone: "璟佑牧區", shortName: "家豪小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" },
+      { fullName: "CA201.彥伯牧區-學洋小組", zone: "彥伯牧區", shortName: "學洋小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "餐廳(區1)", slot: "night" },
+      { fullName: "CA203.彥伯牧區-政憲小組", zone: "彥伯牧區", shortName: "政憲小組", time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "餐廳(區1)", slot: "afternoon" },
+      { fullName: "CA204.彥伯牧區-佳翰小組", zone: "彥伯牧區", shortName: "佳翰小組", time: "週六晚上 (20:00~22:00)", loc: "文化路副堂", venue: "會議室", slot: "night" },
+      { fullName: "CA205.彥伯牧區-圻燐小組", zone: "彥伯牧區", shortName: "圻燐小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "餐廳(區2)", slot: "night" },
+      { fullName: "CA301.漢威牧區-建宇小組", zone: "漢威牧區", shortName: "建宇小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "兒主(前)", slot: "night" },
+      { fullName: "CA303.漢威牧區-威勛小組", zone: "漢威牧區", shortName: "威勛小組", time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "教室(前)", slot: "afternoon" },
+      { fullName: "CA304.漢威牧區-忠雄小組", zone: "漢威牧區", shortName: "忠雄小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "兒主(後)", slot: "night" },
+      { fullName: "CA308.漢威牧區-書豪小組", zone: "漢威牧區", shortName: "書豪小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" },
+      { fullName: "DC102.名君牧區-文雅小組", zone: "名君牧區", shortName: "文雅小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "交誼廳", slot: "night" },
+      { fullName: "DC103.名君牧區-盈汝小組", zone: "名君牧區", shortName: "盈汝小組", time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "兒主(前)", slot: "afternoon" },
+      { fullName: "DC105.名君牧區-之穎小組", zone: "名君牧區", shortName: "之穎小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "幼幼教室", slot: "night" },
+      { fullName: "DC106.名君牧區-薏芳小組", zone: "名君牧區", shortName: "薏芳小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "親子室(大)", slot: "night" },
+      { fullName: "DC107.名君牧區-秀華小組", zone: "名君牧區", shortName: "秀華小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" },
+      { fullName: "DC201.奕芬牧區-芷萍小組", zone: "奕芬牧區", shortName: "芷萍小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" },
+      { fullName: "DC202.奕芬牧區-沛澄小組", zone: "奕芬牧區", shortName: "沛澄小組", time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "會議室", slot: "afternoon" },
+      { fullName: "DC203.奕芬牧區-家慈小組", zone: "奕芬牧區", shortName: "家慈小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "大倉庫", slot: "night" },
+      { fullName: "DC204.奕芬牧區-紀如小組", zone: "奕芬牧區", shortName: "紀如小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" },
+      { fullName: "DC205.奕芬牧區-奕芬小組", zone: "奕芬牧區", shortName: "奕芬小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" },
+      { fullName: "DD201.淑珠牧區-淑珠小組", zone: "淑珠牧區", shortName: "淑珠小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "圖書室", slot: "night" },
+      { fullName: "DD202.淑珠牧區-鄭瑜小組", zone: "淑珠牧區", shortName: "鄭瑜小組", time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "幼幼教室", slot: "afternoon" },
+      { fullName: "DD203.淑珠牧區-薏翎小組", zone: "淑珠牧區", shortName: "薏翎小組", time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "圖書室", slot: "afternoon" },
+      { fullName: "DE102.欣芳牧區-宜君小組", zone: "欣芳牧區", shortName: "宜君小組", time: "週六晚上 (20:00~22:00)", loc: "文化路副堂", venue: "教室(前)", slot: "night" },
+      { fullName: "DE103.欣芳牧區-宇新小組", zone: "欣芳牧區", shortName: "宇新小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" },
+      { fullName: "DE104.欣芳牧區-莛雅小組", zone: "欣芳牧區", shortName: "莛雅小組", time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "小組長辦公室", slot: "afternoon" },
+      { fullName: "DE105.欣芳牧區-婉萱小組", zone: "欣芳牧區", shortName: "婉萱小組", time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "交誼廳", slot: "afternoon" },
+      { fullName: "DE106.欣芳牧區-霈縈小組", zone: "欣芳牧區", shortName: "霈縈小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "小組長辦公室", slot: "night" },
+      { fullName: "DE201.莛喻牧區-雅慧小組", zone: "莛喻牧區", shortName: "雅慧小組", time: "週六下午 (16:00~18:00)", loc: "文化路副堂", venue: "沙發(靠窗)", slot: "afternoon" },
+      { fullName: "DE202.莛喻牧區-雅惠小組", zone: "莛喻牧區", shortName: "雅惠小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "講員休息室", slot: "night" },
+      { fullName: "DE204.莛喻牧區-才瑋小組", zone: "莛喻牧區", shortName: "才瑋小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "親子室(小)", slot: "night" }
+    ];
+
+    let currentGroupsList = [];
+
+    // =========================================================================
+    // 空間管理資料與邏輯
+    // =========================================================================
     function normalizeVenueItem(v) {
       if (!v) return v;
       let name = (v.name || "").trim();
 
-      // 1. 主會堂 (7組)
       if (name.includes("主堂") || name.includes("主會堂")) {
         v.sharedGroup = "main_hall";
-        if (name.includes("控") || name.includes("音控")) {
-          v.name = "主會堂(控台前)";
-        } else if (name.includes("講員")) {
-          v.name = "主會堂(講員前)";
-        } else if (name.includes("前門") && !name.includes("側門") && !name.includes("旁")) {
-          v.name = "主會堂(靠前門)";
-        } else if (name.includes("側門") || name.includes("門旁") || name.includes("旁邊")) {
-          v.name = "主會堂(側門旁)";
-        } else if (name.includes("舞台")) {
-          v.name = "主會堂(舞台上)";
-        } else if (name.includes("後段前")) {
-          v.name = "主會堂(後段前)";
-        } else if (name.includes("後門") || name.includes("後靠門") || name.includes("後段靠後門")) {
-          v.name = "主會堂(靠後門)";
-        } else {
-          v.name = "主會堂(控台前)";
-        }
-      }
-      // 2. 兒主 (2組)
-      else if (name.includes("兒主")) {
+        if (name.includes("控") || name.includes("音控")) v.name = "主會堂(控台前)";
+        else if (name.includes("講員")) v.name = "主會堂(講員前)";
+        else if (name.includes("前門") && !name.includes("側門") && !name.includes("旁")) v.name = "主會堂(靠前門)";
+        else if (name.includes("側門") || name.includes("門旁") || name.includes("旁邊")) v.name = "主會堂(側門旁)";
+        else if (name.includes("舞台")) v.name = "主會堂(舞台上)";
+        else if (name.includes("後段前")) v.name = "主會堂(後段前)";
+        else if (name.includes("後門") || name.includes("後靠門") || name.includes("後段靠後門")) v.name = "主會堂(靠後門)";
+        else v.name = "主會堂(控台前)";
+      } else if (name.includes("兒主")) {
         v.sharedGroup = "children_room";
         if (name.includes("前")) v.name = "兒主(前)";
         else if (name.includes("後")) v.name = "兒主(後)";
-      }
-      // 3. 餐廳 (2組)
-      else if (name.includes("餐廳")) {
+      } else if (name.includes("餐廳")) {
         v.sharedGroup = "cafeteria";
         if (name.includes("1") || name.includes("一") || name.includes("區1")) v.name = "餐廳(區1)";
         else if (name.includes("2") || name.includes("二") || name.includes("區2")) v.name = "餐廳(區2)";
-      }
-      // 4. 沙發 (2組)
-      else if (name.includes("沙發")) {
+      } else if (name.includes("沙發")) {
         v.sharedGroup = "sofa_zone";
         if (name.includes("窗")) v.name = "沙發(靠窗)";
         else if (name.includes("內")) v.name = "沙發(內側)";
-      }
-      // 5. 教室 (2組，排除幼幼教室)
-      else if (name.includes("教室") && !name.includes("幼幼")) {
+      } else if (name.includes("教室") && !name.includes("幼幼")) {
         v.sharedGroup = "annex_classroom";
         if (name.includes("前")) v.name = "教室(前)";
         else if (name.includes("後")) v.name = "教室(後)";
@@ -244,34 +361,45 @@
 
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
-        { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
-        { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台清潔，掃+拖" },
-        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對齊\n3. 桌子要上講台擺設\n4. 主堂後廊掃拖(殘障廁所到小組長辦公室)" },
-        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖" },
-        { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃\n2. 茶水間整理(垃圾清空)\n3. 餐廳旁前方女廁清潔" },
-        { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主堂右側走廊" },
-        { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾桶垃圾清空", sharedGroup: "children_room" },
-        { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔\n*倒垃圾至B5", sharedGroup: "children_room" },
-        { name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖(辦公室、櫃台、樓梯)" },
-        { name: "主會堂(控台前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜", sharedGroup: "main_hall" },
+        { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃
+2. 幼幼教室旁後方女廁清潔" },
+        { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃
+2. 兒主前洗手台清潔" },
+        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃
+2. 椅子靠電視機對齊" },
+        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃
+2. 大門樓梯，掃+拖" },
+        { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃
+2. 茶水間整理(垃圾清空)" },
+        { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃
+2. 桌椅位置復原" },
+        { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃
+2. 排兒主教室椅子", sharedGroup: "children_room" },
+        { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃
+2. 男廁清潔
+*倒垃圾至B5", sharedGroup: "children_room" },
+        { name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "小組長辦公室打掃、大廳掃拖" },
+        { name: "主會堂(控台前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)", sharedGroup: "main_hall" },
         { name: "主會堂(講員前)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主會堂(靠前門)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主會堂(側門旁)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主會堂(舞台上)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
-        { name: "主會堂(後段前)", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳旁前方男廁清潔", sharedGroup: "main_hall" },
+        { name: "主會堂(後段前)", defaultGroup: "祐嘉小組", clean: "排主會堂椅子(後半段+打掃)
+餐廳旁男廁清潔", sharedGroup: "main_hall" },
         { name: "主會堂(靠後門)", defaultGroup: "", clean: "排主會堂椅子(後半段)", sharedGroup: "main_hall" },
-        { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面清潔用抹布擦拭\n3. 地面掃除拖地" },
-        { name: "餐廳(區1)", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" },
-        { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" }
+        { name: "大倉庫", defaultGroup: "家慈小組", clean: "桌椅打掃恢復，桌面地面清潔" },
+        { name: "餐廳(區1)", defaultGroup: "學洋小組", clean: "餐廳打掃、廚房垃圾清空", sharedGroup: "cafeteria" },
+        { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "餐廳打掃、廚房垃圾清空", sharedGroup: "cafeteria" }
       ],
       venues_annex_night: [
-        { name: "沙發(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
-        { name: "沙發(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
-        { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "教室(後)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔\n*倒垃圾至B1" },
-        { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
+        { name: "沙發(靠窗)", defaultGroup: "", clean: "桌椅打掃歸位，禁止食物", sharedGroup: "sofa_zone" },
+        { name: "沙發(內側)", defaultGroup: "", clean: "桌椅打掃歸位，禁止食物", sharedGroup: "sofa_zone" },
+        { name: "教室(前)", defaultGroup: "宜君小組", clean: "桌椅打掃歸位，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "教室(後)", defaultGroup: "宜君小組", clean: "桌椅打掃歸位，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "交誼廳", defaultGroup: "", clean: "桌椅打掃歸位，垃圾帶走" },
+        { name: "會議室", defaultGroup: "佳翰小組", clean: "桌椅歸位，男廁清潔
+*倒垃圾至B1" },
+        { name: "圓弧區", defaultGroup: "", clean: "桌椅打掃歸位，垃圾帶走" }
       ],
       venues_church_afternoon: [
         { name: "幼幼教室", defaultGroup: "鄭瑜小組", clean: "幼幼教室打掃、恢復" },
@@ -279,18 +407,18 @@
         { name: "兒主(前)", defaultGroup: "盈汝小組", clean: "兒主教室打掃、恢復", sharedGroup: "children_room" },
         { name: "兒主(後)", defaultGroup: "珮玲小組", clean: "兒主教室打掃、恢復", sharedGroup: "children_room" },
         { name: "辦公室", defaultGroup: "莛雅小組", clean: "小組長辦公室打掃、恢復" },
-        { name: "餐廳(區1)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地", sharedGroup: "cafeteria" },
-        { name: "餐廳(區2)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地", sharedGroup: "cafeteria" }
+        { name: "餐廳(區1)", defaultGroup: "政憲小組", clean: "餐廳打掃，垃圾清空", sharedGroup: "cafeteria" },
+        { name: "餐廳(區2)", defaultGroup: "秉恩小組", clean: "餐廳打掃，垃圾清空", sharedGroup: "cafeteria" }
       ],
       venues_annex_afternoon: [
-        { name: "沙發(靠窗)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔", sharedGroup: "sofa_zone" },
-        { name: "沙發(內側)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔", sharedGroup: "sofa_zone" },
-        { name: "教室(前)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "教室(後)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "交誼廳", defaultGroup: "婉萱小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "會議室", defaultGroup: "沛澄小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "電梯大廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
+        { name: "沙發(靠窗)", defaultGroup: "雅慧小組", clean: "桌椅打掃歸位，女廁清潔", sharedGroup: "sofa_zone" },
+        { name: "沙發(內側)", defaultGroup: "雅慧小組", clean: "桌椅打掃歸位，女廁清潔", sharedGroup: "sofa_zone" },
+        { name: "教室(前)", defaultGroup: "威勛小組", clean: "桌椅打掃歸位，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "教室(後)", defaultGroup: "威勛小組", clean: "桌椅打掃歸位，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "交誼廳", defaultGroup: "婉萱小組", clean: "桌椅打掃歸位，垃圾帶走" },
+        { name: "會議室", defaultGroup: "沛澄小組", clean: "桌椅打掃歸位，垃圾帶走" },
+        { name: "圓弧區", defaultGroup: "", clean: "桌椅打掃歸位，垃圾帶走" },
+        { name: "電梯大廳", defaultGroup: "", clean: "桌椅打掃歸位，垃圾帶走" }
       ]
     };
 
@@ -298,57 +426,59 @@
     let activeLocation = 'church';
     let currentList = [];
 
-    // 監聽管理員權限
+    // 監聽管理員身分
     window.addEventListener('clc-admin-changed', (e) => {
       if (!e.detail.isAdmin) {
         alert("此頁面僅限系統管理員存取！即將跳轉回總表。");
         window.location.href = "venue.html";
       } else {
         loadCurrentConfig();
+        loadGroupsRegistry();
       }
     });
 
-    function getDocKey() {
-      return `venues_${activeLocation}_${activeTimeSlot}`;
+    function switchAdminMainTab(mode) {
+      const isVenues = (mode === 'venues');
+      document.getElementById('sectionVenuesManagement').classList.toggle('hidden', !isVenues);
+      document.getElementById('sectionGroupsManagement').classList.toggle('hidden', isVenues);
+
+      const tabV = document.getElementById('tabModeVenues');
+      const tabG = document.getElementById('tabModeGroups');
+      if (isVenues) {
+        tabV.className = "px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-[#007E8A] text-white shadow transition flex items-center space-x-1.5";
+        tabG.className = "px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition flex items-center space-x-1.5";
+      } else {
+        tabG.className = "px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-[#007E8A] text-white shadow transition flex items-center space-x-1.5";
+        tabV.className = "px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition flex items-center space-x-1.5";
+        renderGroupsTable();
+      }
     }
+
+    // =========================================================================
+    // 空間管理 Table 與 Firestore
+    // =========================================================================
+    function getDocKey() { return `venues_${activeLocation}_${activeTimeSlot}`; }
 
     function switchTimeSlot(slot) {
       activeTimeSlot = slot;
-      const btnNight = document.getElementById('btnTimeNight');
-      const btnAfternoon = document.getElementById('btnTimeAfternoon');
-
-      if (slot === 'night') {
-        btnNight.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnAfternoon.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
-      } else {
-        btnAfternoon.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnNight.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
-      }
+      document.getElementById('btnTimeNight').className = slot === 'night' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
+      document.getElementById('btnTimeAfternoon').className = slot === 'afternoon' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
       updatePageTitle();
       loadCurrentConfig();
     }
 
     function switchLocation(loc) {
       activeLocation = loc;
-      const btnChurch = document.getElementById('btnLocChurch');
-      const btnAnnex = document.getElementById('btnLocAnnex');
-
-      if (loc === 'church') {
-        btnChurch.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnAnnex.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
-      } else {
-        btnAnnex.className = "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition";
-        btnChurch.className = "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
-      }
+      document.getElementById('btnLocChurch').className = loc === 'church' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
+      document.getElementById('btnLocAnnex').className = loc === 'annex' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
       updatePageTitle();
       loadCurrentConfig();
     }
 
     function updatePageTitle() {
-      const title = document.getElementById('currentLocationTitle');
       const locText = (activeLocation === 'church') ? "教會本堂" : "文化路副堂";
       const timeText = (activeTimeSlot === 'night') ? "週六晚上" : "週六下午";
-      title.innerText = `${locText}常態空間 (${timeText})`;
+      document.getElementById('currentLocationTitle').innerText = `${locText}常態空間 (${timeText})`;
     }
 
     async function loadCurrentConfig() {
@@ -368,10 +498,9 @@
 
     function renderVenuesTable() {
       const container = document.getElementById('tableDisplayArea');
-
       container.innerHTML = `
         <div class="matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
-          <table class="matrix-table text-xs">
+          <table class="matrix-table text-xs sm:text-sm">
             <thead>
               <tr>
                 <th class="col-venue">空間</th>
@@ -382,42 +511,29 @@
             </thead>
             <tbody>
               ${currentList.map((v, idx) => {
-                const groupText = v.defaultGroup ? v.defaultGroup : "";
                 const isBlank = !v.defaultGroup;
                 const isHidden = v.hidden === true;
-                const rowOpacity = isHidden ? "opacity-50 grayscale" : "";
-
                 return `
-                  <tr class="${rowOpacity}">
-                    <td class="col-venue font-extrabold text-slate-900 dark:text-white relative">
-                      ${isHidden ? '<span class="absolute top-1 left-1 text-[8px] px-1 py-0.2 rounded font-black bg-rose-500/15 text-rose-500 border border-rose-500/30">已隱藏</span>' : ''}
-                      <div contenteditable="true" spellcheck="false" 
-                           onblur="updateRowField(${idx}, 'name', this.innerText)"
-                           class="wysiwyg-cell leading-tight ${isHidden ? 'line-through text-slate-500 mt-2' : ''}">${v.name}</div>
+                  <tr class="${isHidden ? 'opacity-50 grayscale' : ''}">
+                    <td class="col-venue font-extrabold text-slate-900 dark:text-white">
+                      <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'name', this.innerText)" class="wysiwyg-cell leading-tight ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
                     </td>
-
                     <td class="col-group">
-                      <div contenteditable="true" spellcheck="false" 
-                           onblur="updateRowGroup(${idx}, this.innerText)"
-                           class="wysiwyg-cell font-bold leading-tight ${isBlank ? 'text-slate-400 italic' : 'text-[#007E8A] dark:text-[#2DD4BF]'}">
-                        ${isBlank ? 'n/a' : groupText}
+                      <div contenteditable="true" spellcheck="false" onblur="updateRowGroup(${idx}, this.innerText)" class="wysiwyg-cell font-bold leading-tight ${isBlank ? 'text-slate-400 italic' : 'text-[#007E8A] dark:text-[#2DD4BF]'}">
+                        ${isBlank ? 'n/a' : v.defaultGroup}
                       </div>
                     </td>
-
-                    <td class="col-clean text-slate-600 dark:text-slate-300 whitespace-pre-line leading-tight text-[11px]">
-                      <div contenteditable="true" spellcheck="false" 
-                           onblur="updateRowField(${idx}, 'clean', this.innerText)"
-                           class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
+                    <td class="col-clean text-slate-600 dark:text-slate-300 whitespace-pre-line leading-tight text-xs">
+                      <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'clean', this.innerText)" class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
                     </td>
-
                     <td class="col-action">
-                      <div class="flex flex-col space-y-1.5 items-center justify-center">
+                      <div class="flex flex-col space-y-1 items-center justify-center">
                         <div class="flex items-center justify-center space-x-1">
-                          <button onclick="moveVenueRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="向上移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-[11px] font-bold">▲</button>
-                          <button onclick="moveVenueRow(${idx}, 1)" ${idx === currentList.length - 1 ? 'disabled' : ''} title="向下移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-[11px] font-bold">▼</button>
-                          <button onclick="removeVenueRow(${idx})" title="刪除此列" class="w-6 h-6 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold text-xs">✕</button>
+                          <button onclick="moveVenueRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="向上移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 text-[11px] font-bold">▲</button>
+                          <button onclick="moveVenueRow(${idx}, 1)" ${idx === currentList.length - 1 ? 'disabled' : ''} title="向下移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 text-[11px] font-bold">▼</button>
+                          <button onclick="removeVenueRow(${idx})" title="刪除此空間" class="w-6 h-6 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold text-xs">✕</button>
                         </div>
-                        <button onclick="toggleVenueVisibility(${idx})" class="px-2 py-0.5 rounded text-[10px] font-bold w-full transition ${isHidden ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30' : 'bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30'}">
+                        <button onclick="toggleVenueVisibility(${idx})" class="px-1.5 py-0.5 rounded text-[10px] font-bold w-full ${isHidden ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30' : 'bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30'}">
                           ${isHidden ? '🙈 顯示' : '👁️ 隱藏'}
                         </button>
                       </div>
@@ -437,20 +553,14 @@
         renderVenuesTable();
       }
     }
-
     function updateRowField(idx, field, value) {
-      if (currentList[idx]) {
-        currentList[idx][field] = value.trim();
-      }
+      if (currentList[idx]) currentList[idx][field] = value.trim();
     }
-
     function updateRowGroup(idx, value) {
       if (!currentList[idx]) return;
-      const cleanVal = value.replace('n/a', '').trim();
-      currentList[idx].defaultGroup = cleanVal;
+      currentList[idx].defaultGroup = value.replace('n/a', '').trim();
       renderVenuesTable();
     }
-
     function moveVenueRow(idx, dir) {
       const newIdx = idx + dir;
       if (newIdx < 0 || newIdx >= currentList.length) return;
@@ -458,39 +568,240 @@
       currentList.splice(newIdx, 0, item);
       renderVenuesTable();
     }
-
     function addNewVenueRow() {
       currentList.push({ name: "新空間", defaultGroup: "", clean: "桌椅復原，帶走垃圾。" });
       renderVenuesTable();
     }
-
     function removeVenueRow(idx) {
       if (confirm(`確定要刪除空間「${currentList[idx].name}」嗎？`)) {
         currentList.splice(idx, 1);
         renderVenuesTable();
       }
     }
-
     async function saveCurrentVenues() {
       const docKey = getDocKey();
       const btn = document.getElementById('saveBtn');
       btn.innerText = "儲存中...";
       btn.disabled = true;
-
       try {
         await window.db.collection("system_config").doc(docKey).set({
           list: currentList,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        alert(`已成功儲存！總表已即時同步更新。`);
+        alert(`已成功儲存空間設定！總表已同步更新。`);
       } catch (e) {
-        console.error("儲存失敗:", e);
-        alert("儲存失敗，請確認管理員權限與網路。");
+        alert("儲存失敗，請檢查權限與連線。");
       } finally {
-        btn.innerText = "儲存";
+        btn.innerText = "儲存空間設定";
         btn.disabled = false;
       }
     }
+
+    // =========================================================================
+    // 小組管理 Table 與連動邏輯
+    // =========================================================================
+    async function loadGroupsRegistry() {
+      try {
+        const doc = await window.db.collection("system_config").doc("groups_registry").get();
+        if (doc.exists && doc.data().list && Array.isArray(doc.data().list) && doc.data().list.length > 0) {
+          currentGroupsList = doc.data().list;
+        } else {
+          currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
+        }
+      } catch (e) {
+        currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
+      }
+      updateGroupZoneFilterOptions();
+      renderGroupsTable();
+    }
+
+    function updateGroupZoneFilterOptions() {
+      const sel = document.getElementById('groupZoneFilter');
+      if (!sel) return;
+      const zones = Array.from(new Set(currentGroupsList.map(g => g.zone || "社青小組")));
+      const cur = sel.value;
+      sel.innerHTML = '<option value="all">全部牧區</option>' + zones.map(z => `<option value="${z}">${z}</option>`).join('');
+      if (zones.includes(cur)) sel.value = cur;
+      document.getElementById('badgeGroupCount').innerText = currentGroupsList.length;
+    }
+
+    function renderGroupsTable() {
+      const container = document.getElementById('groupsTableArea');
+      if (!container) return;
+
+      const selZone = document.getElementById('groupZoneFilter').value;
+      const filtered = (selZone === 'all') 
+        ? currentGroupsList 
+        : currentGroupsList.filter(g => g.zone === selZone);
+
+      container.innerHTML = `
+        <div class="matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
+          <table class="matrix-table text-xs sm:text-sm">
+            <thead>
+              <tr>
+                <th class="w-10 text-center">序</th>
+                <th class="w-24">牧區</th>
+                <th class="w-36">小組全名 (選單顯示)</th>
+                <th class="w-24">簡稱</th>
+                <th class="w-32">常態聚會時段</th>
+                <th>固定預設場地</th>
+                <th class="w-24 text-center">排序 / 刪除</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map((g, idx) => {
+                const originalIndex = currentGroupsList.indexOf(g);
+                return `
+                  <tr>
+                    <td class="text-center font-bold text-slate-400 text-xs">${originalIndex + 1}</td>
+                    <td class="font-extrabold text-[#007E8A] dark:text-[#2DD4BF]">
+                      <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${originalIndex}, 'zone', this.innerText)" class="wysiwyg-cell">${g.zone || '社青小組'}</div>
+                    </td>
+                    <td class="font-bold text-slate-900 dark:text-white">
+                      <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${originalIndex}, 'fullName', this.innerText)" class="wysiwyg-cell leading-tight">${g.fullName}</div>
+                    </td>
+                    <td class="font-bold text-slate-700 dark:text-slate-200">
+                      <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${originalIndex}, 'shortName', this.innerText)" class="wysiwyg-cell">${g.shortName}</div>
+                    </td>
+                    <td>
+                      <select onchange="updateGroupSlot(${originalIndex}, this.value)" class="bg-transparent border border-slate-200 dark:border-white/10 rounded px-1.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
+                        <option value="night" ${g.slot === 'night' ? 'selected' : ''}>🌙 週六晚上</option>
+                        <option value="afternoon" ${g.slot === 'afternoon' ? 'selected' : ''}>☀️ 週六下午</option>
+                      </select>
+                    </td>
+                    <td>
+                      <div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${originalIndex}, this.innerText)" class="wysiwyg-cell text-xs text-slate-600 dark:text-slate-300">${g.loc} · ${g.venue}</div>
+                    </td>
+                    <td class="text-center">
+                      <div class="flex items-center justify-center space-x-1">
+                        <button onclick="moveGroupItem(${originalIndex}, -1)" ${originalIndex === 0 ? 'disabled' : ''} title="向上移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 text-[11px] font-bold">▲</button>
+                        <button onclick="moveGroupItem(${originalIndex}, 1)" ${originalIndex === currentGroupsList.length - 1 ? 'disabled' : ''} title="向下移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 text-[11px] font-bold">▼</button>
+                        <button onclick="removeGroupItem(${originalIndex})" title="刪除此小組" class="w-6 h-6 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold text-xs">✕</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function updateGroupField(idx, field, val) {
+      if (currentGroupsList[idx]) {
+        currentGroupsList[idx][field] = val.trim();
+        updateGroupZoneFilterOptions();
+      }
+    }
+    function updateGroupSlot(idx, slot) {
+      if (currentGroupsList[idx]) {
+        currentGroupsList[idx].slot = slot;
+        currentGroupsList[idx].time = slot === 'afternoon' ? '週六下午 (16:00~18:00)' : '週六晚上 (20:00~22:00)';
+      }
+    }
+    function updateGroupVenue(idx, text) {
+      if (currentGroupsList[idx]) {
+        const parts = text.split('·').map(s => s.trim());
+        if (parts.length >= 2) {
+          currentGroupsList[idx].loc = parts[0];
+          currentGroupsList[idx].venue = parts.slice(1).join('·');
+        } else {
+          currentGroupsList[idx].venue = text.trim();
+        }
+      }
+    }
+    function moveGroupItem(idx, dir) {
+      const newIdx = idx + dir;
+      if (newIdx < 0 || newIdx >= currentGroupsList.length) return;
+      const item = currentGroupsList.splice(idx, 1)[0];
+      currentGroupsList.splice(newIdx, 0, item);
+      renderGroupsTable();
+    }
+    function removeGroupItem(idx) {
+      const target = currentGroupsList[idx];
+      if (confirm(`確定要從名冊中刪除小組「${target.fullName}」嗎？\n刪除後記得點擊右上角「儲存小組名冊」送出。`)) {
+        currentGroupsList.splice(idx, 1);
+        updateGroupZoneFilterOptions();
+        renderGroupsTable();
+      }
+    }
+    function resetGroupsToDefault() {
+      if (confirm("確定要將社青小組名冊還原為官方預設的 33 個小組嗎？")) {
+        currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
+        updateGroupZoneFilterOptions();
+        renderGroupsTable();
+      }
+    }
+
+    function openGroupEditModal() {
+      document.getElementById('inputModalZone').value = "";
+      document.getElementById('inputModalCode').value = "";
+      document.getElementById('inputModalName').value = "";
+      document.getElementById('inputModalVenue').value = "常態空間";
+      document.getElementById('groupEditModal').classList.remove('hidden');
+    }
+    function closeGroupEditModal() {
+      document.getElementById('groupEditModal').classList.add('hidden');
+    }
+    function confirmSaveGroupModal() {
+      const zone = document.getElementById('inputModalZone').value.trim();
+      const code = document.getElementById('inputModalCode').value.trim();
+      let name = document.getElementById('inputModalName').value.trim();
+      const slot = document.getElementById('inputModalSlot').value;
+      const loc = document.getElementById('inputModalLoc').value;
+      const venue = document.getElementById('inputModalVenue').value.trim() || "常態空間";
+
+      if (!zone || !name) {
+        alert("請填寫「所屬牧區」與「小組名稱」！");
+        return;
+      }
+      if (!name.endsWith('小組')) name += '小組';
+
+      const prefix = code ? `${code}.${zone}-` : `${zone}-`;
+      const fullName = `${prefix}${name}`;
+
+      const newGroup = {
+        fullName: fullName,
+        zone: zone,
+        shortName: name,
+        slot: slot,
+        time: slot === 'afternoon' ? '週六下午 (16:00~18:00)' : '週六晚上 (20:00~22:00)',
+        loc: loc,
+        venue: venue
+      };
+
+      currentGroupsList.push(newGroup);
+      updateGroupZoneFilterOptions();
+      closeGroupEditModal();
+      renderGroupsTable();
+      alert(`已成功將「${fullName}」加入名冊！請記得點擊右上角「💾 儲存小組名冊」同步至雲端。`);
+    }
+
+    async function saveGroupsRegistry() {
+      const btn = document.getElementById('saveGroupsBtn');
+      btn.innerText = "儲存中...";
+      btn.disabled = true;
+
+      try {
+        await window.db.collection("system_config").doc("groups_registry").set({
+          list: currentGroupsList,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        alert(`✅ 成功儲存！共 ${currentGroupsList.length} 個社青小組。\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！`);
+      } catch (e) {
+        console.error(e);
+        alert("儲存失敗，請確認管理員權限與網路連線。");
+      } finally {
+        btn.innerText = "💾 儲存小組名冊";
+        btn.disabled = false;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadCurrentConfig();
+      loadGroupsRegistry();
+    });
   </script>
 </body>
 </html>
