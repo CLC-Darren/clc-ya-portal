@@ -84,16 +84,16 @@
       position: sticky;
       left: 0;
       z-index: 5;
-      width: 88px;
-      min-width: 88px;
-      max-width: 92px;
+      width: 90px;
+      min-width: 90px;
+      max-width: 95px;
       text-align: left;
       padding-left: 0.45rem;
       padding-right: 0.25rem;
-      word-break: break-all;
     }
     .matrix-table th.col-venue { z-index: 20; }
 
+    /* ★ 電腦與平板端：空間欄位拓寬，保證名稱單行不折行 ★ */
     @media (min-width: 768px) {
       .matrix-table th.col-venue, .matrix-table td.col-venue {
         width: 172px !important;
@@ -117,7 +117,7 @@
       .matrix-table th.col-venue, .matrix-table td.col-venue {
         width: 185px !important;
         min-width: 185px !important;
-        max-width: 200px !important;
+        max-width: 205px !important;
       }
     }
 
@@ -159,12 +159,28 @@
       box-shadow: 0 0 6px rgba(234, 179, 8, 0.2);
     }
 
-    /* ★ 需求：共享空間保留前面淺色標示，格子顏色不變動 ★ */
+    /* ★ 需求：共享空間保留左側淺色細標飾條，格子顏色維持正常，上下改為雙隔線 ★ */
     .shared-col-venue {
       border-left: 3.5px solid rgba(0, 126, 138, 0.45) !important;
     }
     .dark .shared-col-venue {
       border-left: 3.5px solid rgba(45, 212, 191, 0.45) !important;
+    }
+
+    /* 共享空間頂部雙隔線 (標準線粗細) */
+    .matrix-table tr.space-group-start td {
+      border-top: 3px double rgba(148, 163, 184, 0.55) !important;
+    }
+    .dark .matrix-table tr.space-group-start td {
+      border-top: 3px double rgba(255, 255, 255, 0.35) !important;
+    }
+
+    /* 共享空間底部雙隔線 (標準線粗細) */
+    .matrix-table tr.space-group-end td {
+      border-bottom: 3px double rgba(148, 163, 184, 0.55) !important;
+    }
+    .dark .matrix-table tr.space-group-end td {
+      border-bottom: 3px double rgba(255, 255, 255, 0.35) !important;
     }
 
     /* 同一共享空間內部的列：細虛線分隔 */
@@ -175,32 +191,17 @@
       border-bottom: 1px dashed rgba(255, 255, 255, 0.12) !important;
     }
 
+    /* 前一列避免底線與緊接的雙隔線重疊 */
+    .matrix-table tr.no-border-bottom td {
+      border-bottom: none !important;
+    }
+
     /* 普通空間一般分界線 */
     .matrix-table tr.room-divider td {
       border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
     }
     .dark .matrix-table tr.room-divider td {
       border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
-    }
-
-    /* 前一列避免底線與緊接的雙隔線重疊 */
-    .matrix-table tr.no-border-bottom td {
-      border-bottom: none !important;
-    }
-
-    /* ★ 需求：共享空間上下的線使用一般線粗細的雙隔線，上下都要有 ★ */
-    .matrix-table tr.space-group-start td {
-      border-top: 3px double rgba(148, 163, 184, 0.65) !important;
-    }
-    .dark .matrix-table tr.space-group-start td {
-      border-top: 3px double rgba(255, 255, 255, 0.35) !important;
-    }
-
-    .matrix-table tr.space-group-end td {
-      border-bottom: 3px double rgba(148, 163, 184, 0.65) !important;
-    }
-    .dark .matrix-table tr.space-group-end td {
-      border-bottom: 3px double rgba(255, 255, 255, 0.35) !important;
     }
   </style>
 
@@ -264,7 +265,7 @@
         </p>
       </div>
 
-      <!-- 圖例列 (已依需求移除聯合) -->
+      <!-- 圖例列 -->
       <div class="text-[10px] md:text-xs flex flex-wrap items-center gap-2 text-slate-500 dark:text-brand-muted shrink-0">
         <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block mr-1"></span> 弟兄</span>
         <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block mr-1"></span> 姊妹</span>
@@ -275,7 +276,7 @@
           ⚙️ 編輯休會
         </button>
         <button id="adminReorderBtn" onclick="openReorderVenuesModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px]">
-          ↕️ 調整排序
+          ↕️ 排序 / 顯示管理
         </button>
       </div>
     </div>
@@ -322,7 +323,7 @@
     </div>
   </div>
 
-    <!-- ★ 需求 5：管理員編輯當月週次休會/活動狀態彈窗 (支援一鍵抓取官網教材與比對行事曆) ★ -->
+  <!-- 管理員編輯當月週次休會/活動狀態彈窗 -->
   <div id="weeksHolidayModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-2.5">
@@ -371,22 +372,22 @@
     </div>
   </div>
 
-    <!-- ★ 需求：管理員調整空間排序彈窗 ★ -->
+  <!-- ★ 需求：管理員調整空間排序與顯示/隱藏彈窗 ★ -->
   <div id="reorderVenuesModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-2.5">
         <div>
           <h3 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
-            <span>↕️ 調整空間顯示順序</span>
+            <span>↕️ 調整空間順序與顯示/隱藏</span>
           </h3>
           <p id="reorderModalSubtitle" class="text-[11px] text-slate-500 dark:text-brand-muted mt-0.5">
-            點擊 ▲ 移上 或 ▼ 移下調整空間排列，儲存後總表即時同步更新。
+            點擊 👁️ 可切換空間隱藏/顯示，點擊 ▲ 移上 或 ▼ 移下調整排列。
           </p>
         </div>
         <button onclick="toggleReorderVenuesModal(false)" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
       </div>
 
-      <!-- 空間排序列表 -->
+      <!-- 空間排序與隱藏清單 -->
       <div id="reorderVenuesList" class="space-y-2 text-xs max-h-[55vh] overflow-y-auto pr-1"></div>
 
       <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
@@ -467,9 +468,6 @@
       return !isBrotherGroup(name) && !name.includes('休會') && !name.includes('裝修') && !name.includes('暫停');
     }
 
-    // =========================================================================
-    // ★ 官方名冊：主會堂微調完成，5 大共享空間精準歸屬 sharedGroup ★
-    // =========================================================================
     // ★ 強制正規化函數：保證無論 Firestore 存入何種歷史舊名稱或缺少屬性，一律轉正為最新名稱與 sharedGroup ★
     function normalizeVenueItem(v) {
       if (!v) return v;
@@ -522,6 +520,9 @@
       } else {
         delete v.sharedGroup;
       }
+
+      // 預設保留 hidden 旗標
+      v.hidden = (v.hidden === true);
       return v;
     }
 
@@ -667,7 +668,6 @@
       return MONTH_WEEKS_MAP[activeMonth] || [];
     }
 
-    // 監聽來自共用 Header 的全域管理員狀態
     window.addEventListener('clc-admin-changed', (e) => {
       isAdmin = e.detail.isAdmin;
       const editBtn = document.getElementById('adminGarbageEditBtn');
@@ -810,7 +810,6 @@
       }
     }
 
-    // ★ 需求 5：手機端小組名稱字體放大 (text-[15px] sm:text-base md:text-lg font-black) ★
     function formatGroupName(name) {
       if (!name || name === 'n/a') return '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-sm">n/a</span>';
       if (name.includes('休會')) return '<span class="text-slate-400 dark:text-slate-500 text-[11px] md:text-xs leading-tight block font-semibold">休會<br>釋出</span>';
@@ -892,7 +891,7 @@
     }
 
     // =========================================================================
-    // ★ 總表渲染：精準 Highlight 5 大共享空間與上下明顯間隙，統一異動標記 ★
+    // ★ 總表渲染：過濾隱藏空間、電腦版單行拓寬、上下雙隔線、徹底修復未定義變數 ★
     // =========================================================================
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
@@ -900,6 +899,20 @@
       const currentTargetWeek = getCurrentTargetWeekDate(weeks);
 
       renderGarbageDutyBar();
+
+      // 需求：過濾出未被隱藏的空間清單進行表格渲染
+      const displayVenues = currentVenuesList.filter(v => !v.hidden);
+
+      if (displayVenues.length === 0) {
+        displayArea.innerHTML = `
+          <div class="p-12 text-center bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border rounded-xl shadow">
+            <div class="text-3xl mb-2">🙈</div>
+            <div class="text-sm font-bold text-slate-600 dark:text-slate-300">目前所有空間皆被設定為隱藏</div>
+            <div class="text-xs text-slate-400 mt-1">管理員可點選右上角「↕️ 排序 / 顯示管理」重新開啟空間顯示。</div>
+          </div>
+        `;
+        return;
+      }
 
       displayArea.innerHTML = `
         <div class="matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
@@ -922,41 +935,44 @@
               </tr>
             </thead>
             <tbody>
-              ${currentVenuesList.map((v, idx) => {
-                const nextVenue = currentVenuesList[idx + 1];
-                const prevVenue = currentVenuesList[idx - 1];
+              ${displayVenues.map((v, idx) => {
+                const nextVenue = displayVenues[idx + 1];
+                const prevVenue = displayVenues[idx - 1];
 
                 const isShared = !!v.sharedGroup;
                 const isFirstOfGroup = isShared && (!prevVenue || prevVenue.sharedGroup !== v.sharedGroup);
                 const isLastOfGroup = isShared && (!nextVenue || nextVenue.sharedGroup !== v.sharedGroup);
                 const isMiddleOfGroup = isShared && !isLastOfGroup;
-                const isPrecedingSharedGroup = nextVenue && nextVenue.sharedGroup && (!!v.sharedGroup || v.sharedGroup !== nextVenue.sharedGroup);
+                const isPrecedingSharedGroup = nextVenue && nextVenue.sharedGroup && (!v.sharedGroup || v.sharedGroup !== nextVenue.sharedGroup);
 
-                // 邊框與間隙設定：
+                // 邊框樣式設定：
                 // 1. 同一共享空間內部各列為細虛線 (shared-inner-border)
-                // 2. 共享空間頂部 (首列) 上方為雙隔線 (space-group-start: border-top 3px double)
-                // 3. 共享空間底部 (末列) 下方為雙隔線 (space-group-end: border-bottom 3px double)
-                // 4. 前一列避免底線與緊接的雙隔線重疊 (no-border-bottom)
-                let rowBorderClass = "room-divider";
+                // 2. 共享空間頂部 (首列) 上方為雙隔線 (space-group-start)
+                // 3. 共享空間底部 (末列) 下方為雙隔線 (space-group-end)
+                // 4. 前一列消除底線以防與雙隔線貼合 (no-border-bottom)
+                let rowClasses = [];
                 if (isMiddleOfGroup) {
-                  rowBorderClass = "shared-inner-border";
+                  rowClasses.push("shared-inner-border");
                 } else if (isLastOfGroup) {
-                  rowBorderClass = "space-group-end";
+                  rowClasses.push("space-group-end");
+                } else if (!isShared) {
+                  rowClasses.push("room-divider");
                 }
+
                 if (isFirstOfGroup) {
-                  rowBorderClass += " space-group-start";
+                  rowClasses.push("space-group-start");
                 }
                 if (isPrecedingSharedGroup) {
-                  rowBorderClass += " no-border-bottom";
+                  rowClasses.push("no-border-bottom");
                 }
 
                 const venueColBorder = isShared ? "shared-col-venue" : "";
 
                 return `
-                  <tr class="${rowBorderClass} ${sharedBgClass}">
+                  <tr class="${rowClasses.join(' ')}">
                     <td class="col-venue text-left ${venueColBorder}">
-                      <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[15px] md:text-base leading-tight md:whitespace-nowrap">${v.name}</div>
-                      <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
+                      <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[14px] md:text-base leading-tight md:whitespace-nowrap">${v.name}</div>
+                      <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
                         <span>🧹 打掃</span>
                       </button>
                     </td>
@@ -967,7 +983,7 @@
 
                       if (w.isPaused) {
                         if (idx === 0) {
-                          return `<td rowspan="${currentVenuesList.length}" class="bg-rose-50/50 dark:bg-[#161924] border-l border-slate-200 dark:border-brand-border align-middle ${currentCellClass}"><div class="cell-paused">${w.reason}</div></td>`;
+                          return `<td rowspan="${displayVenues.length}" class="bg-rose-50/50 dark:bg-[#161924] border-l border-slate-200 dark:border-brand-border align-middle ${currentCellClass}"><div class="cell-paused">${w.reason}</div></td>`;
                         }
                         return '';
                       }
@@ -983,7 +999,6 @@
                           style = "cell-paused";
                           badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">🛑 暫停</div>';
                         } else {
-                          // 需求 3：聯合不用特別獨立標示，一律作為一般異動/調動
                           style = "cell-changed";
                           badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none"># 調動</div>';
                         }
@@ -1029,7 +1044,6 @@
       `;
     }
 
-        // ★ 需求 5：管理員線上編輯當月週次休會狀態與官網進度比對 ★
     const KNOWN_WEBSITE_PROGRESS = {
       "2026-10": [
         { start: "10/06", end: "10/11", text: "雙十節連假(小組暫停)", isPaused: true },
@@ -1090,7 +1104,6 @@
         container.appendChild(row);
       });
 
-      // 渲染 Google Calendar 行事曆比對參考
       const calBox = document.getElementById('calendarRefItems');
       const events = GOOGLE_CALENDAR_EVENTS[activeMonth] || ["此月份無大型衝突活動，週六下午與晚上聚會正常"];
       calBox.innerHTML = events.map(ev => `<div class="py-0.5">• ${ev}</div>`).join('');
@@ -1098,7 +1111,6 @@
       toggleWeeksHolidayModal(true);
     };
 
-    // ★ 官網小組教材進度聯網抓取與自動比對 ★
     async function fetchWebsiteCellProgress() {
       const btn = document.getElementById('fetchWebBtn');
       const spinner = document.getElementById('fetchBtnSpinner');
@@ -1116,7 +1128,6 @@
           const json = await response.json();
           const html = json.contents || "";
           
-          // 使用正規式比對日期進度行：MM/DD - MM/DD 內容
           const regex = /(\d{1,2}\/\d{1,2})\s*-\s*(\d{1,2}\/\d{1,2})\s*([^<\r\n]+)/g;
           let match;
           while ((match = regex.exec(html)) !== null) {
@@ -1134,12 +1145,10 @@
         console.warn("Proxy 抓取受限，改由備援進度比對:", err);
       }
 
-      // 若網路環境或代理受限，啟動精準內建之官網小組教材進度庫
       if (fetchedList.length === 0) {
         fetchedList = KNOWN_WEBSITE_PROGRESS[activeMonth] || [];
       }
 
-      // 開始與當前月份週六進行比對
       const weeks = getActiveMonthWeeks();
       let pauseCount = 0;
 
@@ -1149,7 +1158,6 @@
         const reasonBox = document.getElementById(`pauseWeekReasonBox_${i}`);
         const tagEl = document.getElementById(`webMatchedTag_${i}`);
 
-        // 比對週六日期是否在進度區間內 (例如 11/07 落在 11/03 ~ 11/08 之間)
         const [wMonth, wDay] = w.date.split('/').map(Number);
         
         const matched = fetchedList.find(item => {
@@ -1158,7 +1166,6 @@
           if (sM === wMonth && eM === wMonth) {
             return wDay >= sD && wDay <= eD;
           }
-          // 跨月處理
           if (sM === wMonth) return wDay >= sD;
           if (eM === wMonth) return wDay <= eD;
           return false;
@@ -1232,7 +1239,6 @@
       }
     }
 
-    // 倒垃圾輪值 Modal
     function openGarbageModal() {
       const listContainer = document.getElementById('garbageModalList');
       listContainer.innerHTML = "";
@@ -1466,7 +1472,6 @@
         currentVenuesList = (OFFICIAL_SHEET_DEFAULTS[docKey] || []).map(v => normalizeVenueItem(v));
       }
 
-      // 如果發現舊版名稱或缺少 sharedGroup，由管理員在背景自動修正回寫 Firestore
       if (isDirty && window.isAdmin) {
         try {
           window.db.collection("system_config").doc(docKey).set({
@@ -1481,15 +1486,14 @@
       renderContent();
     }
 
-    
-    // ★ 需求：管理員自訂調整空間顯示順序 ★
+    // ★ 需求：管理員自訂調整空間顯示順序與個別空間顯示/隱藏 ★
     let tempReorderList = [];
 
     window.openReorderVenuesModal = function() {
       const locText = (activeLocation === 'church') ? "教會本堂" : "文化路副堂";
       const timeText = (activeTimeSlot === 'night') ? "週六晚上" : "週六下午";
       const subtitle = document.getElementById('reorderModalSubtitle');
-      if (subtitle) subtitle.innerText = `${locText} (${timeText}) · 點擊 ▲ 移上 或 ▼ 移下調整排列`;
+      if (subtitle) subtitle.innerText = `${locText} (${timeText}) · 點擊 👁️ 切換隱藏，點擊 ▲/▼ 調整排列`;
 
       tempReorderList = JSON.parse(JSON.stringify(currentVenuesList));
       renderReorderModalList();
@@ -1507,29 +1511,59 @@
       container.innerHTML = "";
 
       tempReorderList.forEach((v, idx) => {
+        const isHidden = (v.hidden === true);
         const row = document.createElement('div');
-        row.className = "flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10";
+        row.className = `flex items-center justify-between p-2.5 rounded-xl border transition ${
+          isHidden 
+            ? 'bg-slate-100/70 dark:bg-white/5 border-slate-200 dark:border-white/5 opacity-60' 
+            : 'bg-slate-50 dark:bg-black/40 border-slate-200 dark:border-white/10'
+        }`;
+        
         row.innerHTML = `
           <div class="flex items-center space-x-2.5 min-w-0">
             <span class="w-6 h-6 rounded-lg bg-slate-200/80 dark:bg-white/10 flex items-center justify-center font-bold text-xs text-slate-700 dark:text-slate-300 shrink-0">
               ${idx + 1}
             </span>
             <div class="min-w-0">
-              <div class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm truncate">${v.name}</div>
+              <div class="flex items-center space-x-1.5">
+                <span class="font-extrabold text-xs sm:text-sm truncate ${isHidden ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}">
+                  ${v.name}
+                </span>
+                ${isHidden ? '<span class="text-[9px] px-1.5 py-0.2 rounded font-black bg-rose-500/15 text-rose-500 border border-rose-500/30 shrink-0">已隱藏</span>' : ''}
+              </div>
               <div class="text-[10px] text-slate-400 truncate">${v.defaultGroup ? v.defaultGroup : 'n/a (空空間)'}</div>
             </div>
           </div>
-          <div class="flex items-center space-x-1 shrink-0">
-            <button onclick="moveReorderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition flex items-center justify-center">
+          
+          <div class="flex items-center space-x-1.5 shrink-0">
+            <!-- 顯示/隱藏切換按鈕 -->
+            <button onclick="toggleVenueVisibility(${idx})" title="${isHidden ? '點擊取消隱藏' : '點擊隱藏此空間'}" class="px-2.5 py-1 rounded-lg border text-xs font-bold transition flex items-center space-x-1 ${
+              isHidden 
+                ? 'bg-rose-500/15 text-rose-500 border-rose-500/30 hover:bg-rose-500/25' 
+                : 'bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border-teal-500/30 hover:bg-teal-500/25'
+            }">
+              <span>${isHidden ? '🙈 已隱藏' : '👁️ 顯示中'}</span>
+            </button>
+
+            <!-- 排序按鈕 -->
+            <button onclick="moveReorderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="向上移動" class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-xs font-bold transition flex items-center justify-center">
               ▲
             </button>
-            <button onclick="moveReorderItem(${idx}, 1)" ${idx === tempReorderList.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition flex items-center justify-center">
+            <button onclick="moveReorderItem(${idx}, 1)" ${idx === tempReorderList.length - 1 ? 'disabled' : ''} title="向下移動" class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-xs font-bold transition flex items-center justify-center">
               ▼
             </button>
           </div>
         `;
         container.appendChild(row);
       });
+    }
+
+    // 切換指定空間的隱藏狀態
+    function toggleVenueVisibility(idx) {
+      if (tempReorderList[idx]) {
+        tempReorderList[idx].hidden = !tempReorderList[idx].hidden;
+        renderReorderModalList();
+      }
     }
 
     function moveReorderItem(idx, dir) {
@@ -1556,7 +1590,7 @@
 
         toggleReorderVenuesModal(false);
         renderContent();
-        alert("空間排序已成功儲存並同步更新！");
+        alert("空間排序與隱藏設定已成功儲存並同步更新！");
       } catch (err) {
         console.error("儲存排序失敗:", err);
         alert("儲存失敗，請確認管理員權限與連線。");
@@ -1565,7 +1599,6 @@
         btn.disabled = false;
       }
     }
-
 
     window.addEventListener('DOMContentLoaded', async () => {
       calculateDynamicMonths();
