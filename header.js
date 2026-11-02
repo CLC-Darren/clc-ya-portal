@@ -128,7 +128,7 @@ function renderHeaderComponent() {
             <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
           </button>
           
-          <!-- ★ 管理員下拉選單：字體加大至 text-sm sm:text-[15px]，寬度調至 w-56 ★ -->
+                    <!-- ★ 管理員下拉選單：對齊指定順序與名稱 ★ -->
           <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
             <div class="px-4 py-2 text-xs font-bold text-slate-400 border-b border-slate-100 dark:border-white/5 truncate" id="adminEmailDisplay">
               管理員已登入
