@@ -52,9 +52,14 @@
       -webkit-tap-highlight-color: transparent;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
+    
+    /* Ensure single line for buttons */
+    .single-line-btn {
+      white-space: nowrap;
+      flex-wrap: nowrap;
+    }
   </style>
 
-  <!-- 避免切換時閃爍的深淺主題預載腳本 -->
   <script>
     if (localStorage.getItem('theme') === 'light') {
       document.documentElement.classList.remove('dark');
@@ -67,33 +72,43 @@
 
   <!-- 頂部統一樣式導航列 -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
       <!-- Logo 區塊 -->
       <a href="index.html" class="flex items-center group">
-        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
+        <div class="px-4 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-widest shadow-sm">
           CLC YA
         </div>
       </a>
 
-      <!-- 右側純 Icon 動作群 + 首頁專屬安裝按鈕 -->
-      <div class="flex items-center space-x-2">
+      <!-- 右側純 Icon 動作群 -->
+      <div class="flex items-center space-x-1.5 sm:space-x-2 relative">
         
-        <!-- 管理員純 Icon -->
-        <button id="adminLoginBtn" onclick="handleAdminLogin()" title="管理員登入 / 進入後台" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
-          <span id="adminBtnIcon">🔐</span>
-          <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-        </button>
+        <!-- 管理員按鈕 (含下拉選單) -->
+        <div class="relative">
+          <button id="adminLoginBtn" onclick="toggleAdminDropdown()" title="管理員登入 / 進入後台" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition relative active:scale-95">
+            <span id="adminBtnIcon">🔐</span>
+            <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          </button>
+          
+          <!-- 下拉選單 (登入後顯示) -->
+          <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-[#161924] rounded-xl shadow-xl border border-slate-200 dark:border-brand-border py-1 z-50">
+            <a href="venue.html" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">🔍 前往總表後台</a>
+            <a href="admin-venues.html" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">⚙️ 場地常態預設</a>
+            <div class="border-t border-slate-100 dark:border-white/5 my-1"></div>
+            <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold">登出管理員</button>
+          </div>
+        </div>
 
         <!-- 深淺模式切換 -->
-        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
         </button>
 
         <!-- 安裝按鈕 -->
-        <button id="installAppBtn" onclick="triggerPwaInstall()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs lg:text-sm font-semibold transition active:scale-95">
-          <span class="mr-1">📲</span> 安裝
+        <button id="installAppBtn" onclick="triggerPwaInstall()" class="inline-flex items-center px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs sm:text-sm font-semibold transition active:scale-95">
+          <span class="mr-1 sm:mr-1.5">📲</span><span class="whitespace-nowrap">安裝</span>
         </button>
       </div>
 
@@ -101,42 +116,42 @@
   </header>
 
   <!-- 主視覺核心區 -->
-  <main class="max-w-4xl w-full mx-auto px-6 py-16 lg:py-28 flex-1 flex flex-col justify-center items-center text-center">
+  <main class="max-w-4xl w-full mx-auto px-6 py-12 lg:py-24 flex-1 flex flex-col justify-center items-center text-center">
     
-    <div class="max-w-2xl mx-auto w-full space-y-8 lg:space-y-10">
+    <div class="max-w-3xl mx-auto w-full space-y-8 lg:space-y-12">
       
       <div class="space-y-4 lg:space-y-6">
-        <p class="text-xs lg:text-sm font-bold tracking-[0.3em] text-[#007E8A] dark:text-[#00A3B4] uppercase">
+        <p class="text-[11px] lg:text-sm font-bold tracking-[0.3em] text-[#007E8A] dark:text-[#00A3B4] uppercase">
           Leader Operations & Space
         </p>
-        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+        <h1 class="text-4xl sm:text-5xl lg:text-7xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
           社青小組調配系統
         </h1>
-        <p class="text-base lg:text-xl text-slate-600 dark:text-[#8A92A6] font-normal leading-relaxed max-w-lg mx-auto">
+        <p class="text-sm sm:text-base lg:text-xl text-slate-600 dark:text-[#8A92A6] font-medium leading-relaxed max-w-xl mx-auto">
           CLC Young Adults 專屬服務通道。預設固定排程，快速完成週次登記與空間即時查閱。
         </p>
       </div>
 
-      <!-- 核心雙選項按鈕區：登記 VS 查看 (查看 icon 改為 🔍) -->
-      <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-lg mx-auto">
+      <!-- 核心雙選項按鈕區：強制單行顯示 -->
+      <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-2xl mx-auto">
         <a href="signup.html" 
-           class="group relative inline-flex items-center justify-center px-8 py-5 w-full sm:w-1/2 text-base lg:text-xl font-bold tracking-wide text-white bg-[#007E8A] hover:bg-[#006C77] rounded-2xl shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98]">
-          <span class="mr-2.5">📝 週六小組登記</span>
-          <svg class="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+           class="single-line-btn group relative inline-flex items-center justify-center px-6 sm:px-8 py-4 sm:py-5 w-full sm:w-1/2 text-base lg:text-xl font-bold tracking-wide text-white bg-[#007E8A] hover:bg-[#006C77] rounded-2xl shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98]">
+          <span class="mr-2 sm:mr-3">📝 週六小組登記</span>
+          <svg class="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
           </svg>
         </a>
 
         <a href="venue.html" 
-           class="group relative inline-flex items-center justify-center px-8 py-5 w-full sm:w-1/2 text-base lg:text-xl font-bold tracking-wide text-slate-800 dark:text-white bg-white hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-300 dark:border-white/20 rounded-2xl shadow-lg transition-all duration-300 active:scale-[0.98]">
-          <span class="mr-2.5">🔍 查看場地總表</span>
-          <svg class="w-5 h-5 text-slate-400 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+           class="single-line-btn group relative inline-flex items-center justify-center px-6 sm:px-8 py-4 sm:py-5 w-full sm:w-1/2 text-base lg:text-xl font-bold tracking-wide text-slate-800 dark:text-white bg-white hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-300 dark:border-white/20 rounded-2xl shadow-lg transition-all duration-300 active:scale-[0.98]">
+          <span class="mr-2 sm:mr-3">🔍 查看場地總表</span>
+          <svg class="w-5 h-5 text-slate-400 group-hover:translate-x-1 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
           </svg>
         </a>
       </div>
 
-      <div class="pt-2 flex items-center justify-center space-x-6 text-xs lg:text-sm text-slate-500 dark:text-[#8A92A6]">
+      <div class="pt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs lg:text-sm font-medium text-slate-500 dark:text-[#8A92A6]">
         <span>• 33 個社青小組</span>
         <span>• 雙堂聚會空間調配</span>
         <span>• 即時雲端同步</span>
@@ -147,7 +162,7 @@
   </main>
 
   <!-- 底部版權 -->
-  <footer class="border-t border-slate-200 dark:border-white/10 py-6 lg:py-8 text-center text-xs lg:text-sm text-slate-500 dark:text-[#8A92A6]">
+  <footer class="border-t border-slate-200 dark:border-white/10 py-6 lg:py-8 text-center text-[11px] lg:text-xs text-slate-500 dark:text-[#8A92A6]">
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
   </footer>
 
@@ -156,6 +171,7 @@
       "darren710404@gmail.com",
       "darren.lin@twclc.org"
     ];
+    let isAdmin = false;
 
     const firebaseConfig = {
       apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
@@ -163,8 +179,7 @@
       projectId: "clc-ya-portal",
       storageBucket: "clc-ya-portal.firebasestorage.app",
       messagingSenderId: "503602694661",
-      appId: "1:503602694661:web:3cc621cd62a21c50556a6c",
-      measurementId: "G-GVLHE1PT24"
+      appId: "1:503602694661:web:3cc621cd62a21c50556a6c"
     };
 
     firebase.initializeApp(firebaseConfig);
@@ -175,28 +190,34 @@
       const icon = document.getElementById('adminBtnIcon');
       const dot = document.getElementById('adminActiveDot');
       if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
+        isAdmin = true;
         icon.innerText = "👑";
         dot.classList.remove('hidden');
       } else {
+        isAdmin = false;
         icon.innerText = "🔐";
         dot.classList.add('hidden');
+        document.getElementById('adminDropdown').classList.add('hidden');
       }
     });
 
-    async function handleAdminLogin() {
-      const currentUser = auth.currentUser;
-      if (currentUser && ADMIN_WHITELIST.includes(currentUser.email.toLowerCase())) {
-        window.location.href = 'venue.html';
-        return;
+    function toggleAdminDropdown() {
+      if (isAdmin) {
+        const dropdown = document.getElementById('adminDropdown');
+        dropdown.classList.toggle('hidden');
+      } else {
+        triggerAdminLogin();
       }
+    }
 
+    async function triggerAdminLogin() {
       const provider = new firebase.auth.GoogleAuthProvider();
       try {
         const result = await auth.signInWithPopup(provider);
         const email = result.user.email.toLowerCase();
 
         if (ADMIN_WHITELIST.includes(email)) {
-          window.location.href = 'venue.html';
+          alert(`歡迎回來，管理員 ${result.user.displayName || email}！`);
         } else {
           await auth.signOut();
           alert(`帳號【${email}】非授權管理員！`);
@@ -205,6 +226,20 @@
         console.error("登入錯誤:", error);
       }
     }
+
+    async function handleAdminLogout() {
+      await auth.signOut();
+      document.getElementById('adminDropdown').classList.add('hidden');
+    }
+
+    // 點擊空白處關閉下拉選單
+    document.addEventListener('click', function(event) {
+      const btn = document.getElementById('adminLoginBtn');
+      const dropdown = document.getElementById('adminDropdown');
+      if (!btn.contains(event.target) && !dropdown.contains(event.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
 
     function toggleTheme() {
       const html = document.documentElement;
@@ -223,7 +258,6 @@
       });
     }
 
-    // PWA 安裝邏輯
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();

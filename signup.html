@@ -59,38 +59,43 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部統一樣式導航列（完全對齊 index.html） -->
+  <!-- 頂部統一樣式導航列 -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
       <!-- Logo 區塊 -->
       <a href="index.html" class="flex items-center group">
-        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
+        <div class="px-4 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-widest shadow-sm">
           CLC YA
         </div>
       </a>
 
       <!-- 右側動作群 -->
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-1.5 sm:space-x-2 relative">
         
-        <!-- 管理員登入 / 狀態純 Icon -->
-        <button id="adminLoginBtn" onclick="handleAdminIconClick()" title="管理員登入 / 登出" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
-          <span id="adminBtnIcon">🔐</span>
-          <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-        </button>
-
-        <!-- 管理員後台齒輪 (管理員登入後顯示) -->
-        <a id="adminVenuesLink" href="admin-venues.html" title="常態預設場地維護" class="hidden w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 items-center justify-center text-sm transition">
-          ⚙️
-        </a>
+        <!-- 管理員按鈕 (含下拉選單) -->
+        <div class="relative">
+          <button id="adminLoginBtn" onclick="toggleAdminDropdown()" title="管理員登入 / 進入後台" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition relative active:scale-95">
+            <span id="adminBtnIcon">🔐</span>
+            <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          </button>
+          
+          <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-[#161924] rounded-xl shadow-xl border border-slate-200 dark:border-brand-border py-1 z-50">
+            <a href="venue.html" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">🔍 前往總表後台</a>
+            <a href="admin-venues.html" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">⚙️ 場地常態預設</a>
+            <button onclick="openGlobalSettings()" class="block w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">🕒 登記時間設定</button>
+            <div class="border-t border-slate-100 dark:border-white/5 my-1"></div>
+            <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold">登出管理員</button>
+          </div>
+        </div>
 
         <!-- 查看場地總表 (🔍) -->
-        <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
+        <a href="venue.html" title="查看場地總表" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition active:scale-95">
           🔍
         </a>
 
         <!-- 深淺模式切換 -->
-        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
         </button>
@@ -102,7 +107,6 @@
   <!-- 主內容區 -->
   <main class="max-w-2xl w-full mx-auto px-3 sm:px-6 py-5 lg:py-8 flex-1 space-y-4">
     
-    <!-- 提交成功常駐提示卡 (送出後不跳頁) -->
     <div id="successNoticeBox" class="hidden p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 space-y-1 text-emerald-800 dark:text-emerald-300 shadow-md">
       <div class="flex items-center font-extrabold text-sm sm:text-base">
         <span class="mr-2 text-lg">✅</span> 登記已成功儲存！
@@ -112,7 +116,7 @@
       </p>
     </div>
 
-    <!-- 情況 A：非登記時間鎖定卡 (20 號前鎖定，管理員可登入解鎖) -->
+    <!-- 情況 A：非登記時間鎖定卡 -->
     <div id="lockedNoticeCard" class="hidden bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-6 text-center space-y-4 shadow-xl">
       <div class="w-14 h-14 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center mx-auto text-3xl">
         ⏳
@@ -120,13 +124,13 @@
       <div class="space-y-1">
         <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">目前非小組登記時間</h2>
         <p class="text-xs sm:text-sm text-slate-500 dark:text-brand-muted leading-relaxed max-w-md mx-auto">
-          系統固定於<strong>每月 20 號至當月底</strong>開放填報下月份場地。<br>
+          系統目前未開放登記填寫。<br>
           非登記期間小組未填報將自動依「官方常態預設」排入。
         </p>
       </div>
       <div class="pt-2">
-        <button onclick="handleAdminIconClick()" class="px-5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-xs font-bold transition">
-          🔐 管理員登入以隨時調整
+        <button onclick="triggerAdminLogin()" class="px-5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-xs font-bold transition">
+          🔐 管理員登入以強制解鎖填寫
         </button>
       </div>
     </div>
@@ -146,11 +150,9 @@
         </button>
       </div>
 
-      <!-- 檢視模式 -->
       <div id="noticeDisplayArea" class="space-y-3.5 text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300">
       </div>
 
-      <!-- 編輯模式 (管理員專屬) -->
       <div id="noticeEditArea" class="hidden space-y-3">
         <label class="block text-xs font-bold text-slate-400">管理員在線修改公約內容 (支援文字換行)：</label>
         <textarea id="noticeEditTextarea" rows="14" class="w-full bg-slate-50 dark:bg-[#161924] border border-amber-500/50 rounded-xl p-3.5 text-xs sm:text-sm text-slate-800 dark:text-white leading-relaxed focus:outline-none"></textarea>
@@ -160,7 +162,6 @@
         </div>
       </div>
 
-      <!-- 確認按鈕 -->
       <div id="agreeNoticeActionBox" class="pt-2 border-t border-slate-200 dark:border-white/10">
         <button id="agreeNoticeBtn" onclick="confirmReadNotice()" class="w-full py-3.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
           <span>✅ 我已詳細閱讀，並確認遵守教會使用公約</span>
@@ -182,7 +183,6 @@
         </div>
       </div>
 
-      <!-- 選擇所屬小組 -->
       <div class="space-y-1.5">
         <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">第 1 步：選擇所屬小組</label>
         <select id="groupSelect" onchange="handleGroupChange()" class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-3 text-slate-800 dark:text-slate-100 text-sm font-bold focus:border-[#007E8A] focus:outline-none transition">
@@ -190,7 +190,6 @@
         </select>
       </div>
 
-      <!-- 自動帶出的預設時段與空間資訊卡 -->
       <div id="defaultInfoCard" class="hidden p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/30 space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-[#007E8A] dark:text-[#2DD4BF] flex items-center">
@@ -212,7 +211,6 @@
         </div>
       </div>
 
-      <!-- 各週狀態 -->
       <div class="space-y-2.5 pt-1">
         <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">
           第 2 步：確認各週聚會狀態 (有調動時段/空間請選擇並說明)
@@ -221,13 +219,11 @@
         </div>
       </div>
 
-      <!-- 全月總備註 -->
       <div class="space-y-1.5">
         <label class="block text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-brand-muted">其他全月特殊說明 (選填)</label>
         <textarea id="bookingNote" rows="2" placeholder="例如：需借用投影電視、講台設備..." class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl px-4 py-2 text-slate-800 dark:text-slate-200 text-xs sm:text-sm focus:border-[#007E8A] focus:outline-none transition"></textarea>
       </div>
 
-      <!-- 提交按鈕 -->
       <button id="submitBtn" onclick="submitBooking()" class="w-full py-3.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-sm font-bold text-white shadow-xl shadow-[#007E8A]/25 transition active:scale-[0.99] flex items-center justify-center">
         <span id="submitBtnText">確認送出登記</span>
       </button>
@@ -235,6 +231,30 @@
     </div>
 
   </main>
+
+  <!-- 全域時間設定彈窗 (管理員專屬) -->
+  <div id="globalSettingsModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-3">
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+          <span>🕒 登記開放時間設定</span>
+        </h3>
+        <button onclick="closeGlobalSettings()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-brand-muted leading-relaxed">
+        設定每個月允許同工登入填表的時間區間（預設為每月 20 號至當月底 31 號）。
+      </p>
+      <div class="flex items-center space-x-3 text-sm font-bold text-slate-800 dark:text-white">
+        <span>每月</span>
+        <input type="number" id="startDayInput" min="1" max="31" class="w-16 bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1.5 text-center focus:outline-none">
+        <span>號，至月底開放。</span>
+      </div>
+      <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
+        <button onclick="closeGlobalSettings()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
+        <button onclick="saveGlobalSettings()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">儲存設定</button>
+      </div>
+    </div>
+  </div>
 
   <footer class="border-t border-slate-200 dark:border-white/10 py-4 text-center text-xs text-slate-400 dark:text-brand-muted">
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
@@ -244,6 +264,9 @@
     const ADMIN_WHITELIST = ["darren710404@gmail.com", "darren.lin@twclc.org"];
     let isAdmin = false;
     let currentAdminEmail = "";
+    
+    // 全域設定預設值
+    let configStartDay = 20;
 
     const DEFAULT_GUIDELINES_TEXT = `1. 廁所清潔
 請不要拖到最後才打掃。負責倒垃圾的小組，需等廁所垃圾清出後才能一併拿去倒，因此請負責清潔廁所的小組務必準時清潔打掃，切勿耽誤到其他小組的清運時間。另外，廁所垃圾桶請靠牆角擺好，垃圾袋塞妥入縫、切勿外露露出一大截。
@@ -330,8 +353,7 @@
       projectId: "clc-ya-portal",
       storageBucket: "clc-ya-portal.firebasestorage.app",
       messagingSenderId: "503602694661",
-      appId: "1:503602694661:web:3cc621cd62a21c50556a6c",
-      measurementId: "G-GVLHE1PT24"
+      appId: "1:503602694661:web:3cc621cd62a21c50556a6c"
     };
 
     firebase.initializeApp(firebaseConfig);
@@ -340,10 +362,22 @@
     let currentPreset = null;
     let hasConfirmedGuidelines = false;
 
+    // 從資料庫讀取全域設定
+    async function loadGlobalSettings() {
+      try {
+        const doc = await db.collection("system_config").doc("global_settings").get();
+        if (doc.exists && doc.data().startDay) {
+          configStartDay = parseInt(doc.data().startDay, 10);
+        }
+      } catch (e) {
+        console.warn("使用預設開放時間 20 號");
+      }
+    }
+
     function checkRegistrationTimeWindow() {
       const now = new Date();
       const day = now.getDate();
-      const isOpen = (day >= 20);
+      const isOpen = (day >= configStartDay);
 
       const lockedCard = document.getElementById('lockedNoticeCard');
       const guidelinesCard = document.getElementById('guidelinesNoticeCard');
@@ -369,6 +403,7 @@
       } else {
         isAdmin = false;
         currentAdminEmail = "";
+        document.getElementById('adminDropdown').classList.add('hidden');
       }
       updateAdminUI();
       checkRegistrationTimeWindow();
@@ -377,54 +412,93 @@
     function updateAdminUI() {
       const btnIcon = document.getElementById('adminBtnIcon');
       const dot = document.getElementById('adminActiveDot');
-      const venuesLink = document.getElementById('adminVenuesLink');
-      const badgeTag = document.getElementById('adminBadgeTag');
-      const editNoticeBtn = document.getElementById('adminEditNoticeBtn');
-
+      
       if (isAdmin) {
         btnIcon.innerText = "👑";
         dot.classList.remove('hidden');
-        venuesLink.classList.remove('hidden');
-        venuesLink.classList.add('flex');
-        badgeTag.classList.remove('hidden');
-        editNoticeBtn.classList.remove('hidden');
+        document.getElementById('adminBadgeTag').classList.remove('hidden');
+        document.getElementById('adminEditNoticeBtn').classList.remove('hidden');
       } else {
         btnIcon.innerText = "🔐";
         dot.classList.add('hidden');
-        venuesLink.classList.add('hidden');
-        venuesLink.classList.remove('flex');
-        badgeTag.classList.add('hidden');
-        editNoticeBtn.classList.add('hidden');
+        document.getElementById('adminBadgeTag').classList.add('hidden');
+        document.getElementById('adminEditNoticeBtn').classList.add('hidden');
       }
     }
 
-    async function handleAdminIconClick() {
+    function toggleAdminDropdown() {
       if (isAdmin) {
-        if (confirm(`目前已以管理員【${currentAdminEmail}】登入。\n是否要登出管理員身分？`)) {
-          await auth.signOut();
-          isAdmin = false;
-          currentAdminEmail = "";
-          updateAdminUI();
-          checkRegistrationTimeWindow();
-        }
+        const dropdown = document.getElementById('adminDropdown');
+        dropdown.classList.toggle('hidden');
       } else {
-        const provider = new firebase.auth.GoogleAuthProvider();
-        try {
-          const res = await auth.signInWithPopup(provider);
-          const email = res.user.email.toLowerCase();
-          if (ADMIN_WHITELIST.includes(email)) {
-            isAdmin = true;
-            currentAdminEmail = email;
-            updateAdminUI();
-            checkRegistrationTimeWindow();
-            alert(`歡迎管理員 ${res.user.displayName || email}，已解鎖填寫與管理權限！`);
-          } else {
-            await auth.signOut();
-            alert(`帳號【${email}】非授權管理員！`);
-          }
-        } catch (e) {
-          alert(`登入異常: ${e.message}`);
+        triggerAdminLogin();
+      }
+    }
+
+    async function triggerAdminLogin() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      try {
+        const result = await auth.signInWithPopup(provider);
+        const email = result.user.email.toLowerCase();
+
+        if (ADMIN_WHITELIST.includes(email)) {
+          alert(`歡迎回來，管理員 ${result.user.displayName || email}！
+已解鎖填寫與管理權限。`);
+        } else {
+          await auth.signOut();
+          alert(`帳號【${email}】非授權管理員！`);
         }
+      } catch (error) {
+        console.error("登入錯誤:", error);
+      }
+    }
+
+    async function handleAdminLogout() {
+      await auth.signOut();
+      document.getElementById('adminDropdown').classList.add('hidden');
+    }
+
+    // 點擊外部關閉下拉選單
+    document.addEventListener('click', function(event) {
+      const btn = document.getElementById('adminLoginBtn');
+      const dropdown = document.getElementById('adminDropdown');
+      if (btn && dropdown && !btn.contains(event.target) && !dropdown.contains(event.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+
+    // ==============================================
+    // 全域設定 (登記開放時間)
+    // ==============================================
+    function openGlobalSettings() {
+      document.getElementById('adminDropdown').classList.add('hidden');
+      document.getElementById('startDayInput').value = configStartDay;
+      document.getElementById('globalSettingsModal').classList.remove('hidden');
+    }
+
+    function closeGlobalSettings() {
+      document.getElementById('globalSettingsModal').classList.add('hidden');
+    }
+
+    async function saveGlobalSettings() {
+      const val = parseInt(document.getElementById('startDayInput').value, 10);
+      if (isNaN(val) || val < 1 || val > 31) {
+        alert("請輸入有效的日期 (1~31)");
+        return;
+      }
+
+      try {
+        await db.collection("system_config").doc("global_settings").set({
+          startDay: val,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        
+        configStartDay = val;
+        closeGlobalSettings();
+        checkRegistrationTimeWindow();
+        alert(`設定成功！未來將於每月 ${val} 號開放登記。`);
+      } catch (err) {
+        alert("儲存失敗，請檢查權限與連線。");
       }
     }
 
@@ -444,8 +518,11 @@
       const container = document.getElementById('noticeDisplayArea');
       let formattedHtml = currentGuidelinesText
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/\n\n/g, '<div class="my-3"></div>')
-        .replace(/\n/g, '<br>')
+        .replace(/
+
+/g, '<div class="my-3"></div>')
+        .replace(/
+/g, '<br>')
         .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#007E8A] dark:text-[#2DD4BF] underline font-bold break-all inline-flex items-center">$1 ↗</a>');
 
       container.innerHTML = `
@@ -675,7 +752,8 @@
         successBox.classList.remove('hidden');
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        alert(`【登記已完成】\n「${fullGroupId}」已順利儲存，頁面已為您保留在當前登記畫面。`);
+        alert(`【登記已完成】
+「${fullGroupId}」已順利儲存，頁面已為您保留在當前登記畫面。`);
       } catch (err) {
         console.error(err);
         alert("儲存失敗，請檢查網路連線。");
@@ -699,6 +777,7 @@
     window.addEventListener('DOMContentLoaded', async () => {
       initGroupsDropdown();
       renderBookingWeeks();
+      await loadGlobalSettings();
       await loadNoticeGuidelines();
       checkRegistrationTimeWindow();
     });

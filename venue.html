@@ -169,44 +169,43 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部統一樣式導航列（完全對齊 index.html） -->
+  <!-- 頂部統一樣式導航列 -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
       <!-- Logo 區塊 -->
       <a href="index.html" class="flex items-center group">
-        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
+        <div class="px-4 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-widest shadow-sm">
           CLC YA
         </div>
       </a>
 
       <!-- 右側動作群 -->
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-1.5 sm:space-x-2 relative">
         
-        <!-- 管理員登入純 Icon -->
-        <button id="adminLoginBtn" onclick="handleAdminIconClick()" title="管理員登入 / 狀態" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
-          <span id="adminBtnIcon">🔐</span>
-          <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-        </button>
+        <!-- 管理員按鈕 (含下拉選單) -->
+        <div class="relative">
+          <button id="adminLoginBtn" onclick="toggleAdminDropdown()" title="管理員登入 / 狀態" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition relative active:scale-95">
+            <span id="adminBtnIcon">🔐</span>
+            <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          </button>
+          
+          <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-[#161924] rounded-xl shadow-xl border border-slate-200 dark:border-brand-border py-1 z-50">
+            <button id="adminReviewItem" onclick="toggleReviewDrawer(true)" class="hidden w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">📋 異動審核後台 <span id="pendingBadgeSmall" class="ml-1 text-rose-500 font-bold hidden">(0)</span></button>
+            <a href="admin-venues.html" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">⚙️ 場地常態預設</a>
+            <button onclick="openGlobalSettings()" class="block w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">🕒 登記時間設定</button>
+            <div class="border-t border-slate-100 dark:border-white/5 my-1"></div>
+            <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold">登出管理員</button>
+          </div>
+        </div>
 
-        <!-- 管理者審核抽屜 -->
-        <button id="adminReviewBtn" onclick="toggleReviewDrawer(true)" title="小組異動審核後台" class="hidden w-10 h-10 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 items-center justify-center text-sm transition relative">
-          📋
-          <span id="pendingBadge" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
-        </button>
-
-        <!-- 齒輪：前往常態預設場地後台 -->
-        <a id="adminVenuesLink" href="admin-venues.html" title="常態預設場地維護" class="hidden w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 items-center justify-center text-sm transition">
-          ⚙️
-        </a>
-
-        <!-- 登記純筆記 Icon -->
-        <a href="signup.html" title="小組聚會登記" class="w-10 h-10 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm shadow-sm transition active:scale-95">
+        <!-- 登記筆記 Icon -->
+        <a href="signup.html" title="小組聚會登記" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm sm:text-base shadow-sm transition active:scale-95">
           ✏️
         </a>
 
         <!-- 深淺切換 -->
-        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
         </button>
@@ -216,7 +215,7 @@
   </header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-6 flex-1 space-y-3.5">
+  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
     
     <!-- 第一層：月份雙月切換 + 時段 + 空間 -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-brand-border/60 pb-3">
@@ -231,19 +230,19 @@
       <!-- 時段與空間切換膠囊 -->
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
+          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
             🌙 晚上
           </button>
-          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             ☀️ 下午
           </button>
         </div>
 
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
+          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
             ⛪ 本堂
           </button>
-          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             🏠 副堂
           </button>
         </div>
@@ -365,10 +364,36 @@
     </div>
   </div>
 
+  <!-- 全域時間設定彈窗 -->
+  <div id="globalSettingsModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-3">
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+          <span>🕒 登記開放時間設定</span>
+        </h3>
+        <button onclick="closeGlobalSettings()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-brand-muted leading-relaxed">
+        設定每個月允許同工登入填表的時間區間（預設為每月 20 號至當月底 31 號）。
+      </p>
+      <div class="flex items-center space-x-3 text-sm font-bold text-slate-800 dark:text-white">
+        <span>每月</span>
+        <input type="number" id="startDayInput" min="1" max="31" class="w-16 bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1.5 text-center focus:outline-none">
+        <span>號，至月底開放。</span>
+      </div>
+      <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
+        <button onclick="closeGlobalSettings()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
+        <button onclick="saveGlobalSettings()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const ADMIN_WHITELIST = ["darren710404@gmail.com", "darren.lin@twclc.org"];
     let isAdmin = false;
     let currentAdminEmail = "";
+    
+    let configStartDay = 20;
 
     const BROTHER_GROUPS = [
       "稏倫", "祐嘉", "秉恩", "家豪",
@@ -388,34 +413,74 @@
 
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
-        { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
-        { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台清潔，掃+拖" },
-        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對齊\n3. 桌子要上講台擺設\n4. 主堂後廊掃拖(殘障廁所到小組長辦公室)", sharedGroup: "parent_room" },
-        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖", sharedGroup: "parent_room" },
-        { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃\n2. 茶水間整理(垃圾清空)\n3. 餐廳旁前方女廁清潔" },
-        { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主堂右側走廊" },
-        { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾桶垃圾清空", sharedGroup: "children_room" },
-        { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 幼幼教室旁後方男廁清潔\n*倒垃圾至B5", sharedGroup: "children_room" },
-        { name: "辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃\n2. 教會大廳，掃+拖(辦公室、櫃台、樓梯)" },
-        { name: "主堂(音控前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)\n† 主會堂敬拜", sharedGroup: "main_hall" },
+        { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃
+2. 幼幼教室旁後方女廁清潔
+3. 幼幼教室旁親子廁所清潔" },
+        { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃
+2. 兒主前洗手台清潔，掃+拖" },
+        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃
+2. 椅子靠電視機對齊
+3. 桌子要上講台擺設
+4. 主堂後廊掃拖(殘障廁所到小組長辦公室)", sharedGroup: "parent_room" },
+        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃
+2. 大門樓梯，掃+拖", sharedGroup: "parent_room" },
+        { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃
+2. 茶水間整理(垃圾清空)
+3. 餐廳旁前方女廁清潔" },
+        { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃
+2. 桌椅位置復原
+3. 桌椅、地面清潔
+4. 主堂右側走廊" },
+        { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃
+2. 排兒主教室椅子
+3. 兒主前垃圾桶垃圾清空", sharedGroup: "children_room" },
+        { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃
+2. 排兒主教室椅子
+3. 幼幼教室旁後方男廁清潔
+*倒垃圾至B5", sharedGroup: "children_room" },
+        { name: "辦公室", defaultGroup: "霈縈小組", clean: "1. 小組長辦公室打掃
+2. 教會大廳，掃+拖(辦公室、櫃台、樓梯)" },
+        { name: "主堂(音控前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)
+† 主會堂敬拜", sharedGroup: "main_hall" },
         { name: "主堂(講員前)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主堂(靠前門)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主堂(門旁邊)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主堂(舞台上)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
-        { name: "主堂(後段前)", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)\n2. 飲水機旁空地、洗手台清潔\n3. 餐廳旁前方男廁清潔", sharedGroup: "main_hall" },
+        { name: "主堂(後段前)", defaultGroup: "祐嘉小組", clean: "1. 排主會堂椅子(後半段+打掃)
+2. 飲水機旁空地、洗手台清潔
+3. 餐廳旁前方男廁清潔", sharedGroup: "main_hall" },
         { name: "主堂(後靠門)", defaultGroup: "", clean: "排主會堂椅子(後半段)", sharedGroup: "main_hall" },
-        { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復\n2. 桌面清潔用抹布擦拭\n3. 地面掃除拖地" },
-        { name: "餐廳(區1)", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" },
-        { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" }
+        { name: "大倉庫", defaultGroup: "家慈小組", clean: "1. 桌椅打掃恢復
+2. 桌面清潔用抹布擦拭
+3. 地面掃除拖地" },
+        { name: "餐廳(區1)", defaultGroup: "學洋小組", clean: "1. 餐廳打掃
+2. 廚房垃圾清空
+3. 桌面清潔用抹布擦拭
+4. 地面掃除拖地
+5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" },
+        { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "1. 餐廳打掃
+2. 廚房垃圾清空
+3. 桌面清潔用抹布擦拭
+4. 地面掃除拖地
+5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" }
       ],
       venues_annex_night: [
-        { name: "沙發(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
-        { name: "沙發(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
-        { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "教室(後)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔\n*倒垃圾至B1" },
-        { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
+        { name: "沙發(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
+        { name: "沙發(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
+        { name: "教室(前)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "教室(後)", defaultGroup: "宜君小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "交誼廳", defaultGroup: "", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走" },
+        { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走
+3. 男廁清潔
+*倒垃圾至B1" },
+        { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走" }
       ],
       venues_church_afternoon: [
         { name: "幼幼教室", defaultGroup: "鄭瑜小組", clean: "幼幼教室打掃、恢復" },
@@ -423,26 +488,44 @@
         { name: "兒主(前)", defaultGroup: "盈汝小組", clean: "兒主教室打掃、恢復", sharedGroup: "children_room" },
         { name: "兒主(後)", defaultGroup: "珮玲小組", clean: "兒主教室打掃、恢復", sharedGroup: "children_room" },
         { name: "辦公室", defaultGroup: "莛雅小組", clean: "小組長辦公室打掃、恢復" },
-        { name: "餐廳(區1)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地", sharedGroup: "cafeteria" },
-        { name: "餐廳(區2)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地", sharedGroup: "cafeteria" }
+        { name: "餐廳(區1)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃
+2. 廚房垃圾清空
+3. 桌面清潔用抹布
+4. 地面掃除拖地", sharedGroup: "cafeteria" },
+        { name: "餐廳(區2)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃
+2. 廚房垃圾清空
+3. 桌面清潔用抹布
+4. 地面掃除拖地", sharedGroup: "cafeteria" }
       ],
       venues_annex_afternoon: [
-        { name: "沙發(靠窗)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔", sharedGroup: "sofa_zone" },
-        { name: "沙發(內側)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔", sharedGroup: "sofa_zone" },
-        { name: "教室(前)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "教室(後)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
-        { name: "交誼廳", defaultGroup: "婉萱小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "會議室", defaultGroup: "沛澄小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" },
-        { name: "電梯大廳", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
+        { name: "沙發(靠窗)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走
+3. 女廁清潔", sharedGroup: "sofa_zone" },
+        { name: "沙發(內側)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走
+3. 女廁清潔", sharedGroup: "sofa_zone" },
+        { name: "教室(前)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "教室(後)", defaultGroup: "威勛小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走", sharedGroup: "annex_classroom" },
+        { name: "交誼廳", defaultGroup: "婉萱小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走" },
+        { name: "會議室", defaultGroup: "沛澄小組", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走" },
+        { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走" },
+        { name: "電梯大廳", defaultGroup: "", clean: "1. 桌椅打掃歸位
+2. 禁止食物，垃圾帶走" }
       ]
     };
 
     const MONTH_WEEKS_MAP = {
       "2026-10": [
         { date: "10/03", title: "10/03", isPaused: false, reason: "正常聚會" },
-        { date: "10/10", title: "10/10", isPaused: true, reason: "雙十連假\n小組暫停" },
-        { date: "10/17", title: "10/17", isPaused: true, reason: "CLC特會\n小組暫停" },
+        { date: "10/10", title: "10/10", isPaused: true, reason: "雙十連假
+小組暫停" },
+        { date: "10/17", title: "10/17", isPaused: true, reason: "CLC特會
+小組暫停" },
         { date: "10/24", title: "10/24", isPaused: false, reason: "正常聚會" },
         { date: "10/31", title: "10/31", isPaused: false, reason: "正常聚會" }
       ],
@@ -518,8 +601,7 @@
       projectId: "clc-ya-portal",
       storageBucket: "clc-ya-portal.firebasestorage.app",
       messagingSenderId: "503602694661",
-      appId: "1:503602694661:web:3cc621cd62a21c50556a6c",
-      measurementId: "G-GVLHE1PT24"
+      appId: "1:503602694661:web:3cc621cd62a21c50556a6c"
     };
 
     firebase.initializeApp(firebaseConfig);
@@ -528,55 +610,110 @@
 
     auth.onAuthStateChanged(user => {
       if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
-        activateAdminMode(user.email);
+        isAdmin = true;
+        currentAdminEmail = user.email.toLowerCase();
       } else {
-        deactivateAdminMode();
+        isAdmin = false;
+        currentAdminEmail = "";
+      }
+      updateAdminUI();
+    });
+
+    function updateAdminUI() {
+      const btnIcon = document.getElementById('adminBtnIcon');
+      const dot = document.getElementById('adminActiveDot');
+      
+      if (isAdmin) {
+        btnIcon.innerText = "👑";
+        dot.classList.remove('hidden');
+        document.getElementById('adminReviewBtn').classList.remove('hidden');
+        document.getElementById('adminReviewItem').classList.remove('hidden');
+        document.getElementById('adminGarbageEditBtn').classList.remove('hidden');
+      } else {
+        btnIcon.innerText = "🔐";
+        dot.classList.add('hidden');
+        document.getElementById('adminReviewBtn').classList.add('hidden');
+        document.getElementById('adminReviewItem').classList.add('hidden');
+        document.getElementById('adminGarbageEditBtn').classList.add('hidden');
+      }
+      renderContent();
+    }
+
+    function toggleAdminDropdown() {
+      if (isAdmin) {
+        const dropdown = document.getElementById('adminDropdown');
+        dropdown.classList.toggle('hidden');
+      } else {
+        triggerAdminLogin();
+      }
+    }
+
+    async function triggerAdminLogin() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      try {
+        const result = await auth.signInWithPopup(provider);
+        const email = result.user.email.toLowerCase();
+
+        if (ADMIN_WHITELIST.includes(email)) {
+          alert(`歡迎回來，管理員 ${result.user.displayName || email}！`);
+        } else {
+          await auth.signOut();
+          alert(`帳號【${email}】非授權管理員！`);
+        }
+      } catch (error) {
+        console.error("登入錯誤:", error);
+      }
+    }
+
+    async function handleAdminLogout() {
+      await auth.signOut();
+      document.getElementById('adminDropdown').classList.add('hidden');
+    }
+
+    document.addEventListener('click', function(event) {
+      const btn = document.getElementById('adminLoginBtn');
+      const dropdown = document.getElementById('adminDropdown');
+      if (btn && dropdown && !btn.contains(event.target) && !dropdown.contains(event.target)) {
+        dropdown.classList.add('hidden');
       }
     });
 
-    function activateAdminMode(email) {
-      isAdmin = true;
-      currentAdminEmail = email;
-      document.getElementById('adminBtnIcon').innerText = "👑";
-      document.getElementById('adminActiveDot').classList.remove('hidden');
-      document.getElementById('adminReviewBtn').classList.remove('hidden');
-      document.getElementById('adminReviewBtn').classList.add('flex');
-      document.getElementById('adminVenuesLink').classList.remove('hidden');
-      document.getElementById('adminVenuesLink').classList.add('flex');
-      document.getElementById('adminGarbageEditBtn').classList.remove('hidden');
-      renderContent();
+    // 全域設定彈窗
+    function openGlobalSettings() {
+      document.getElementById('adminDropdown').classList.add('hidden');
+      document.getElementById('startDayInput').value = configStartDay;
+      document.getElementById('globalSettingsModal').classList.remove('hidden');
     }
-
-    function deactivateAdminMode() {
-      isAdmin = false;
-      currentAdminEmail = "";
-      document.getElementById('adminBtnIcon').innerText = "🔐";
-      document.getElementById('adminActiveDot').classList.add('hidden');
-      document.getElementById('adminReviewBtn').classList.add('hidden');
-      document.getElementById('adminReviewBtn').classList.remove('flex');
-      document.getElementById('adminVenuesLink').classList.add('hidden');
-      document.getElementById('adminVenuesLink').classList.remove('flex');
-      document.getElementById('adminGarbageEditBtn').classList.add('hidden');
-      renderContent();
+    function closeGlobalSettings() {
+      document.getElementById('globalSettingsModal').classList.add('hidden');
     }
-
-    async function handleAdminIconClick() {
-      if (isAdmin) {
-        if (confirm(`目前已以管理員【${currentAdminEmail}】登入。\n是否要登出管理員身分？`)) {
-          await auth.signOut();
-          deactivateAdminMode();
+    async function saveGlobalSettings() {
+      const val = parseInt(document.getElementById('startDayInput').value, 10);
+      if (isNaN(val) || val < 1 || val > 31) {
+        alert("請輸入有效的日期 (1~31)");
+        return;
+      }
+      try {
+        await db.collection("system_config").doc("global_settings").set({
+          startDay: val,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        
+        configStartDay = val;
+        closeGlobalSettings();
+        alert(`設定成功！未來將於每月 ${val} 號開放登記。`);
+      } catch (err) {
+        alert("儲存失敗，請檢查權限與連線。");
+      }
+    }
+    async function loadGlobalSettings() {
+      try {
+        const doc = await db.collection("system_config").doc("global_settings").get();
+        if (doc.exists && doc.data().startDay) {
+          configStartDay = parseInt(doc.data().startDay, 10);
         }
-      } else {
-        const provider = new firebase.auth.GoogleAuthProvider();
-        try {
-          const res = await auth.signInWithPopup(provider);
-          if (!ADMIN_WHITELIST.includes(res.user.email.toLowerCase())) {
-            await auth.signOut();
-            alert("非授權管理員帳號！");
-          }
-        } catch (e) {
-          alert(`登入異常: ${e.message}`);
-        }
+      } catch (e) {
+        console.warn("使用預設開放時間 20 號");
       }
     }
 
@@ -600,8 +737,8 @@
         const isCurrentActive = (mStr === activeMonth);
         const btn = document.createElement('button');
         btn.className = isCurrentActive
-          ? "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition"
-          : "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+          ? "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition"
+          : "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
         btn.innerText = `${parseInt(m, 10)}月總表`;
         btn.onclick = () => {
           activeMonth = mStr;
@@ -621,11 +758,11 @@
       const btnAfternoon = document.getElementById('btnTimeAfternoon');
 
       if (slot === 'night') {
-        btnNight.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
-        btnAfternoon.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnNight.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
+        btnAfternoon.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       } else {
-        btnAfternoon.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
-        btnNight.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnAfternoon.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
+        btnNight.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       }
       updatePageTitle();
       loadCloudVenues();
@@ -637,11 +774,11 @@
       const btnAnnex = document.getElementById('btnLocAnnex');
 
       if (loc === 'church') {
-        btnChurch.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
-        btnAnnex.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnChurch.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
+        btnAnnex.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       } else {
-        btnAnnex.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
-        btnChurch.className = "px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+        btnAnnex.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition";
+        btnChurch.className = "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
       }
       updatePageTitle();
       loadCloudVenues();
@@ -680,8 +817,10 @@
         .replace(/#\s*調動/g, '')
         .replace(/★\s*聯合/g, '')
         .replace(/🛑\s*暫停/g, '')
-        .replace(/\*倒垃圾[^\n]*/g, '')
-        .replace(/[\r\n\t]+/g, '')
+        .replace(/\*倒垃圾[^
+]*/g, '')
+        .replace(/[
+	]+/g, '')
         .trim();
 
       const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
@@ -992,7 +1131,10 @@
 
     function toggleReviewDrawer(open) {
       const drawer = document.getElementById('reviewDrawer');
+      const item = document.getElementById('adminDropdown');
+      
       if (open) {
+        if (item) item.classList.add('hidden');
         renderReviewList();
         drawer.classList.remove('hidden');
       } else {
@@ -1008,12 +1150,22 @@
       const pendingCount = changeList.filter(b => b.approved !== true).length;
 
       document.getElementById('pendingCountBadge').innerText = `${pendingCount} 筆待確認`;
+      
+      const badgeSmall = document.getElementById('pendingBadgeSmall');
+      if (badgeSmall) {
+          badgeSmall.innerText = `(${pendingCount})`;
+          if (pendingCount > 0) badgeSmall.classList.remove('hidden');
+          else badgeSmall.classList.add('hidden');
+      }
+
       const badgeEl = document.getElementById('pendingBadge');
-      if (pendingCount > 0) {
-        badgeEl.innerText = pendingCount;
-        badgeEl.classList.remove('hidden');
-      } else {
-        badgeEl.classList.add('hidden');
+      if (badgeEl) {
+        if (pendingCount > 0) {
+          badgeEl.innerText = pendingCount;
+          badgeEl.classList.remove('hidden');
+        } else {
+          badgeEl.classList.add('hidden');
+        }
       }
 
       if (changeList.length === 0) {
@@ -1086,12 +1238,22 @@
         snapshot.forEach(doc => cloudBookings.push(doc.data()));
 
         const pendingCount = cloudBookings.filter(b => b.hasChanges === true && b.approved !== true).length;
+        
+        const badgeSmall = document.getElementById('pendingBadgeSmall');
+        if (badgeSmall) {
+            badgeSmall.innerText = `(${pendingCount})`;
+            if (pendingCount > 0) badgeSmall.classList.remove('hidden');
+            else badgeSmall.classList.add('hidden');
+        }
+
         const badgeEl = document.getElementById('pendingBadge');
-        if (pendingCount > 0) {
-          badgeEl.innerText = pendingCount;
-          badgeEl.classList.remove('hidden');
-        } else {
-          badgeEl.classList.add('hidden');
+        if (badgeEl) {
+          if (pendingCount > 0) {
+            badgeEl.innerText = pendingCount;
+            badgeEl.classList.remove('hidden');
+          } else {
+            badgeEl.classList.add('hidden');
+          }
         }
       } catch (e) {
         console.error("讀取失敗:", e);
@@ -1147,6 +1309,7 @@
       calculateDynamicMonths();
       renderMonthSelectors();
       updatePageTitle();
+      await loadGlobalSettings();
       await loadCloudVenues();
       await loadCloudOverrides();
       await loadCloudGarbageDuty();

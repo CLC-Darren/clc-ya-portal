@@ -37,7 +37,7 @@
   </script>
   <style>
     html { font-size: 15px; }
-    @media (min-width: 1024px) { html { font-size: 17px; } }
+    @media (min-width: 1024px) { html { font-size: 16px; } }
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
@@ -114,38 +114,40 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
-  <!-- 頂部統一樣式導航列（完全對齊 index.html） -->
+  <!-- 頂部統一樣式導航列 -->
   <header class="border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-18 lg:h-22 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 lg:h-20 flex items-center justify-between">
       
       <!-- Logo 區塊 -->
       <a href="index.html" class="flex items-center group">
-        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
+        <div class="px-4 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-widest shadow-sm">
           CLC YA
         </div>
       </a>
 
       <!-- 右側動作群 -->
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-1.5 sm:space-x-2 relative">
         
-        <!-- 管理員純 Icon -->
-        <button id="adminLoginBtn" onclick="handleAdminIconClick()" title="管理員登入 / 狀態" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
-          <span id="adminBtnIcon">👑</span>
-          <span id="adminActiveDot" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-        </button>
-
-        <!-- 查看場地總表 (🔍) -->
-        <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
-          🔍
-        </a>
+        <!-- 管理員下拉 -->
+        <div class="relative">
+          <button id="adminLoginBtn" onclick="toggleAdminDropdown()" title="管理員登入 / 狀態" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition relative active:scale-95">
+            <span id="adminBtnIcon">👑</span>
+            <span id="adminActiveDot" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          </button>
+          
+          <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-[#161924] rounded-xl shadow-xl border border-slate-200 dark:border-brand-border py-1 z-50">
+            <a href="venue.html" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 font-semibold">🔍 前往總表後台</a>
+            <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold border-t border-slate-100 dark:border-white/5 mt-1">登出管理員</button>
+          </div>
+        </div>
 
         <!-- 登記筆記 Icon -->
-        <a href="signup.html" title="小組聚會登記" class="w-10 h-10 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm shadow-sm transition active:scale-95">
+        <a href="signup.html" title="小組聚會登記" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm sm:text-base shadow-sm transition active:scale-95">
           ✏️
         </a>
 
         <!-- 深淺切換 -->
-        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
+        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm sm:text-base transition">
           <span class="dark:hidden">🌙</span>
           <span class="hidden dark:inline">☀️</span>
         </button>
@@ -157,10 +159,8 @@
   <!-- 核心主內容區 -->
   <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
     
-    <!-- 第一層：時段切換 + 空間切換 -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/60 pb-2.5">
       
-      <!-- 時段切換 -->
       <div class="flex items-center space-x-2">
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">時段：</span>
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
@@ -173,7 +173,6 @@
         </div>
       </div>
 
-      <!-- 空間切換 -->
       <div class="flex items-center space-x-2">
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">空間：</span>
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
@@ -188,7 +187,6 @@
 
     </div>
 
-    <!-- 標題與操作按鈕 -->
     <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3 py-2 rounded-xl shadow-sm">
       <div class="min-w-0">
         <h2 id="currentLocationTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
@@ -209,13 +207,12 @@
       </div>
     </div>
 
-    <!-- 緊湊滿版表格 -->
     <div id="tableDisplayArea">
     </div>
 
   </main>
 
-  <footer class="border-t border-slate-200 dark:border-white/10 py-3 text-center text-[10px] text-slate-400 dark:text-brand-muted">
+  <footer class="border-t border-slate-200 dark:border-white/10 py-4 text-center text-xs text-slate-400 dark:text-brand-muted">
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
   </footer>
 
@@ -287,8 +284,7 @@
       projectId: "clc-ya-portal",
       storageBucket: "clc-ya-portal.firebasestorage.app",
       messagingSenderId: "503602694661",
-      appId: "1:503602694661:web:3cc621cd62a21c50556a6c",
-      measurementId: "G-GVLHE1PT24"
+      appId: "1:503602694661:web:3cc621cd62a21c50556a6c"
     };
 
     firebase.initializeApp(firebaseConfig);
@@ -301,6 +297,24 @@
         window.location.href = "venue.html";
       } else {
         loadCurrentConfig();
+      }
+    });
+
+    function toggleAdminDropdown() {
+      const dropdown = document.getElementById('adminDropdown');
+      dropdown.classList.toggle('hidden');
+    }
+
+    async function handleAdminLogout() {
+      await auth.signOut();
+      window.location.href = "index.html";
+    }
+
+    document.addEventListener('click', function(event) {
+      const btn = document.getElementById('adminLoginBtn');
+      const dropdown = document.getElementById('adminDropdown');
+      if (btn && dropdown && !btn.contains(event.target) && !dropdown.contains(event.target)) {
+        dropdown.classList.add('hidden');
       }
     });
 
@@ -460,16 +474,6 @@
       } finally {
         btn.innerText = "儲存";
         btn.disabled = false;
-      }
-    }
-
-    async function handleAdminIconClick() {
-      const user = auth.currentUser;
-      if (user) {
-        if (confirm(`目前已以管理員【${user.email}】登入。\n是否要登出管理員身分？`)) {
-          await auth.signOut();
-          window.location.href = "index.html";
-        }
       }
     }
 
