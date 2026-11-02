@@ -43,7 +43,8 @@
             <input type="checkbox" data-notify="${esc(u.email)}" ${u.known && u.notifyReview?'checked':''} ${loaded?'':'disabled'} aria-label="${esc(u.email)} 接收每日 09:00 審核摘要">接收審核 Email
           </label>
           <span class="text-[11px] ${u.known?(u.notifyReview?'text-emerald-400':'text-slate-400'):'text-amber-400'}">${notice}</span>
-          ${u.bootstrap?'':`<button type="button" class="rounded-md px-2.5 py-1.5 border border-slate-600 text-xs ${active?'text-rose-400':'text-emerald-400'}" data-toggle="${esc(u.email)}" ${loaded?'':'disabled'}>${active?'停用':'啟用'}</button>`}
+          <button type="button" class="rounded-md px-2.5 py-1.5 border border-teal-700 text-xs text-teal-300 hover:bg-teal-500/10 disabled:opacity-40" data-test-recipient="${esc(u.email)}" ${loaded && active?'':'disabled'} title="寄送測試信給 ${esc(u.email)}">✉️ 測試寄信</button>
+          ${u.bootstrap?'':`<button type="button" class="rounded-md px-2.5 py-1.5 border border-slate-600 text-xs ${active?'text-rose-400':'text-emerald-400'}" data-toggle="${esc(u.email)}" ${loaded?'':'disabled'}>${active?'停用':'啟用'}</button><button type="button" class="rounded-md px-2.5 py-1.5 border border-rose-700/70 text-xs text-rose-400 hover:bg-rose-500/10" data-delete="${esc(u.email)}" ${loaded?'':'disabled'} title="永久移除 ${esc(u.email)} 的管理員權限">刪除</button>`}
         </div>
       </div>`;
     }).join('');
@@ -72,6 +73,40 @@
       }catch(e){
         $('usersListStatus').textContent='設定儲存失敗：'+e.message;
         alert('Email 通知設定儲存失敗：'+e.message+'\n請先更新 Firestore Security Rules。');
+        await render();
+      }finally{busy=false;}
+    }));
+    // 單獨測試寄信：後端會再次確認收件者仍是有效管理員，不能寄給任意信箱。
+    $('usersList').querySelectorAll('[data-test-recipient]').forEach(el=>el.addEventListener('click',async()=>{
+      if(busy)return;
+      const email=el.dataset.testRecipient;
+      const row=rows.find(r=>r.email===email);
+      if(!row || (!row.bootstrap && row.active!==true))return;
+      busy=true;el.disabled=true;
+      $('usersListStatus').textContent=`正在寄送測試信給 ${email}…`;
+      try {
+        const fn=firebase.app().functions('asia-east1').httpsCallable('sendTestReviewEmail');
+        const result=await fn({recipientEmail:email});
+        $('usersListStatus').textContent=`已向 ${result.data.recipient} 寄送測試信，請確認收件匣與垃圾郵件匣。`;
+      }catch(e){
+        $('usersListStatus').textContent=`測試信寄送失敗（${email}）：${e.message||String(e)}。請確認 Cloud Functions 與 SMTP 設定。`;
+      }finally{busy=false;el.disabled=false;}
+    }));
+    // 僅允許刪除新增的管理員；初始兩位不顯示刪除按鈕，Rules 也禁止刪除。
+    $('usersList').querySelectorAll('[data-delete]').forEach(el=>el.addEventListener('click',async()=>{
+      if(busy)return;
+      const email=el.dataset.delete;
+      const row=rows.find(r=>r.email===email);
+      if(!row || row.bootstrap)return;
+      if(!confirm(`確定永久刪除管理員「${email}」？\n\n將移除其後台權限與審核 Email 設定；日後如需恢復，必須重新新增。`))return;
+      busy=true;el.disabled=true;
+      $('usersListStatus').textContent=`正在刪除 ${email}…`;
+      try {
+        await window.db.collection('admin_users').doc(email).delete();
+        await render();
+        $('usersListStatus').textContent=`已刪除 ${email} 的管理員設定。`;
+      }catch(e){
+        alert('刪除失敗：'+e.message);
         await render();
       }finally{busy=false;}
     }));
