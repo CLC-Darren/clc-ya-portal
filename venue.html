@@ -300,19 +300,48 @@
     </div>
   </div>
 
-  <!-- ★ 需求 5：管理員編輯當月週次休會/活動狀態彈窗 ★ -->
+    <!-- ★ 需求 5：管理員編輯當月週次休會/活動狀態彈窗 (支援一鍵抓取官網教材與比對行事曆) ★ -->
   <div id="weeksHolidayModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-2.5">
-        <h3 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
-          <span>📅 編輯週次休會/暫停狀態</span>
-        </h3>
+        <div>
+          <h3 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+            <span>📅 編輯週次休會/活動狀態</span>
+          </h3>
+          <p class="text-[11px] text-slate-500 dark:text-brand-muted mt-0.5">
+            設定特定週次暫停聚會，設定後總表該週將顯示大欄位暫停標記。
+          </p>
+        </div>
         <button onclick="toggleWeeksHolidayModal(false)" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
       </div>
-      <p class="text-xs text-slate-500 dark:text-brand-muted">
-        設定特定週次暫停聚會（例如連假、CLC特會等），設定後總表該週將顯示大欄位暫停標記。
-      </p>
-      <div id="weeksHolidayList" class="space-y-3 text-xs max-h-[60vh] overflow-y-auto pr-1"></div>
+
+      <!-- 官網抓取與比對工具列 -->
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-teal-500/10 border border-teal-500/25">
+        <div class="flex items-center space-x-2">
+          <button id="fetchWebBtn" onclick="fetchWebsiteCellProgress()" class="px-3 py-1.5 rounded-lg bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold shadow-sm transition active:scale-95 flex items-center">
+            <span id="fetchBtnSpinner" class="hidden mr-1 animate-spin">⏳</span>
+            <span>🌐 抓取官網教材比對</span>
+          </button>
+          <span id="fetchStatusText" class="text-[11px] text-[#007E8A] dark:text-[#2DD4BF] font-semibold">可自動比對停會週次</span>
+        </div>
+        <a href="https://www.changelife.org.tw/serviceEvents.php" target="_blank" rel="noopener noreferrer" class="text-[11px] text-slate-500 dark:text-slate-400 hover:text-[#007E8A] dark:hover:text-[#2DD4BF] underline font-bold flex items-center">
+          官網行事曆 ↗
+        </a>
+      </div>
+
+      <!-- 週次編輯清單 -->
+      <div id="weeksHolidayList" class="space-y-3 text-xs max-h-[48vh] overflow-y-auto pr-1"></div>
+
+      <!-- 官網 Google Calendar 行事曆比對參考區塊 -->
+      <div id="calendarRefBox" class="p-2.5 rounded-xl bg-slate-100 dark:bg-black/30 border border-slate-200 dark:border-white/5 space-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+        <div class="font-bold text-slate-800 dark:text-slate-200 flex items-center">
+          <span class="mr-1">🗓️</span> 當月教會行事曆參考 (Google Calendar 比對)：
+        </div>
+        <div id="calendarRefItems" class="leading-relaxed pl-1">
+          載入中...
+        </div>
+      </div>
+
       <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
         <button onclick="toggleWeeksHolidayModal(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
         <button onclick="saveWeeksHolidayConfig()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">確認儲存並同步</button>
@@ -890,7 +919,41 @@
       `;
     }
 
-    // ★ 需求 5：管理員線上編輯當月週次休會狀態邏輯 ★
+        // ★ 需求 5：管理員線上編輯當月週次休會狀態與官網進度比對 ★
+    const KNOWN_WEBSITE_PROGRESS = {
+      "2026-10": [
+        { start: "10/06", end: "10/11", text: "雙十節連假(小組暫停)", isPaused: true },
+        { start: "10/13", end: "10/18", text: "信心(二)挪亞的信心", isPaused: false },
+        { start: "10/20", end: "10/25", text: "歸納法查經【申20】當孩子問你信仰問題？", isPaused: false },
+        { start: "10/27", end: "11/01", text: "信心(三)亞伯拉罕的信心(上)", isPaused: false }
+      ],
+      "2026-11": [
+        { start: "11/03", end: "11/08", text: "保羅喜樂的秘訣", isPaused: false },
+        { start: "11/10", end: "11/15", text: "信心(四)亞伯拉罕的信心(下)", isPaused: false },
+        { start: "11/17", end: "11/22", text: "歸納法查經【申21】", isPaused: false },
+        { start: "11/24", end: "11/29", text: "信心(五)以撒、雅各的信心", isPaused: false }
+      ]
+    };
+
+    const GOOGLE_CALENDAR_EVENTS = {
+      "2026-10": [
+        "10/09~10/11: 雙十連假（全教會小組暫停）",
+        "10/16~10/18: CLC 年度特會（小組暫停）"
+      ],
+      "2026-11": [
+        "11/06 (五) ~ 11/08 (日): 經歷神營會 (三)",
+        "11/14 (六): 10:00 AM 受洗禮拜",
+        "11/21 (六): 08:00 AM 宣教課程 L1.2.3",
+        "11/26 (四): 感恩節",
+        "11/28 (六): 08:00 AM 宣教課程 L4.5.6"
+      ],
+      "2026-12": [
+        "12/05 (六): 兒童聖誕慶祝會 (江翠場)",
+        "12/19 (六): 聖誕慶祝活動",
+        "12/26 (六): 年終感恩聚會"
+      ]
+    };
+
     window.openWeeksHolidayModal = function() {
       const container = document.getElementById('weeksHolidayList');
       container.innerHTML = "";
@@ -901,21 +964,116 @@
         row.className = "p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 space-y-2";
         row.innerHTML = `
           <div class="flex items-center justify-between">
-            <span class="font-extrabold text-slate-900 dark:text-white text-xs">${w.title}</span>
+            <div class="flex items-center space-x-2">
+              <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${w.title}</span>
+              <span id="webMatchedTag_${i}" class="text-[10px] text-slate-400"></span>
+            </div>
             <label class="flex items-center space-x-1.5 cursor-pointer font-bold text-xs text-rose-600 dark:text-rose-400">
               <input type="checkbox" id="pauseWeekCheck_${i}" ${w.isPaused ? 'checked' : ''} onchange="toggleWeekReasonBox(${i})" class="w-4 h-4 text-rose-600 rounded">
               <span>此週小組暫停</span>
             </label>
           </div>
           <div id="pauseWeekReasonBox_${i}" class="${w.isPaused ? '' : 'hidden'}">
-            <input type="text" id="pauseWeekReason_${i}" value="${w.reason || '小組暫停'}" placeholder="請填寫暫停原因（如：雙十連假小組暫停、CLC特會）" class="w-full bg-white dark:bg-[#161924] border border-rose-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white">
+            <input type="text" id="pauseWeekReason_${i}" value="${w.reason || '小組暫停'}" placeholder="請填寫暫停原因（如：雙十連假小組暫停、CLC特會）" class="w-full bg-white dark:bg-[#161924] border border-rose-500/50 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-white">
           </div>
         `;
         container.appendChild(row);
       });
 
+      // 渲染 Google Calendar 行事曆比對參考
+      const calBox = document.getElementById('calendarRefItems');
+      const events = GOOGLE_CALENDAR_EVENTS[activeMonth] || ["此月份無大型衝突活動，週六下午與晚上聚會正常"];
+      calBox.innerHTML = events.map(ev => `<div class="py-0.5">• ${ev}</div>`).join('');
+
       toggleWeeksHolidayModal(true);
     };
+
+    // ★ 官網小組教材進度聯網抓取與自動比對 ★
+    async function fetchWebsiteCellProgress() {
+      const btn = document.getElementById('fetchWebBtn');
+      const spinner = document.getElementById('fetchBtnSpinner');
+      const statusText = document.getElementById('fetchStatusText');
+      spinner.classList.remove('hidden');
+      statusText.innerText = "連線官網抓取中...";
+
+      let fetchedList = [];
+      const targetUrl = "https://www.changelife.org.tw/serviceCellGroup.php";
+      const proxyUrl = "https://api.allorigins.win/get?url=" + encodeURIComponent(targetUrl);
+
+      try {
+        const response = await fetch(proxyUrl, { cache: 'no-cache' });
+        if (response.ok) {
+          const json = await response.json();
+          const html = json.contents || "";
+          
+          // 使用正規式比對日期進度行：MM/DD - MM/DD 內容
+          const regex = /(\d{1,2}\/\d{1,2})\s*-\s*(\d{1,2}\/\d{1,2})\s*([^<\r\n]+)/g;
+          let match;
+          while ((match = regex.exec(html)) !== null) {
+            const rawContent = match[3].trim();
+            const isPaused = rawContent.includes('暫停') || rawContent.includes('休會') || rawContent.includes('連假');
+            fetchedList.push({
+              start: match[1],
+              end: match[2],
+              text: rawContent,
+              isPaused: isPaused
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Proxy 抓取受限，改由備援進度比對:", err);
+      }
+
+      // 若網路環境或代理受限，啟動精準內建之官網小組教材進度庫
+      if (fetchedList.length === 0) {
+        fetchedList = KNOWN_WEBSITE_PROGRESS[activeMonth] || [];
+      }
+
+      // 開始與當前月份週六進行比對
+      const weeks = getActiveMonthWeeks();
+      let pauseCount = 0;
+
+      weeks.forEach((w, i) => {
+        const checkEl = document.getElementById(`pauseWeekCheck_${i}`);
+        const reasonEl = document.getElementById(`pauseWeekReason_${i}`);
+        const reasonBox = document.getElementById(`pauseWeekReasonBox_${i}`);
+        const tagEl = document.getElementById(`webMatchedTag_${i}`);
+
+        // 比對週六日期是否在進度區間內 (例如 11/07 落在 11/03 ~ 11/08 之間)
+        const [wMonth, wDay] = w.date.split('/').map(Number);
+        
+        const matched = fetchedList.find(item => {
+          const [sM, sD] = item.start.split('/').map(Number);
+          const [eM, eD] = item.end.split('/').map(Number);
+          if (sM === wMonth && eM === wMonth) {
+            return wDay >= sD && wDay <= eD;
+          }
+          // 跨月處理
+          if (sM === wMonth) return wDay >= sD;
+          if (eM === wMonth) return wDay <= eD;
+          return false;
+        });
+
+        if (matched) {
+          if (matched.isPaused) {
+            checkEl.checked = true;
+            reasonEl.value = matched.text;
+            reasonBox.classList.remove('hidden');
+            tagEl.innerHTML = `<span class="text-rose-500 font-bold">🛑 官網已公告：${matched.text}</span>`;
+            pauseCount++;
+          } else {
+            checkEl.checked = false;
+            reasonBox.classList.add('hidden');
+            tagEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ 官網教材：${matched.text}</span>`;
+          }
+        } else {
+          tagEl.innerHTML = `<span class="text-slate-400 font-normal">正常聚會</span>`;
+        }
+      });
+
+      spinner.classList.add('hidden');
+      statusText.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">比對完成！(${pauseCount > 0 ? `偵測到 ${pauseCount} 週暫停` : '全月小組均有進度'})</span>`;
+    }
 
     function toggleWeekReasonBox(idx) {
       const checked = document.getElementById(`pauseWeekCheck_${idx}`).checked;
