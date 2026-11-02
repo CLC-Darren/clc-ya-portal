@@ -96,10 +96,12 @@
 
     @media (min-width: 768px) {
       .matrix-table th.col-venue, .matrix-table td.col-venue {
-        width: 124px !important;
-        min-width: 124px !important;
-        max-width: 140px !important;
-        padding-left: 0.75rem !important;
+        width: 172px !important;
+        min-width: 172px !important;
+        max-width: 190px !important;
+        padding-left: 0.85rem !important;
+        padding-right: 0.5rem !important;
+        white-space: nowrap !important;
       }
       .matrix-table th, .matrix-table td {
         padding: 0.65rem 0.45rem !important;
@@ -108,6 +110,14 @@
         font-size: 18px !important;
         letter-spacing: 0.25rem !important;
         line-height: 1.35 !important;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .matrix-table th.col-venue, .matrix-table td.col-venue {
+        width: 185px !important;
+        min-width: 185px !important;
+        max-width: 200px !important;
       }
     }
 
@@ -159,7 +169,7 @@
 
     /* 同一共享空間內部的列：細虛線分隔 */
     .matrix-table tr.shared-inner-border td {
-      border-bottom: 1px dashed rgba(148, 163, 184, 0.25) !important;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.22) !important;
     }
     .dark .matrix-table tr.shared-inner-border td {
       border-bottom: 1px dashed rgba(255, 255, 255, 0.12) !important;
@@ -167,19 +177,32 @@
 
     /* 普通空間一般分界線 */
     .matrix-table tr.room-divider td {
-      border-bottom: 1.5px solid rgba(148, 163, 184, 0.25) !important;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
     }
     .dark .matrix-table tr.room-divider td {
-      border-bottom: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
     }
 
-    /* 不同空間之間的實體間隔分界線 */
+    /* 前一列避免底線與緊接的雙隔線重疊 */
+    .matrix-table tr.no-border-bottom td {
+      border-bottom: none !important;
+    }
+
+    /* ★ 需求：共享空間上下的線使用一般線粗細的雙隔線，上下都要有 ★ */
+    .matrix-table tr.space-group-start td {
+      border-top: 3px double rgba(148, 163, 184, 0.65) !important;
+    }
+    .dark .matrix-table tr.space-group-start td {
+      border-top: 3px double rgba(255, 255, 255, 0.35) !important;
+    }
+
     .matrix-table tr.space-group-end td {
-      border-bottom: 3.5px solid rgba(148, 163, 184, 0.45) !important;
+      border-bottom: 3px double rgba(148, 163, 184, 0.65) !important;
     }
     .dark .matrix-table tr.space-group-end td {
-      border-bottom: 3.5px solid rgba(255, 255, 255, 0.25) !important;
-    }</style>
+      border-bottom: 3px double rgba(255, 255, 255, 0.35) !important;
+    }
+  </style>
 
   <script>
     if (localStorage.getItem('theme') === 'light') {
@@ -907,22 +930,32 @@
                 const isFirstOfGroup = isShared && (!prevVenue || prevVenue.sharedGroup !== v.sharedGroup);
                 const isLastOfGroup = isShared && (!nextVenue || nextVenue.sharedGroup !== v.sharedGroup);
                 const isMiddleOfGroup = isShared && !isLastOfGroup;
+                const isPrecedingSharedGroup = nextVenue && nextVenue.sharedGroup && (!!v.sharedGroup || v.sharedGroup !== nextVenue.sharedGroup);
 
-                // 邊框與間隙設定：同空間內部為細虛線，空間群組結尾處為厚分隔帶 (跟上下有顯著間隙)
+                // 邊框與間隙設定：
+                // 1. 同一共享空間內部各列為細虛線 (shared-inner-border)
+                // 2. 共享空間頂部 (首列) 上方為雙隔線 (space-group-start: border-top 3px double)
+                // 3. 共享空間底部 (末列) 下方為雙隔線 (space-group-end: border-bottom 3px double)
+                // 4. 前一列避免底線與緊接的雙隔線重疊 (no-border-bottom)
                 let rowBorderClass = "room-divider";
                 if (isMiddleOfGroup) {
                   rowBorderClass = "shared-inner-border";
                 } else if (isLastOfGroup) {
                   rowBorderClass = "space-group-end";
                 }
+                if (isFirstOfGroup) {
+                  rowBorderClass += " space-group-start";
+                }
+                if (isPrecedingSharedGroup) {
+                  rowBorderClass += " no-border-bottom";
+                }
 
-                const sharedBgClass = isShared ? "shared-room-row" : "";
                 const venueColBorder = isShared ? "shared-col-venue" : "";
 
                 return `
                   <tr class="${rowBorderClass} ${sharedBgClass}">
                     <td class="col-venue text-left ${venueColBorder}">
-                      <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[15px] md:text-base leading-tight">${v.name}</div>
+                      <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[15px] md:text-base leading-tight md:whitespace-nowrap">${v.name}</div>
                       <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
                         <span>🧹 打掃</span>
                       </button>
