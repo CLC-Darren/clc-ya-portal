@@ -184,6 +184,61 @@
     // =========================================================================
     // ★ 需求 1：主會堂括弧說明微調完成 ★
     // =========================================================================
+    // ★ 強制正規化函數：保證無論 Firestore 存入何種歷史舊名稱或缺少屬性，一律轉正為最新名稱與 sharedGroup ★
+    function normalizeVenueItem(v) {
+      if (!v) return v;
+      let name = (v.name || "").trim();
+
+      // 1. 主會堂 (7組)
+      if (name.includes("主堂") || name.includes("主會堂")) {
+        v.sharedGroup = "main_hall";
+        if (name.includes("控") || name.includes("音控")) {
+          v.name = "主會堂(控台前)";
+        } else if (name.includes("講員")) {
+          v.name = "主會堂(講員前)";
+        } else if (name.includes("前門") && !name.includes("側門") && !name.includes("旁")) {
+          v.name = "主會堂(靠前門)";
+        } else if (name.includes("側門") || name.includes("門旁") || name.includes("旁邊")) {
+          v.name = "主會堂(側門旁)";
+        } else if (name.includes("舞台")) {
+          v.name = "主會堂(舞台上)";
+        } else if (name.includes("後段前")) {
+          v.name = "主會堂(後段前)";
+        } else if (name.includes("後門") || name.includes("後靠門") || name.includes("後段靠後門")) {
+          v.name = "主會堂(靠後門)";
+        } else {
+          v.name = "主會堂(控台前)";
+        }
+      }
+      // 2. 兒主 (2組)
+      else if (name.includes("兒主")) {
+        v.sharedGroup = "children_room";
+        if (name.includes("前")) v.name = "兒主(前)";
+        else if (name.includes("後")) v.name = "兒主(後)";
+      }
+      // 3. 餐廳 (2組)
+      else if (name.includes("餐廳")) {
+        v.sharedGroup = "cafeteria";
+        if (name.includes("1") || name.includes("一") || name.includes("區1")) v.name = "餐廳(區1)";
+        else if (name.includes("2") || name.includes("二") || name.includes("區2")) v.name = "餐廳(區2)";
+      }
+      // 4. 沙發 (2組)
+      else if (name.includes("沙發")) {
+        v.sharedGroup = "sofa_zone";
+        if (name.includes("窗")) v.name = "沙發(靠窗)";
+        else if (name.includes("內")) v.name = "沙發(內側)";
+      }
+      // 5. 教室 (2組，排除幼幼教室)
+      else if (name.includes("教室") && !name.includes("幼幼")) {
+        v.sharedGroup = "annex_classroom";
+        if (name.includes("前")) v.name = "教室(前)";
+        else if (name.includes("後")) v.name = "教室(後)";
+      } else {
+        delete v.sharedGroup;
+      }
+      return v;
+    }
+
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
         { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
@@ -298,12 +353,12 @@
       try {
         const doc = await window.db.collection("system_config").doc(docKey).get();
         if (doc.exists && doc.data().list && doc.data().list.length > 0) {
-          currentList = doc.data().list;
+          currentList = doc.data().list.map(v => normalizeVenueItem(v));
         } else {
-          currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey]));
+          currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => normalizeVenueItem(v));
         }
       } catch (e) {
-        currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey]));
+        currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => normalizeVenueItem(v));
       }
       renderVenuesTable();
     }

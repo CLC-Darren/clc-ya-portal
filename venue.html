@@ -150,37 +150,42 @@
     }
 
     /* ★ 需求 2：共享空間 Highlight 與上下明顯物理間隙樣式 ★ */
-    .shared-room-row {
+    .matrix-table tr.shared-room-row td {
       background-color: rgba(0, 126, 138, 0.08) !important;
     }
-    .dark .shared-room-row {
-      background-color: rgba(45, 212, 191, 0.10) !important;
+    .dark .matrix-table tr.shared-room-row td {
+      background-color: #0E2429 !important;
     }
-    .shared-col-venue {
-      border-left: 5px solid #007E8A !important;
+    .matrix-table tr.shared-room-row td.col-venue {
+      background-color: #F0FDFA !important;
+      border-left: 6px solid #007E8A !important;
     }
-    .dark .shared-col-venue {
-      border-left: 5px solid #2DD4BF !important;
+    .dark .matrix-table tr.shared-room-row td.col-venue {
+      background-color: #102B31 !important;
+      border-left: 6px solid #2DD4BF !important;
     }
+
     /* 同一共享空間內部的列：細虛線分隔 */
-    .shared-inner-border td {
-      border-bottom: 1.5px dashed rgba(0, 126, 138, 0.32) !important;
+    .matrix-table tr.shared-inner-border td {
+      border-bottom: 1.5px dashed rgba(0, 126, 138, 0.35) !important;
     }
-    .dark .shared-inner-border td {
-      border-bottom: 1.5px dashed rgba(45, 212, 191, 0.25) !important;
+    .dark .matrix-table tr.shared-inner-border td {
+      border-bottom: 1.5px dashed rgba(45, 212, 191, 0.35) !important;
     }
-    /* 不同空間之間的實體間隙隔離帶 (加粗間距) */
-    .space-group-end td {
-      border-bottom: 6px solid #CBD5E1 !important;
+
+    /* 不同空間之間的實體間隙隔離帶 (加粗厚線，產生顯著實體間隔) */
+    .matrix-table tr.space-group-end td {
+      border-bottom: 10px solid #E2E8F0 !important;
     }
-    .dark .space-group-end td {
-      border-bottom: 6px solid #050608 !important;
+    .dark .matrix-table tr.space-group-end td {
+      border-bottom: 10px solid #000000 !important;
     }
+
     /* 普通空間一般分界線 */
-    .room-divider td {
+    .matrix-table tr.room-divider td {
       border-bottom: 2px solid rgba(148, 163, 184, 0.35) !important;
     }
-    .dark .room-divider td {
+    .dark .matrix-table tr.room-divider td {
       border-bottom: 2px solid rgba(255, 255, 255, 0.18) !important;
     }
   </style>
@@ -423,6 +428,61 @@
     // =========================================================================
     // ★ 官方名冊：主會堂微調完成，5 大共享空間精準歸屬 sharedGroup ★
     // =========================================================================
+    // ★ 強制正規化函數：保證無論 Firestore 存入何種歷史舊名稱或缺少屬性，一律轉正為最新名稱與 sharedGroup ★
+    function normalizeVenueItem(v) {
+      if (!v) return v;
+      let name = (v.name || "").trim();
+
+      // 1. 主會堂 (7組)
+      if (name.includes("主堂") || name.includes("主會堂")) {
+        v.sharedGroup = "main_hall";
+        if (name.includes("控") || name.includes("音控")) {
+          v.name = "主會堂(控台前)";
+        } else if (name.includes("講員")) {
+          v.name = "主會堂(講員前)";
+        } else if (name.includes("前門") && !name.includes("側門") && !name.includes("旁")) {
+          v.name = "主會堂(靠前門)";
+        } else if (name.includes("側門") || name.includes("門旁") || name.includes("旁邊")) {
+          v.name = "主會堂(側門旁)";
+        } else if (name.includes("舞台")) {
+          v.name = "主會堂(舞台上)";
+        } else if (name.includes("後段前")) {
+          v.name = "主會堂(後段前)";
+        } else if (name.includes("後門") || name.includes("後靠門") || name.includes("後段靠後門")) {
+          v.name = "主會堂(靠後門)";
+        } else {
+          v.name = "主會堂(控台前)";
+        }
+      }
+      // 2. 兒主 (2組)
+      else if (name.includes("兒主")) {
+        v.sharedGroup = "children_room";
+        if (name.includes("前")) v.name = "兒主(前)";
+        else if (name.includes("後")) v.name = "兒主(後)";
+      }
+      // 3. 餐廳 (2組)
+      else if (name.includes("餐廳")) {
+        v.sharedGroup = "cafeteria";
+        if (name.includes("1") || name.includes("一") || name.includes("區1")) v.name = "餐廳(區1)";
+        else if (name.includes("2") || name.includes("二") || name.includes("區2")) v.name = "餐廳(區2)";
+      }
+      // 4. 沙發 (2組)
+      else if (name.includes("沙發")) {
+        v.sharedGroup = "sofa_zone";
+        if (name.includes("窗")) v.name = "沙發(靠窗)";
+        else if (name.includes("內")) v.name = "沙發(內側)";
+      }
+      // 5. 教室 (2組，排除幼幼教室)
+      else if (name.includes("教室") && !name.includes("幼幼")) {
+        v.sharedGroup = "annex_classroom";
+        if (name.includes("前")) v.name = "教室(前)";
+        else if (name.includes("後")) v.name = "教室(後)";
+      } else {
+        delete v.sharedGroup;
+      }
+      return v;
+    }
+
     const OFFICIAL_SHEET_DEFAULTS = {
       // 1. 教會本堂 · 週六晚上
       venues_church_night: [
@@ -842,11 +902,14 @@
                   <tr class="${rowBorderClass} ${sharedBgClass}">
                     <td class="col-venue text-left ${venueColBorder}">
                       ${isFirstOfGroup ? `
-                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] md:text-[10px] font-black bg-[#007E8A]/20 text-[#007E8A] dark:text-[#2DD4BF] border border-[#007E8A]/30 mb-0.5 shadow-sm">
+                        <div class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black bg-[#007E8A] text-white dark:bg-[#2DD4BF] dark:text-slate-900 shadow-sm mb-1">
                           👥 共享空間
-                        </span>` : ''}
+                        </div>` : (isShared ? `
+                        <div class="text-[9px] font-bold text-[#007E8A] dark:text-[#2DD4BF] tracking-tight mb-0.5 opacity-80">
+                          • 共享空間
+                        </div>` : '')}
                       <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[15px] md:text-base leading-tight">${v.name}</div>
-                      <button onclick="openCleaningBubble('${v.name}', \`${v.clean.replace(/`/g, '\\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
+                      <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
                         <span>🧹 打掃</span>
                       </button>
                     </td>
@@ -881,7 +944,7 @@
                         const booking = cloudBookings.find(b => b.groupId.includes(v.defaultGroup));
                         if (booking && v.defaultGroup !== "") {
                           const weekStatus = booking.weeks ? booking.weeks[w.date] : "正常聚會";
-                          if (weekStatus === "暫停聚會" || weekStatus === "小組休會" || weekStatus === "配合公休暫停") {
+                          if (weekStatus && (weekStatus.includes("休會") || weekStatus.includes("暫停") || weekStatus === "配合公休暫停")) {
                             cellText = "n/a";
                             style = "cell-na";
                             badge = '<div class="text-[8px] md:text-[10px] text-slate-400 leading-none mt-0.5 md:mt-1 pointer-events-none">休會釋出</div>';
@@ -1335,16 +1398,39 @@
 
     async function loadCloudVenues() {
       const docKey = `venues_${activeLocation}_${activeTimeSlot}`;
+      let isDirty = false;
       try {
         const doc = await window.db.collection("system_config").doc(docKey).get();
         if (doc.exists && doc.data().list && doc.data().list.length > 0) {
-          currentVenuesList = doc.data().list;
+          currentVenuesList = doc.data().list.map(rawItem => {
+            const oldName = rawItem.name;
+            const hadSharedGroup = !!rawItem.sharedGroup;
+            const item = normalizeVenueItem(rawItem);
+            if (item.name !== oldName || !hadSharedGroup && item.sharedGroup) {
+              isDirty = true;
+            }
+            return item;
+          });
         } else {
-          currentVenuesList = OFFICIAL_SHEET_DEFAULTS[docKey] || [];
+          currentVenuesList = (OFFICIAL_SHEET_DEFAULTS[docKey] || []).map(v => normalizeVenueItem(v));
+          isDirty = true;
         }
       } catch (e) {
-        currentVenuesList = OFFICIAL_SHEET_DEFAULTS[docKey] || [];
+        currentVenuesList = (OFFICIAL_SHEET_DEFAULTS[docKey] || []).map(v => normalizeVenueItem(v));
       }
+
+      // 如果發現舊版名稱或缺少 sharedGroup，由管理員在背景自動修正回寫 Firestore
+      if (isDirty && window.isAdmin) {
+        try {
+          window.db.collection("system_config").doc(docKey).set({
+            list: currentVenuesList,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        } catch (err) {
+          console.warn("Auto sync normalized venues to cloud:", err);
+        }
+      }
+
       renderContent();
     }
 

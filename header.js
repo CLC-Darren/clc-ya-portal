@@ -49,19 +49,28 @@ function renderHeaderComponent() {
     const style = document.createElement('style');
     style.id = 'clc-header-fixed-style';
     style.textContent = `
-      #clc-header > div { max-width: 1024px !important; height: 72px !important; min-height: 72px !important; padding-left: 16px !important; padding-right: 16px !important; box-sizing: border-box !important; }
-      #clc-header > div > a > div { font-size: 15px !important; height: 38px !important; line-height: 38px !important; box-sizing: border-box !important; padding: 0 16px !important; border-radius: 12px !important; letter-spacing: 0.08em !important; font-weight: 800 !important; }
-      #clc-header > div > div { gap: 8px !important; }
+      #clc-header { box-sizing: border-box !important; border-bottom-width: 1px !important; }
+      #clc-header > div { max-width: 1024px !important; height: 46px !important; min-height: 46px !important; padding-left: 14px !important; padding-right: 14px !important; box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: space-between !important; }
+      #clc-header > div > a { display: flex !important; align-items: center !important; text-decoration: none !important; }
+      #clc-header > div > a > div { font-size: 13.5px !important; height: 34px !important; line-height: 34px !important; box-sizing: border-box !important; padding: 0 12px !important; border-radius: 9px !important; letter-spacing: 0.05em !important; font-weight: 800 !important; }
+      #clc-header > div > div { gap: 6px !important; display: flex !important; align-items: center !important; }
       #clc-header > div > div > * + * { margin-left: 0 !important; }
-      #clc-header { box-sizing: border-box !important; }
       #clc-header #adminLoginBtn,
       #clc-header button[aria-label="切換深淺模式"],
       #clc-header a[title="小組聚會登記"],
-      #clc-header a[title="查看場地總表"] { width: 40px !important; height: 40px !important; border-radius: 12px !important; font-size: 16px !important; }
-      #clc-header #installAppBtn { height: 40px !important; box-sizing: border-box !important; font-size: 13px !important; padding: 0 14px !important; border-radius: 12px !important; }
-      #clc-header #adminActiveDot { width: 8px !important; height: 8px !important; top: 8px !important; right: 8px !important; }
-      @media (min-width: 640px) { #clc-header > div { padding-left: 24px !important; padding-right: 24px !important; height: 80px !important; min-height: 80px !important; } }
-    `;
+      #clc-header a[title="查看場地總表"] { width: 34px !important; height: 34px !important; min-width: 34px !important; border-radius: 9px !important; font-size: 15px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+      #clc-header #installAppBtn { height: 34px !important; box-sizing: border-box !important; font-size: 12px !important; padding: 0 10px !important; border-radius: 9px !important; }
+      #clc-header #adminActiveDot { width: 7px !important; height: 7px !important; top: 6px !important; right: 6px !important; }
+      @media (min-width: 640px) {
+        #clc-header > div { padding-left: 20px !important; padding-right: 20px !important; height: 48px !important; min-height: 48px !important; }
+        #clc-header > div > a > div { height: 36px !important; line-height: 36px !important; font-size: 14px !important; padding: 0 14px !important; border-radius: 10px !important; }
+        #clc-header #adminLoginBtn,
+        #clc-header button[aria-label="切換深淺模式"],
+        #clc-header a[title="小組聚會登記"],
+        #clc-header a[title="查看場地總表"] { width: 36px !important; height: 36px !important; min-width: 36px !important; border-radius: 10px !important; font-size: 16px !important; }
+        #clc-header #installAppBtn { height: 36px !important; font-size: 13px !important; padding: 0 12px !important; border-radius: 10px !important; }
+      }
+`;
     document.head.appendChild(style);
   }
 

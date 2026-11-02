@@ -438,12 +438,16 @@
             <span class="font-extrabold text-xs text-slate-800 dark:text-white">${w.title}</span>
             <select id="status_${key}" onchange="toggleWeekCustomInput('${key}')" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
               <option value="正常聚會" selected>正常聚會 (依預設時段與場地)</option>
-              <option value="小組休會">小組休會 (釋出場地)</option>
+              <option value="小組休會">小組休會 (直接釋出場地，免審核)</option>
               <option value="申請調動">申請調動 (時段/空間/其他異動)</option>
             </select>
           </div>
-          <div id="customBox_${key}" class="hidden pt-0.5">
-            <input type="text" id="customInput_${key}" placeholder="請填寫具體異動（例如：改至週六下午 16:00 / 與某小組聯合聚會）" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
+          <!-- 需求 3：小組異動申請 底下格子提示與說明引導 -->
+          <div id="customBox_${key}" class="hidden pt-2 space-y-1">
+            <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center">
+              <span>⚠️ 請務必具體說明異動原因與需求（時段 / 空間 / 其它事由）：</span>
+            </div>
+            <input type="text" id="customInput_${key}" placeholder="例如：改至週六下午 16:00 / 需借用大投影設備 / 與某小組聯合聚會" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/60 focus:border-amber-500 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
           </div>
         `;
         container.appendChild(card);
@@ -455,11 +459,12 @@
       const customBox = document.getElementById(`customBox_${key}`);
       const inputEl = document.getElementById(`customInput_${key}`);
 
-      if (selectVal !== "正常聚會") {
+      if (selectVal === "申請調動") {
         customBox.classList.remove('hidden');
-        if (selectVal === "小組休會" && !inputEl.value) inputEl.value = "小組休會釋出場地";
-        if (selectVal === "申請調動" && !inputEl.value) inputEl.value = "申請調動：";
+        if (!inputEl.value) inputEl.value = "";
+        inputEl.focus();
       } else {
+        // 需求 2：小組休會免填寫說明，直接隱藏
         customBox.classList.add('hidden');
         inputEl.value = "";
       }
@@ -532,23 +537,40 @@
       const note = document.getElementById('bookingNote').value.trim();
       const weeksData = {};
       let hasChanges = false;
+      let hasPendingReview = false;
       const weeks = MONTH_WEEKS_MAP[targetMonth] || [];
 
-      weeks.forEach(w => {
+      for (let i = 0; i < weeks.length; i++) {
+        const w = weeks[i];
         const key = w.date.replace('/', '');
         const statusVal = document.getElementById(`status_${key}`).value;
         const customDetail = document.getElementById(`customInput_${key}`).value.trim();
 
         if (statusVal === "正常聚會") {
           weeksData[w.date] = "正常聚會";
-        } else {
+        } else if (statusVal === "小組休會") {
+          // 需求 2：小組休會直接更新，無需審核
           hasChanges = true;
-          weeksData[w.date] = customDetail || statusVal;
+          weeksData[w.date] = "小組休會";
+        } else if (statusVal === "申請調動") {
+          if (!customDetail) {
+            alert(`請在「${w.title}」填寫申請調動的具體說明（例如時段、借用空間或事由）！`);
+            document.getElementById(`customInput_${key}`).focus();
+            return;
+          }
+          hasChanges = true;
+          hasPendingReview = true; // 調動需要管理員審核
+          weeksData[w.date] = customDetail;
         }
-      });
+      }
 
-      if (note !== "") hasChanges = true;
-      const isApproved = !hasChanges;
+      if (note !== "") {
+        hasChanges = true;
+        hasPendingReview = true;
+      }
+
+      // 若僅休會或正常聚會，直接核准；若有申請調動則進入待審核
+      const isApproved = !hasPendingReview;
 
       const payload = {
         month: targetMonth,
@@ -571,15 +593,13 @@
       try {
         await window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).set(payload, { merge: true });
         
-        const successBox = document.getElementById('successNoticeBox');
-        successBox.classList.remove('hidden');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-
-        alert(`【登記已完成】\n「${fullGroupId}」已順利儲存，頁面已為您保留在當前登記畫面。`);
+        // 需求 1：登記送出後直接跳轉場地查看總表頁面
+        alert(`【登記已完成】
+「${fullGroupId}」已順利儲存，即將為您跳轉至場地總表！`);
+        window.location.href = "venue.html";
       } catch (err) {
         console.error(err);
         alert("儲存失敗，請檢查網路連線。");
-      } finally {
         btn.disabled = false;
         btnText.innerText = "確認送出登記";
       }
