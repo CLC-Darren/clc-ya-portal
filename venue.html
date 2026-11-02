@@ -258,7 +258,7 @@
         <h2 id="currentLocationTitle" class="text-[15px] sm:text-base md:text-lg font-extrabold text-slate-900 dark:text-white truncate">
           教會本堂場地分配 (11月總表)
         </h2>
-        <p class="text-xs md:text-sm text-slate-500 dark:text-brand-muted truncate mt-0.5">
+        <p id="adminInstructionText" class="hidden text-xs md:text-sm text-slate-500 dark:text-brand-muted truncate mt-0.5">
           管理員點擊格子打字修改，<strong>雙擊格子可直接還原預設</strong>
         </p>
       </div>
@@ -387,36 +387,7 @@
     </div>
   </div>
 
-  <!-- 異動審核後台抽屜 -->
-  <div id="reviewDrawer" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-3">
-        <div>
-          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center">
-            <span>📋 小組異動審核後台</span>
-            <span id="pendingCountBadge" class="ml-2 text-xs bg-amber-500/20 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold">0 筆待確認</span>
-          </h3>
-          <p class="text-xs text-slate-500 dark:text-brand-muted mt-0.5">勾選確認後總表將即時更新</p>
-        </div>
-        <button onclick="window.toggleReviewDrawer(false)" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">✕</button>
-      </div>
-
-      <div class="flex items-center justify-between bg-slate-100 dark:bg-black/30 p-2.5 rounded-xl text-xs">
-        <label class="flex items-center space-x-2 font-bold cursor-pointer text-slate-800 dark:text-slate-200">
-          <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 text-[#007E8A] rounded focus:ring-0">
-          <span>一次全部確認 (全選所有異動)</span>
-        </label>
-        <span class="text-slate-400">核准後總表將即時同步更新</span>
-      </div>
-      
-      <div id="reviewListContainer" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs"></div>
-
-      <div class="pt-2 border-t border-slate-200 dark:border-brand-border flex justify-end space-x-3">
-        <button onclick="window.toggleReviewDrawer(false)" class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border text-slate-600 dark:text-slate-300 text-xs font-semibold">關閉</button>
-        <button onclick="batchApproveSelected()" class="px-6 py-2.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold shadow-md">批次核准已選小組</button>
-      </div>
-    </div>
-  </div>
+  
 
   <!-- 引入獨立共用 Header 腳本 -->
   <script src="header.js?v=20261102-compact2"></script>
@@ -1279,96 +1250,7 @@
       }
     }
 
-    window.toggleReviewDrawer = function(open) {
-      const drawer = document.getElementById('reviewDrawer');
-      if (drawer) {
-        if (open) {
-          renderReviewList();
-          drawer.classList.remove('hidden');
-        } else {
-          drawer.classList.add('hidden');
-        }
-      }
-    };
-
-    function renderReviewList() {
-      const container = document.getElementById('reviewListContainer');
-      container.innerHTML = "";
-
-      const changeList = cloudBookings.filter(b => b.hasChanges === true);
-      const pendingCount = changeList.filter(b => b.approved !== true).length;
-
-      document.getElementById('pendingCountBadge').innerText = `${pendingCount} 筆待確認`;
-      
-      const badgeSmall = document.getElementById('pendingBadgeSmall');
-      if (badgeSmall) {
-          badgeSmall.innerText = pendingCount;
-          if (pendingCount > 0) badgeSmall.classList.remove('hidden');
-          else badgeSmall.classList.add('hidden');
-      }
-
-      if (changeList.length === 0) {
-        container.innerHTML = `<div class="p-8 text-center text-slate-400">目前沒有任何小組提報異動申請。</div>`;
-        return;
-      }
-
-      changeList.forEach((b) => {
-        const isApproved = (b.approved === true);
-        const card = document.createElement('div');
-        card.className = `p-3 rounded-xl border ${isApproved ? 'bg-slate-50/50 dark:bg-white/5 border-slate-200 dark:border-white/10 opacity-70' : 'bg-amber-500/10 border-amber-500/30'} flex items-start justify-between gap-3`;
-        card.innerHTML = `
-          <div class="flex items-start space-x-3">
-            <input type="checkbox" value="${b.groupId}" ${isApproved ? 'disabled' : 'checked'} class="review-item-checkbox mt-1 w-4 h-4 text-[#007E8A] rounded focus:ring-0">
-            <div>
-              <div class="flex items-center space-x-2">
-                <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${b.groupId}</span>
-                <span class="text-[10px] px-2 py-0.5 rounded-full ${isApproved ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold' : 'bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold'}">
-                  ${isApproved ? '已核准' : '待確認'}
-                </span>
-              </div>
-              <div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-                <strong>週次狀態：</strong> ${Object.entries(b.weeks || {}).map(([d, s]) => `${d}:${s}`).join(' ｜ ')}
-              </div>
-              ${b.note ? `<div class="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5"><strong>備註說明：</strong> ${b.note}</div>` : ''}
-            </div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    }
-
-    function toggleSelectAll(masterCheckbox) {
-      const checkboxes = document.querySelectorAll('.review-item-checkbox:not(:disabled)');
-      checkboxes.forEach(cb => cb.checked = masterCheckbox.checked);
-    }
-
-    async function batchApproveSelected() {
-      const selected = Array.from(document.querySelectorAll('.review-item-checkbox:checked')).map(cb => cb.value);
-      if (selected.length === 0) {
-        alert("請先勾選欲核准的小組！");
-        return;
-      }
-
-      try {
-        const batch = window.db.batch();
-        selected.forEach(groupId => {
-          const docRef = window.db.collection("venue_bookings").doc(`${activeMonth}_${groupId}`);
-          batch.update(docRef, { approved: true, approvedAt: firebase.firestore.FieldValue.serverTimestamp() });
-        });
-        await batch.commit();
-
-        cloudBookings.forEach(b => {
-          if (selected.includes(b.groupId)) b.approved = true;
-        });
-
-        alert(`已成功批次核准 ${selected.length} 個小組之異動申請！`);
-        window.toggleReviewDrawer(false);
-        renderContent();
-      } catch (e) {
-        console.error("批次核准失敗:", e);
-        alert("核准失敗，請確認管理員權限。");
-      }
-    }
+    
 
     async function fetchMatrixData() {
       try {

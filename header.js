@@ -395,12 +395,12 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
         <!-- 頂部標題與關閉 -->
         <div class="px-5 py-3.5 border-b border-slate-200 dark:border-brand-border flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-white/5">
           <div class="flex items-center space-x-2">
-            <span class="text-xl">📊</span>
+            <span class="text-xl">📋</span>
             <div>
               <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
-                <span>社青小組登記狀況名冊</span>
+                <span>小組異動審核與登記名冊</span>
               </h3>
-              <p class="text-[11px] text-slate-500 dark:text-brand-muted mt-0.5">即時統計已登記、未登記小組，並標註重複提交紀錄</p>
+              <p class="text-[11px] text-slate-500 dark:text-brand-muted mt-0.5">即時統計已登記小組，並勾選核准異動需求</p>
             </div>
           </div>
           <button onclick="closeGroupRegistrationStatusModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg font-bold p-1">✕</button>
@@ -434,20 +434,20 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
             <div class="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 mt-0.5" id="statUnregCount">0</div>
           </div>
           <div class="text-center p-2 rounded-xl bg-amber-500/10 border border-amber-500/25 shadow-sm">
-            <div class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">重複提交</div>
-            <div class="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5" id="statDupCount">0</div>
+            <div class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">待審 / 異動</div>
+            <div class="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5" id="statPendingCount">0</div>
           </div>
         </div>
 
         <!-- 篩選 Tab 列 -->
         <div class="px-5 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
           <div class="flex items-center space-x-1.5">
-            <button id="tabBtnAll" onclick="filterStatusDisplay('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#007E8A] text-white transition">全部 (33)</button>
+            <button id="tabBtnAll" onclick="filterStatusDisplay('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#007E8A] text-white transition">全部</button>
+            <button id="tabBtnPending" onclick="filterStatusDisplay('pending')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition flex items-center">待審核<span id="tabPendingBadge" class="hidden ml-1 w-2 h-2 rounded-full bg-rose-500"></span></button>
             <button id="tabBtnReg" onclick="filterStatusDisplay('reg')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition">已登記</button>
             <button id="tabBtnUnreg" onclick="filterStatusDisplay('unreg')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition">未登記</button>
-            <button id="tabBtnDup" onclick="filterStatusDisplay('dup')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition">重複提交</button>
           </div>
-          <input type="text" id="statusSearchInput" oninput="handleStatusSearch(this.value)" placeholder="搜尋小組或牧區..." class="bg-slate-100 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none w-36 sm:w-44">
+          <input type="text" id="statusSearchInput" oninput="handleStatusSearch(this.value)" placeholder="搜尋小組..." class="bg-slate-100 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none w-28 sm:w-36">
         </div>
 
         <!-- 小組名單滾動區 -->
@@ -457,8 +457,14 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
 
         <!-- 底部 -->
         <div class="px-5 py-3 border-t border-slate-200 dark:border-brand-border flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-white/5">
-          <span class="text-[11px] text-slate-400">※ 重複登記小組系統皆自動以最後一次送出為主</span>
-          <button onclick="closeGroupRegistrationStatusModal()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold transition">確定</button>
+          <label class="flex items-center space-x-2 font-bold cursor-pointer text-slate-800 dark:text-slate-200 text-[11px]">
+            <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAllStatus(this)" class="w-4 h-4 text-[#007E8A] rounded focus:ring-0">
+            <span>全選未核准</span>
+          </label>
+          <div class="flex items-center space-x-2">
+            <button onclick="closeGroupRegistrationStatusModal()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold transition">關閉</button>
+            <button onclick="batchApproveGlobalSelected()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold transition shadow-md">批次核准已選</button>
+          </div>
         </div>
 
       </div>
@@ -520,6 +526,7 @@ async function loadStatusDataForMonth(monthStr) {
     const registered = [];
     const unregistered = [];
     let duplicateCount = 0;
+    let pendingCount = 0;
 
     window.CLC_OFFICIAL_GROUPS.forEach(fullGroupId => {
       const shortName = fullGroupId.split('-').pop();
@@ -532,6 +539,7 @@ async function loadStatusDataForMonth(monthStr) {
         const isDuplicate = (subCount > 1 || matchedDocs.length > 1);
 
         if (isDuplicate) duplicateCount++;
+        if (!latestDoc.approved) pendingCount++;
 
         let timeStr = "";
         if (latestDoc.updatedAt && latestDoc.updatedAt.toDate) {
@@ -556,18 +564,23 @@ async function loadStatusDataForMonth(monthStr) {
       }
     });
 
-    cachedStatusData = { registered, unregistered, duplicateCount };
+    cachedStatusData = { registered, unregistered, pendingCount, duplicateCount };
 
     // 更新統計數據
     document.getElementById('statTotalCount').innerText = window.CLC_OFFICIAL_GROUPS.length;
     document.getElementById('statRegCount').innerText = registered.length;
     document.getElementById('statUnregCount').innerText = unregistered.length;
-    document.getElementById('statDupCount').innerText = duplicateCount;
+    document.getElementById('statPendingCount').innerText = pendingCount;
+    
+    const pb = document.getElementById('tabPendingBadge');
+    if (pb) {
+      if (pendingCount > 0) pb.classList.remove('hidden');
+      else pb.classList.add('hidden');
+    }
 
-    document.getElementById('tabBtnAll').innerText = `全部 (33)`;
+    document.getElementById('tabBtnAll').innerText = `全部`;
     document.getElementById('tabBtnReg').innerText = `已登記 (${registered.length})`;
     document.getElementById('tabBtnUnreg').innerText = `未登記 (${unregistered.length})`;
-    document.getElementById('tabBtnDup').innerText = `重複提交 (${duplicateCount})`;
 
     renderStatusList();
   } catch (err) {
@@ -584,9 +597,9 @@ function renderStatusList(keyword = "") {
   const kw = keyword.toLowerCase().trim();
   let itemsToRender = [];
 
-  if (currentStatusFilter === 'all' || currentStatusFilter === 'reg' || currentStatusFilter === 'dup') {
+  if (currentStatusFilter === 'all' || currentStatusFilter === 'reg' || currentStatusFilter === 'pending') {
     cachedStatusData.registered.forEach(r => {
-      if (currentStatusFilter === 'dup' && !r.isDuplicate) return;
+      if (currentStatusFilter === 'pending' && r.doc.approved) return;
       if (kw && !r.fullGroupId.toLowerCase().includes(kw)) return;
       itemsToRender.push({ type: 'registered', data: r });
     });
@@ -607,29 +620,32 @@ function renderStatusList(keyword = "") {
   itemsToRender.forEach(item => {
     if (item.type === 'registered') {
       const r = item.data;
+      const isApproved = r.doc.approved === true;
       const card = document.createElement('div');
-      card.className = "p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-start justify-between gap-2.5 transition";
+      card.className = `p-3 rounded-xl border ${isApproved ? 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10' : 'bg-amber-500/10 border-amber-500/30'} flex items-start justify-between gap-2.5 transition`;
       card.innerHTML = `
-        <div class="min-w-0">
-          <div class="flex items-center space-x-2 flex-wrap gap-y-1">
-            <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${r.fullGroupId}</span>
-            <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">✓ 已登記</span>
-            ${r.isDuplicate ? `
-              <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center">
-                <span>⚠️ 重複登記 ${r.subCount} 次 (以最後一次為準)</span>
-              </span>
-            ` : ''}
+        <div class="flex items-start space-x-2.5 w-full">
+          <input type="checkbox" value="${r.fullGroupId}" ${isApproved ? 'disabled' : ''} class="global-review-checkbox mt-0.5 w-4 h-4 text-[#007E8A] rounded focus:ring-0 shrink-0">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center space-x-2 flex-wrap gap-y-1">
+              <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${r.fullGroupId}</span>
+              ${r.isDuplicate ? `
+                <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                  ⚠️ 重複登記 ${r.subCount} 次
+                </span>
+              ` : ''}
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              <strong>狀態：</strong> ${r.weeksSummary}
+            </div>
+            ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${r.doc.note}</div>` : ''}
           </div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            <strong>週次狀態：</strong> ${r.weeksSummary}
+          <div class="text-right shrink-0 flex flex-col items-end">
+            <div class="text-[9px] text-slate-400">${r.timeStr ? r.timeStr : ''}</div>
+            <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded font-bold ${isApproved ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-500 border border-rose-500/20'}">
+              ${isApproved ? '已核准' : '調動待審'}
+            </span>
           </div>
-          ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${r.doc.note}</div>` : ''}
-        </div>
-        <div class="text-right shrink-0">
-          <div class="text-[10px] text-slate-400">${r.timeStr ? `送出：${r.timeStr}` : ''}</div>
-          <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded ${r.doc.approved ? 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300' : 'bg-rose-500/15 text-rose-500 font-bold'}">
-            ${r.doc.approved ? '正常/已核准' : '調動待審中'}
-          </span>
         </div>
       `;
       container.appendChild(card);
@@ -653,9 +669,9 @@ function filterStatusDisplay(filterType) {
   currentStatusFilter = filterType;
   const btnMap = {
     all: document.getElementById('tabBtnAll'),
+    pending: document.getElementById('tabBtnPending'),
     reg: document.getElementById('tabBtnReg'),
-    unreg: document.getElementById('tabBtnUnreg'),
-    dup: document.getElementById('tabBtnDup')
+    unreg: document.getElementById('tabBtnUnreg')
   };
 
   Object.keys(btnMap).forEach(key => {
@@ -696,4 +712,40 @@ window.copyUnregisteredList = function() {
   }).catch(() => {
     prompt("請按 Ctrl+C / Cmd+C 複製以下未登記名單：", copyText);
   });
+};
+
+
+window.toggleSelectAllStatus = function(masterCheckbox) {
+  const checkboxes = document.querySelectorAll('.global-review-checkbox:not(:disabled)');
+  checkboxes.forEach(cb => cb.checked = masterCheckbox.checked);
+};
+
+window.batchApproveGlobalSelected = async function() {
+  const selected = Array.from(document.querySelectorAll('.global-review-checkbox:checked')).map(cb => cb.value);
+  if (selected.length === 0) {
+    alert("請先勾選需核准的小組！");
+    return;
+  }
+
+  try {
+    const batch = window.db.batch();
+    selected.forEach(fullGroupId => {
+      const docRef = window.db.collection("venue_bookings").doc(`${currentStatusMonth}_${fullGroupId}`);
+      batch.update(docRef, { approved: true, approvedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    });
+    await batch.commit();
+
+    alert(`已成功批次核准 ${selected.length} 個小組之異動申請！總表將即時更新。`);
+    
+    // Refresh modal data
+    loadStatusDataForMonth(currentStatusMonth);
+    
+    // Trigger global refresh if we are on venue.html
+    if (window.fetchMatrixData) {
+      window.fetchMatrixData();
+    }
+  } catch (e) {
+    console.error("批次核准失敗:", e);
+    alert("核准失敗，請確認管理員權限。");
+  }
 };
