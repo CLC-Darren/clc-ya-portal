@@ -144,6 +144,9 @@ function renderHeaderComponent() {
               <button onclick="window.openWeeksHolidayModal && window.openWeeksHolidayModal()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
                 <span>📅 編輯週次休會/活動</span>
               </button>
+              <button onclick="window.openReorderVenuesModal && window.openReorderVenuesModal()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
+                <span>↕️ 調整空間排序</span>
+              </button>
             ` : ''}
             <a href="admin-venues.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               ⚙️ 常態預設維護

@@ -149,46 +149,37 @@
       box-shadow: 0 0 6px rgba(234, 179, 8, 0.2);
     }
 
-    /* ★ 需求 2：共享空間 Highlight 與上下明顯物理間隙樣式 ★ */
-    .matrix-table tr.shared-room-row td {
-      background-color: rgba(0, 126, 138, 0.08) !important;
+    /* ★ 需求：共享空間保留前面淺色標示，格子顏色不變動 ★ */
+    .shared-col-venue {
+      border-left: 3.5px solid rgba(0, 126, 138, 0.45) !important;
     }
-    .dark .matrix-table tr.shared-room-row td {
-      background-color: #0E2429 !important;
-    }
-    .matrix-table tr.shared-room-row td.col-venue {
-      background-color: #F0FDFA !important;
-      border-left: 6px solid #007E8A !important;
-    }
-    .dark .matrix-table tr.shared-room-row td.col-venue {
-      background-color: #102B31 !important;
-      border-left: 6px solid #2DD4BF !important;
+    .dark .shared-col-venue {
+      border-left: 3.5px solid rgba(45, 212, 191, 0.45) !important;
     }
 
     /* 同一共享空間內部的列：細虛線分隔 */
     .matrix-table tr.shared-inner-border td {
-      border-bottom: 1.5px dashed rgba(0, 126, 138, 0.35) !important;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.25) !important;
     }
     .dark .matrix-table tr.shared-inner-border td {
-      border-bottom: 1.5px dashed rgba(45, 212, 191, 0.35) !important;
-    }
-
-    /* 不同空間之間的實體間隙隔離帶 (加粗厚線，產生顯著實體間隔) */
-    .matrix-table tr.space-group-end td {
-      border-bottom: 10px solid #E2E8F0 !important;
-    }
-    .dark .matrix-table tr.space-group-end td {
-      border-bottom: 10px solid #000000 !important;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.12) !important;
     }
 
     /* 普通空間一般分界線 */
     .matrix-table tr.room-divider td {
-      border-bottom: 2px solid rgba(148, 163, 184, 0.35) !important;
+      border-bottom: 1.5px solid rgba(148, 163, 184, 0.25) !important;
     }
     .dark .matrix-table tr.room-divider td {
-      border-bottom: 2px solid rgba(255, 255, 255, 0.18) !important;
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.14) !important;
     }
-  </style>
+
+    /* 不同空間之間的實體間隔分界線 */
+    .matrix-table tr.space-group-end td {
+      border-bottom: 3.5px solid rgba(148, 163, 184, 0.45) !important;
+    }
+    .dark .matrix-table tr.space-group-end td {
+      border-bottom: 3.5px solid rgba(255, 255, 255, 0.25) !important;
+    }</style>
 
   <script>
     if (localStorage.getItem('theme') === 'light') {
@@ -254,11 +245,14 @@
       <div class="text-[10px] md:text-xs flex flex-wrap items-center gap-2 text-slate-500 dark:text-brand-muted shrink-0">
         <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block mr-1"></span> 弟兄</span>
         <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block mr-1"></span> 姊妹</span>
-        <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-teal-500/30 border border-teal-500 inline-block mr-1"></span> 共享空間</span>
+        <span class="flex items-center"><span class="w-1 h-3 rounded-full bg-teal-400/50 inline-block mr-1"></span> 共享</span>
         <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-emerald-500/40 border border-emerald-500 inline-block mr-1"></span> 調動</span>
         <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-amber-500/50 border border-amber-500 inline-block mr-1"></span> 垃圾</span>
         <button id="adminWeekHolidayHeaderBtn" onclick="openWeeksHolidayModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px]">
           ⚙️ 編輯休會
+        </button>
+        <button id="adminReorderBtn" onclick="openReorderVenuesModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px]">
+          ↕️ 調整排序
         </button>
       </div>
     </div>
@@ -350,6 +344,31 @@
       <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
         <button onclick="toggleWeeksHolidayModal(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
         <button onclick="saveWeeksHolidayConfig()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">確認儲存並同步</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- ★ 需求：管理員調整空間排序彈窗 ★ -->
+  <div id="reorderVenuesModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-2.5">
+        <div>
+          <h3 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+            <span>↕️ 調整空間顯示順序</span>
+          </h3>
+          <p id="reorderModalSubtitle" class="text-[11px] text-slate-500 dark:text-brand-muted mt-0.5">
+            點擊 ▲ 移上 或 ▼ 移下調整空間排列，儲存後總表即時同步更新。
+          </p>
+        </div>
+        <button onclick="toggleReorderVenuesModal(false)" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+
+      <!-- 空間排序列表 -->
+      <div id="reorderVenuesList" class="space-y-2 text-xs max-h-[55vh] overflow-y-auto pr-1"></div>
+
+      <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
+        <button onclick="toggleReorderVenuesModal(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
+        <button id="saveReorderBtn" onclick="saveReorderedVenues()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">確認儲存並同步</button>
       </div>
     </div>
   </div>
@@ -630,8 +649,10 @@
       isAdmin = e.detail.isAdmin;
       const editBtn = document.getElementById('adminGarbageEditBtn');
       const headerBtn = document.getElementById('adminWeekHolidayHeaderBtn');
+      const reorderBtn = document.getElementById('adminReorderBtn');
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
       if (headerBtn) headerBtn.classList.toggle('hidden', !isAdmin);
+      if (reorderBtn) reorderBtn.classList.toggle('hidden', !isAdmin);
       renderContent();
     });
 
@@ -901,13 +922,6 @@
                 return `
                   <tr class="${rowBorderClass} ${sharedBgClass}">
                     <td class="col-venue text-left ${venueColBorder}">
-                      ${isFirstOfGroup ? `
-                        <div class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black bg-[#007E8A] text-white dark:bg-[#2DD4BF] dark:text-slate-900 shadow-sm mb-1">
-                          👥 共享空間
-                        </div>` : (isShared ? `
-                        <div class="text-[9px] font-bold text-[#007E8A] dark:text-[#2DD4BF] tracking-tight mb-0.5 opacity-80">
-                          • 共享空間
-                        </div>` : '')}
                       <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[15px] md:text-base leading-tight">${v.name}</div>
                       <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
                         <span>🧹 打掃</span>
@@ -1433,6 +1447,92 @@
 
       renderContent();
     }
+
+    
+    // ★ 需求：管理員自訂調整空間顯示順序 ★
+    let tempReorderList = [];
+
+    window.openReorderVenuesModal = function() {
+      const locText = (activeLocation === 'church') ? "教會本堂" : "文化路副堂";
+      const timeText = (activeTimeSlot === 'night') ? "週六晚上" : "週六下午";
+      const subtitle = document.getElementById('reorderModalSubtitle');
+      if (subtitle) subtitle.innerText = `${locText} (${timeText}) · 點擊 ▲ 移上 或 ▼ 移下調整排列`;
+
+      tempReorderList = JSON.parse(JSON.stringify(currentVenuesList));
+      renderReorderModalList();
+      toggleReorderVenuesModal(true);
+    };
+
+    function toggleReorderVenuesModal(open) {
+      const modal = document.getElementById('reorderVenuesModal');
+      if (modal) modal.classList.toggle('hidden', !open);
+    }
+
+    function renderReorderModalList() {
+      const container = document.getElementById('reorderVenuesList');
+      if (!container) return;
+      container.innerHTML = "";
+
+      tempReorderList.forEach((v, idx) => {
+        const row = document.createElement('div');
+        row.className = "flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10";
+        row.innerHTML = `
+          <div class="flex items-center space-x-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-slate-200/80 dark:bg-white/10 flex items-center justify-center font-bold text-xs text-slate-700 dark:text-slate-300 shrink-0">
+              ${idx + 1}
+            </span>
+            <div class="min-w-0">
+              <div class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm truncate">${v.name}</div>
+              <div class="text-[10px] text-slate-400 truncate">${v.defaultGroup ? v.defaultGroup : 'n/a (空空間)'}</div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-1 shrink-0">
+            <button onclick="moveReorderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition flex items-center justify-center">
+              ▲
+            </button>
+            <button onclick="moveReorderItem(${idx}, 1)" ${idx === tempReorderList.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition flex items-center justify-center">
+              ▼
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function moveReorderItem(idx, dir) {
+      const newIdx = idx + dir;
+      if (newIdx < 0 || newIdx >= tempReorderList.length) return;
+      const item = tempReorderList.splice(idx, 1)[0];
+      tempReorderList.splice(newIdx, 0, item);
+      renderReorderModalList();
+    }
+
+    async function saveReorderedVenues() {
+      const btn = document.getElementById('saveReorderBtn');
+      btn.innerText = "儲存中...";
+      btn.disabled = true;
+
+      const docKey = `venues_${activeLocation}_${activeTimeSlot}`;
+      currentVenuesList = JSON.parse(JSON.stringify(tempReorderList));
+
+      try {
+        await window.db.collection("system_config").doc(docKey).set({
+          list: currentVenuesList,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        toggleReorderVenuesModal(false);
+        renderContent();
+        alert("空間排序已成功儲存並同步更新！");
+      } catch (err) {
+        console.error("儲存排序失敗:", err);
+        alert("儲存失敗，請確認管理員權限與連線。");
+      } finally {
+        btn.innerText = "確認儲存並同步";
+        btn.disabled = false;
+      }
+    }
+
 
     window.addEventListener('DOMContentLoaded', async () => {
       calculateDynamicMonths();

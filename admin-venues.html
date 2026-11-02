@@ -82,9 +82,9 @@
       width: auto;
     }
     .col-action {
-      width: 24px;
+      width: 82px;
       text-align: center;
-      padding: 0.4rem 0.1rem !important;
+      padding: 0.35rem 0.2rem !important;
     }
 
     .dark .matrix-table th { background-color: #161924; color: #F1F5F9; }
@@ -374,7 +374,7 @@
                 <th class="col-venue">空間</th>
                 <th class="col-group">預設小組</th>
                 <th class="col-clean">打掃公約細則</th>
-                <th class="col-action">✕</th>
+                <th class="col-action">排序 / 刪除</th>
               </tr>
             </thead>
             <tbody>
@@ -405,9 +405,11 @@
                     </td>
 
                     <td class="col-action">
-                      <button onclick="removeVenueRow(${idx})" title="刪除此列" class="text-rose-400 hover:text-rose-600 font-bold p-0.5 text-xs">
-                        ✕
-                      </button>
+                      <div class="flex items-center justify-center space-x-1">
+                        <button onclick="moveVenueRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="向上移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-[11px] font-bold">▲</button>
+                        <button onclick="moveVenueRow(${idx}, 1)" ${idx === currentList.length - 1 ? 'disabled' : ''} title="向下移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-[11px] font-bold">▼</button>
+                        <button onclick="removeVenueRow(${idx})" title="刪除此列" class="w-6 h-6 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold text-xs">✕</button>
+                      </div>
                     </td>
                   </tr>
                 `;
@@ -428,6 +430,14 @@
       if (!currentList[idx]) return;
       const cleanVal = value.replace('n/a', '').trim();
       currentList[idx].defaultGroup = cleanVal;
+      renderVenuesTable();
+    }
+
+    function moveVenueRow(idx, dir) {
+      const newIdx = idx + dir;
+      if (newIdx < 0 || newIdx >= currentList.length) return;
+      const item = currentList.splice(idx, 1)[0];
+      currentList.splice(newIdx, 0, item);
       renderVenuesTable();
     }
 
