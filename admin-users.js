@@ -6,6 +6,55 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const baseAdmins = (window.ADMIN_WHITELIST || []).map(x => String(x).trim().toLowerCase());
   let busy = false;
+  let reviewLinkOpened = false;
+
+  // 寄信改由 Firestore queue + Google Apps Script 處理。
+  // 不直接從瀏覽器呼叫 GAS Web App，避免跨域、權限及公開寄信端點問題。
+  async function queueTestEmail(recipient, statusElement) {
+    const signedIn = window.auth && window.auth.currentUser;
+    if (!signedIn || !await allowed()) throw new Error('請先登入管理員。');
+    const requestedBy = String(signedIn.email || '').trim(); // 與 Firebase Auth token 原值一致以通過 Rules 驗證
+    const ref = await window.db.collection('mail_jobs').add({
+      type: 'test',
+      recipientEmail: String(recipient).trim().toLowerCase(),
+      requestedBy,
+      status: 'pending',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    statusElement.textContent = `測試信已排入佇列（${recipient}）；Apps Script 通常在約 5 分鐘內處理。`;
+    // 管理員留在本頁時，自動顯示寄送結果。離開頁面不影響佇列執行。
+    let unsubscribe;
+    let completed = false;
+    unsubscribe = ref.onSnapshot(snapshot => {
+      if (!snapshot.exists || completed) return;
+      const data = snapshot.data() || {};
+      if (data.status === 'sent' || data.status === 'failed' || data.status === 'rejected') {
+        completed = true;
+        statusElement.textContent = data.status === 'sent'
+          ? `測試信已由 Google Apps Script 寄給 ${recipient}（請查收信件）。`
+          : `測試信未成功寄出（${recipient}）：${data.error || '請查看 Apps Script 執行紀錄。'}`;
+        if (unsubscribe) unsubscribe();
+      }
+    }, err => {
+      statusElement.textContent = `佇列已提交，但無法讀取寄信結果：${err.message}`;
+      if (unsubscribe) unsubscribe();
+    });
+    return ref.id;
+  }
+
+  async function maybeOpenReviewLink() {
+    const month = new URLSearchParams(window.location.search).get('reviewMonth');
+    if (reviewLinkOpened || !month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+    if (!await allowed() || typeof window.openGroupRegistrationStatusModal !== 'function') return;
+    reviewLinkOpened = true;
+    try {
+      await window.openGroupRegistrationStatusModal(month);
+      if (typeof window.filterStatusDisplay === 'function') window.filterStatusDisplay('pending');
+    } catch (e) {
+      reviewLinkOpened = false;
+      console.warn('無法直接開啟審核列表：', e);
+    }
+  }
 
   function baseRows(records, loaded) {
     const rows = [];
@@ -85,11 +134,9 @@
       busy=true;el.disabled=true;
       $('usersListStatus').textContent=`正在寄送測試信給 ${email}…`;
       try {
-        const fn=firebase.app().functions('asia-east1').httpsCallable('sendTestReviewEmail');
-        const result=await fn({recipientEmail:email});
-        $('usersListStatus').textContent=`已向 ${result.data.recipient} 寄送測試信，請確認收件匣與垃圾郵件匣。`;
+        await queueTestEmail(email, $('usersListStatus'));
       }catch(e){
-        $('usersListStatus').textContent=`測試信寄送失敗（${email}）：${e.message||String(e)}。請確認 Cloud Functions 與 SMTP 設定。`;
+        $('usersListStatus').textContent=`測試信排入失敗（${email}）：${e.message||String(e)}。請確認 mail_jobs Firestore Rules。`;
       }finally{busy=false;el.disabled=false;}
     }));
     // 僅允許刪除新增的管理員；初始兩位不顯示刪除按鈕，Rules 也禁止刪除。
@@ -148,6 +195,7 @@
       }));
       showRows(records,true);
       $('usersListStatus').textContent='勾選或取消勾選後會立即儲存；新管理員使用相同 Google Email 登入。';
+      await maybeOpenReviewLink();
     }catch(e){
       showRows(null,false);
       $('usersListStatus').innerHTML='<span class="text-amber-400 font-semibold">Firestore 權限尚未設定：</span>原本兩位管理員仍可登入，但無法讀取其他管理員或儲存通知設定。請合併並發布更新包中的 Firestore Rules。錯誤：'+esc(e.message);
@@ -180,10 +228,8 @@
       btn.disabled=true;
       status.textContent='正在寄送測試信…';
       try {
-        const fn=firebase.app().functions('asia-east1').httpsCallable('sendTestReviewEmail');
-        const result=await fn({});
-        status.textContent=`已送出測試信至 ${result.data.recipient}，請檢查收件匣及垃圾郵件匣。`;
-      }catch(e){status.textContent='寄送失敗：'+(e.message||String(e))+'（請確認後端已部署且寄信設定完成）';}
+        await queueTestEmail(String(window.auth.currentUser.email || '').toLowerCase(), status);
+      }catch(e){status.textContent='排入測試信佇列失敗：'+(e.message||String(e))+'（請確認 Firestore mail_jobs Rules）';}
       finally{btn.disabled=false;}
     });
     window.addEventListener('clc-admin-changed',render);
