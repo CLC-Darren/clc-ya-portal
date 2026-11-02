@@ -315,7 +315,6 @@
   <script src="header.js"></script>
 
   <script>
-    let currentAdminEmail = "";
 
     const BROTHER_GROUPS = [
       "稏倫", "祐嘉", "秉恩", "家豪",
@@ -430,7 +429,7 @@
     let cloudBookings = [];
     
     // 從 header.js 同步取得的變數
-    let isAdmin = window.isAdmin || false; 
+    // isAdmin 由共用 header.js 管理
 
     function calculateDynamicMonths() {
       const now = new Date();

@@ -44,6 +44,30 @@ function renderHeaderComponent() {
   const headerContainer = document.getElementById('clc-header') || document.querySelector('header');
   if (!headerContainer) return;
 
+
+  // 固定導覽列像素尺寸，避免各頁 html 根字體 15/16/19px 影響 rem。
+  if (!document.getElementById('clc-header-fixed-style')) {
+    const style = document.createElement('style');
+    style.id = 'clc-header-fixed-style';
+    style.textContent = `
+      #clc-header > div { max-width:1024px !important; height:64px !important; padding-left:16px !important; padding-right:16px !important; }
+      #clc-header > div > a > div { font-size:14px !important; padding:6px 14px !important; border-radius:12px !important; letter-spacing:0.05em !important; }
+      #clc-header > div > div { gap:8px !important; }
+      #clc-header #adminLoginBtn,
+      #clc-header button[aria-label="切換深淺模式"],
+      #clc-header a[title="小組聚會登記"],
+      #clc-header a[title="查看場地總表"] { width:40px !important; height:40px !important; border-radius:12px !important; font-size:14px !important; }
+      #clc-header #installAppBtn { font-size:12px !important; padding:8px 14px !important; border-radius:12px !important; }
+      #clc-header #adminDropdown { width:192px !important; margin-top:8px !important; padding-top:6px !important; padding-bottom:6px !important; border-radius:12px !important; }
+      #clc-header #adminDropdown a, #clc-header #adminDropdown button { font-size:12px !important; padding:8px 14px !important; }
+      #clc-header #adminEmailDisplay { font-size:11px !important; padding:6px 14px !important; }
+      #clc-header #adminActiveDot { width:8px !important; height:8px !important; top:8px !important; right:8px !important; }
+      @media (min-width:640px) { #clc-header > div { padding-left:24px !important; padding-right:24px !important; } }
+      @media (min-width:1024px) { #clc-header > div { height:80px !important; } #clc-header > div > a > div { font-size:16px !important; } }
+    `;
+    document.head.appendChild(style);
+  }
+
   const page = getCurrentPageType();
 
   // 導航動作按鈕 (依照頁面適應)
