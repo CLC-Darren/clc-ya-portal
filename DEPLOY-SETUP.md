@@ -1,46 +1,29 @@
-# CLC YA｜權限管理錯誤修正與部署
+# CLC YA｜權限管理修正（以你提供的正式 Firestore Rules 為基準）
 
-## 問題原因
-畫面顯示 `Missing or insufficient permissions` 代表 Firebase Firestore Security Rules 拒絕讀取/寫入 `admin_users`。
-這與 Email 內容無關，也不是重新整理就能修好。先前網頁把「初始管理員」的顯示放在讀取成功後，因此失敗時連兩個原有管理員都消失。
+## 一、部署順序（這步很重要）
+1. 開啟 Firebase Console → clc-ya-portal → Firestore Database → Rules。
+2. **先備份現有 Rules**。確認仍與本次提供的規則相同；若已變更，請勿覆蓋其他人的修改。
+3. 將 `firestore.rules` **完整內容**貼到 Rules 編輯器，按 **Publish（發布）**。
+4. 再把 `admin-users.html`、`admin-users.js` 上傳 GitHub 專案根目錄，覆蓋同名檔案。
+5. 如果你目前 GitHub 尚未使用上一輪更新後的 `header.js`，也請更新到帶有 `clcIsAuthorizedAdmin` 和「👤 權限管理」選單的版本。這次 `header.js` 沒有變更，不必重新覆蓋。
+6. 強制重新整理網站，先用原本兩個管理員其中之一登入，確認可讀取兩筆初始帳號及調整通知勾選；新增測試管理員並以該 Google 帳號登入，驗證場地、登記及預設維護權限。
 
-## 一、替換前端（兩個檔案）
-將 `admin-users.html`、`admin-users.js` 放到 Cloudflare Pages/GitHub 專案網站根目錄；沿用現有 `header.js` 和其他頁面，不必更動。
-新版即使 Firebase 規則還沒改好，也會先列出：
-- `darren710404@gmail.com` — 初始管理員，已啟用
-- `darren.lin@twclc.org` — 初始管理員，已啟用
+## 二、這次實際調整
+- Firestore Rules 的 `isAdmin()`：保留兩位初始管理員，同時支援 `admin_users/{email}` 中 `role: 'admin'` 且 `active: true` 的新管理員。
+- `admin_users`：授權管理員可列出、新增、啟用／停用並修改 `notifyReview`，一般帳號只能讀取自己的授權記錄（不能更改）。
+- `system_config`：保留原本所有人可讀、管理員才能寫入的規則。
+- `venue_bookings`：**完全保留你提供的原始讀寫規則**，避免更改既有登記流程。
+- `admin-users.html`：對齊手機 viewport，並採用場地與首頁使用的字體和 15px 基準字級，使 CLC YA Header Logo 的尺寸與其他頁一致。
+- `admin-users.js`：沿用已修正版本，原本兩位會固定顯示，收信勾選才建立／更新相應 Firestore 設定。
 
-若資料庫讀取失敗，勾選框會停用並顯示「無法讀取」，避免誤以為沒有人訂閱 Email。讀取成功後顯示全部管理員及各人寄信設定。
+## 三、兩位管理員何時收到 Email？
+原本兩位預設都保有登入權限；但 **是否收信** 是另外的設定。
+登入「👤 權限管理」後，在各管理員旁勾選「接收審核 Email」並等儲存完成，才會在 `admin_users` 建立收信記錄。未勾選則不寄。
+新管理員新增時可直接指定是否收信，停用中的管理員不收信。
+正式每日 09:00 的摘要仍必須先完成 Cloud Functions SMTP 與排程部署，並且有待審核資料才會寄送；本更新不包含更動 Cloud Functions 程式。
 
-## 二、發佈 Firestore 安全規則（必要！）
-1. 前往 [Firebase Console](https://console.firebase.google.com/)，打開 `clc-ya-portal` 專案。
-2. 進入 **Firestore Database → Rules**。
-3. **先複製備份整份目前的 Rules。**
-4. 打開本包 `FIRESTORE-RULES-PATCH.txt`，將其中三個 `function` 與三個 `match` 增補到你原本的 `match /databases/{database}/documents { ... }` 內。
-5. **不要整份覆蓋原本 Rules**；原有場地公開瀏覽、小組登記等規則必須保留。
-6. 點擊 **Publish**。規則生效後重新整理「權限管理」頁面。
+## 四、重要安全提醒（原始規則已存在的問題）
+你目前 `venue_bookings` 的 `allow write: if true` 代表 **任何訪客都能直接修改任何登記文件（包含 approved）**。本次因你要求保留其他原本設定，因此沒有改動這段規則；但這**不是安全的管理員專用核准權限**。要真正防止未授權人士偽造核准，需要另外調整登記流程與安全規則；不建議只靠前端隱藏按鈕。
 
-此補丁做了三件事：
-- 原本兩位管理員永遠有管理權限。
-- 新增到 `admin_users/{email}`、`active:true`、`role:'admin'` 的 Google 帳號可登入。
-- 新管理員可讀寫原有 `system_config`、`venue_bookings` 中後台需要管理的資料。
-
-重要：只增加新管理員權限並不代表收緊舊的開放寫入規則。若希望嚴格防止一般填報者自行核准，仍需審核你目前完整的 Rules。
-
-## 三、操作測試
-1. 用原本管理員 Google 帳號登入。
-2. 應該能看到原本兩個帳號（即使他們還沒建立 Firestore `admin_users` 文件）。
-3. 勾選其中一人的「接收審核 Email」，重新整理，應保留勾選；勾選時會替原有管理員建立寄信偏好文件。
-4. 新增第三位 Google Email，名單應立即出現「管理員 · 已啟用」，並顯示是否接收 Email。
-5. 在無痕視窗用第三位帳號登入；應能看到皇冠及「權限管理」，並能修改場地/審核資料。
-6. 停用第三位帳號，該帳號重新整理後應無法再使用後台。
-
-## 四、每日 09:00 信件
-- 寄送設定保存在 `admin_users/{email}.notifyReview`。
-- 原有兩個管理員如未勾選，不會收到摘要；勾選後才會建立寄信偏好文件。
-- 每日 09:00 有待審核才寄送；沒有待審核則不寄。
-- 這次沒有修改 Cloud Functions 寄信程式，必須先依先前的 `functions/` 設定完成部署與寄件密鑰，Email 才會真正寄出。
-- 測試 Email 按鈕保留，需部署 `sendTestReviewEmail` Function 才可實際發信。
-
-## 注意
-無法從靜態網站直接修改雲端 Firestore Security Rules。**只上傳 HTML/JS，不發佈 Rules，新增/儲存管理員仍會出現 permission-denied。**
+## 五、測試
+已作語法與靜態程式檢查；因未連線你的正式 Firebase 專案，仍需在部署後進行實際讀寫和登入測試。

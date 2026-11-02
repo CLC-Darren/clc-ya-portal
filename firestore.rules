@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 原本兩位管理員永久保留，使用 Google 已驗證的 Email 登入。
+    function isOriginalAdmin() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        (request.auth.token.email == 'darren710404@gmail.com' ||
+         request.auth.token.email == 'darren.lin@twclc.org');
+    }
+
+    // 權限管理後台新增的帳號：只有 role=admin 且 active=true 才有權限。
+    function isNewAdmin() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.token.email)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.role == 'admin' &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.active == true;
+    }
+
+    function isAdmin() {
+      return isOriginalAdmin() || isNewAdmin();
+    }
+
+    // 新增：管理員名單與個別審核 Email 設定。
+    match /admin_users/{email} {
+      // 未列入管理員名單的使用者可讀取自己那份授權文件，以完成登入判斷；
+      // 整份名單僅授權管理員可讀。
+      allow get: if isAdmin() ||
+        (request.auth != null &&
+         request.auth.token.email_verified == true &&
+         request.auth.token.email == email);
+      allow list: if isAdmin();
+
+      // 管理員可新增帳號、啟停帳號、修改 notifyReview；不允許修改成其他角色。
+      // 原本兩位管理員不可停用。
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['role', 'active', 'notifyReview', 'updatedAt']) &&
+        request.resource.data.keys().hasAll(['role', 'active', 'notifyReview']) &&
+        request.resource.data.role == 'admin' &&
+        request.resource.data.active is bool &&
+        request.resource.data.notifyReview is bool &&
+        ( !(email in ['darren710404@gmail.com', 'darren.lin@twclc.org']) ||
+          request.resource.data.active == true );
+
+      allow delete: if isAdmin() &&
+        !(email in ['darren710404@gmail.com', 'darren.lin@twclc.org']);
+    }
+
+    // 1. 空間名冊與公休設定：維持公開可讀，僅授權管理員可修改。
+    match /system_config/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 2. 各小組場地登記：保留使用者原本的公開填報／覆寫規則，不改既有流程。
+    match /venue_bookings/{bookingId} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}
