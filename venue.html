@@ -782,6 +782,27 @@
       }
     }
 
+    async function clearVenueCell(venueName, weekDate) {
+      if (!isAdmin) return;
+      const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
+      const previousValue = cellOverrides[overrideKey];
+      // A literal n/a is an explicit manual override, not a reset to the default group.
+      cellOverrides[overrideKey] = 'n/a';
+      try {
+        await window.db.collection("system_config").doc(`overrides_${activeMonth}`).set({
+          data: cellOverrides,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        renderContent();
+      } catch (err) {
+        if (previousValue === undefined) delete cellOverrides[overrideKey];
+        else cellOverrides[overrideKey] = previousValue;
+        console.error("清空場地格子失敗:", err);
+        alert("修改失敗，請重試。");
+        renderContent();
+      }
+    }
+
     function handleCellDoubleClick(venueName, weekDate, defaultGroup) {
       if (!isAdmin) return;
       const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
@@ -1030,6 +1051,7 @@
                               ${formatGroupName(cellText, !!approvedPause || !!cellOverrides[overrideKey])}
                             </div>
                             ${badge}
+                            ${isAdmin && cellText !== 'n/a' ? `<button type="button" onclick="event.stopPropagation(); clearVenueCell('${v.name}', '${w.date}')" aria-label="將此週場地改為 n/a" title="此週場地改為 n/a" class="ml-1 text-rose-500 hover:text-rose-400 align-middle text-[12px] leading-none font-bold">×</button>` : ''}
                           </div>
                         </td>
                       `;
