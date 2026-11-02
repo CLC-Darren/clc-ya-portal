@@ -798,8 +798,8 @@
       }
     }
 
-    function formatGroupName(name) {
-      if (!name || name === 'n/a') return '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-sm">n/a</span>';
+    function formatGroupName(name, showChangeGreen = false) {
+      if (!name || name === 'n/a') return showChangeGreen ? '<span class="text-emerald-600 dark:text-emerald-400 font-bold text-xs md:text-sm">n/a</span>' : '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-sm">n/a</span>';
       if (name.includes('休會')) return '<span class="text-slate-400 dark:text-slate-500 text-[11px] md:text-xs leading-tight block font-semibold">休會<br>釋出</span>';
       
       let colorClass = "text-slate-800 dark:text-white";
@@ -808,6 +808,8 @@
       } else if (isSisterGroup(name)) {
         colorClass = "text-pink-600 dark:text-pink-400";
       }
+
+      if (showChangeGreen) colorClass = "text-emerald-600 dark:text-emerald-400";
 
       if (name.includes('+')) {
         const parts = name.split('+');
@@ -987,28 +989,31 @@
                       let badge = "";
                       let style = (cellText === "n/a") ? "cell-na" : "cell-normal";
 
-                      if (cellOverrides[overrideKey]) {
+                      // Only manager-approved pauses release a preset room for this specific Saturday.
+                      // An unapproved request must not alter the public allocation table.
+                      const booking = v.defaultGroup && v.defaultGroup !== 'n/a'
+                        ? cloudBookings.find(b => b.groupId && b.groupId.includes(v.defaultGroup) && b.venueRequest !== true)
+                        : null;
+                      const weekStatus = booking && booking.weeks ? booking.weeks[w.date] : null;
+                      const approvedPause = booking && booking.approved === true && typeof weekStatus === 'string'
+                        && (weekStatus.includes('休會') || weekStatus.includes('暫停') || weekStatus === '配合公休暫停');
+
+                      if (approvedPause) {
+                        cellText = 'n/a';
+                        style = 'cell-na';
+                        // 休會核准後：只以綠色 n/a 取代原本小組名稱，不額外顯示標籤。
+                      } else if (cellOverrides[overrideKey]) {
                         cellText = cellOverrides[overrideKey];
                         if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
                           style = "cell-paused";
-                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">🛑 暫停</div>';
+                          // 手動變更只顯示綠色文字，保留原有停用格樣式。
                         } else {
                           style = "cell-changed";
-                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none"># 調動</div>';
+                          // 保留原有異動格樣式，不額外顯示「異動」標籤。
                         }
                       } else {
-                        const booking = cloudBookings.find(b => b.groupId.includes(v.defaultGroup));
-                        if (booking && v.defaultGroup !== "") {
-                          const weekStatus = booking.weeks ? booking.weeks[w.date] : "正常聚會";
-                          if (weekStatus && (weekStatus.includes("休會") || weekStatus.includes("暫停") || weekStatus === "配合公休暫停")) {
-                            cellText = "n/a";
-                            style = "cell-na";
-                            badge = '<div class="text-[8px] md:text-[10px] text-slate-400 leading-none mt-0.5 md:mt-1 pointer-events-none">休會釋出</div>';
-                          } else if (booking.approved === false) {
-                            style = "cell-changed";
-                            badge = '<div class="text-[8px] md:text-[10px] text-amber-500 leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">審核中</div>';
-                          }
-                        }
+                        // Pending requests do not change the existing allocation.
+                        // Approved pauses are handled before overrides above.
 
                         const dutyGroup = getGarbageDutyForWeek(activeMonth, w.date);
                         if (dutyGroup && cellText !== "n/a" && cellText.includes(dutyGroup.replace('小組',''))) {
@@ -1022,7 +1027,7 @@
                           <div class="inline-block px-1 md:px-2 py-1 rounded ${style}">
                             <div ${isAdmin ? `contenteditable="true" spellcheck="false" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
                                  class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
-                              ${formatGroupName(cellText)}
+                              ${formatGroupName(cellText, !!approvedPause || !!cellOverrides[overrideKey])}
                             </div>
                             ${badge}
                           </div>
