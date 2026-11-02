@@ -1,22 +1,144 @@
-// 權限管理僅保存 admin_users 設定；後端 Firestore Rules 必須限制寫入。
+// CLC YA 權限管理：保留既有兩位初始管理員，動態名單與收信設定存放於 Firestore。
+// 不把「無權限讀取」誤認為「管理員名單為空」。
 (function () {
+  'use strict';
   const $ = id => document.getElementById(id);
-  const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  async function allowed() {return !!(window.auth.currentUser && await window.clcIsAuthorizedAdmin(window.auth.currentUser));}
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const baseAdmins = (window.ADMIN_WHITELIST || []).map(x => String(x).trim().toLowerCase());
+  let busy = false;
+
+  function baseRows(records, loaded) {
+    const rows = [];
+    const used = new Set();
+    // 原本兩位管理員永遠顯示：不依賴 Firestore 查詢成功才呈現。
+    baseAdmins.forEach(email => {
+      const data = records && records.get(email);
+      rows.push({email, bootstrap:true, active:true, role:'admin',
+        notifyReview: data ? data.notifyReview === true : false,
+        exists: !!data, known:loaded});
+      used.add(email);
+    });
+    if (records) {
+      [...records.values()].sort((a,b)=>a.email.localeCompare(b.email)).forEach(data => {
+        if (used.has(data.email)) return;
+        rows.push({...data,bootstrap:false,exists:true,known:true});
+      });
+    }
+    return rows;
+  }
+
+  function showRows(records, loaded) {
+    const rows = baseRows(records, loaded);
+    $('usersCount').textContent = `${rows.length} 位管理員`;
+    $('usersList').innerHTML = rows.map(u => {
+      const active = u.bootstrap || u.active === true;
+      const notice = !u.known ? '無法讀取' : (!active ? '帳號停用・不寄信' : (u.notifyReview ? '接收 Email' : '不接收 Email'));
+      return `<div class="rounded-xl border border-slate-700 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="min-w-0">
+          <div class="font-semibold break-all">${esc(u.email)}</div>
+          <div class="text-xs text-slate-400 mt-1">${u.bootstrap ? '初始管理員 · 永久保留' : (active?'管理員 · 已啟用':'管理員 · 已停用')}</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+          <label class="flex items-center gap-1.5 text-xs ${loaded?'':'opacity-60'}">
+            <input type="checkbox" data-notify="${esc(u.email)}" ${u.known && u.notifyReview?'checked':''} ${loaded?'':'disabled'} aria-label="${esc(u.email)} 接收每日 09:00 審核摘要">接收審核 Email
+          </label>
+          <span class="text-[11px] ${u.known?(u.notifyReview?'text-emerald-400':'text-slate-400'):'text-amber-400'}">${notice}</span>
+          ${u.bootstrap?'':`<button type="button" class="rounded-md px-2.5 py-1.5 border border-slate-600 text-xs ${active?'text-rose-400':'text-emerald-400'}" data-toggle="${esc(u.email)}" ${loaded?'':'disabled'}>${active?'停用':'啟用'}</button>`}
+        </div>
+      </div>`;
+    }).join('');
+    if (!loaded) return;
+    $('usersList').querySelectorAll('[data-notify]').forEach(el=>el.addEventListener('change',async()=>{
+      if(busy)return;
+      const email=el.dataset.notify;
+      const row=rows.find(r=>r.email===email);
+      if(!row)return;
+      busy=true;el.disabled=true;
+      $('usersListStatus').textContent='正在儲存 Email 通知設定…';
+      try {
+        const ref=window.db.collection('admin_users').doc(email);
+        if(row.exists && row.bootstrap) {
+          // 初始管理員權限不可停用；兼容先前可能儲存過 active:false 的舊文件。
+          await ref.set({role:'admin',active:true,notifyReview:el.checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+        } else if(row.exists) {
+          // 只變更寄信設定；不能因勾選收信而不小心啟用已停用的管理員。
+          await ref.update({notifyReview:el.checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        } else {
+          // 初始管理員原本可能只有固定白名單，第一次勾選時建立寄信偏好文件。
+          await ref.set({role:'admin',active:true,notifyReview:el.checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        }
+        await render();
+        $('usersListStatus').textContent='Email 通知設定已儲存。';
+      }catch(e){
+        $('usersListStatus').textContent='設定儲存失敗：'+e.message;
+        alert('Email 通知設定儲存失敗：'+e.message+'\n請先更新 Firestore Security Rules。');
+        await render();
+      }finally{busy=false;}
+    }));
+    $('usersList').querySelectorAll('[data-toggle]').forEach(el=>el.addEventListener('click',async()=>{
+      if(busy)return;
+      const row=rows.find(r=>r.email===el.dataset.toggle);
+      if(!row || row.bootstrap || !confirm(`確定要${row.active?'停用':'啟用'}「${row.email}」？`)) return;
+      busy=true;el.disabled=true;
+      try {
+        await window.db.collection('admin_users').doc(row.email).update({active:!row.active,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        await render();
+        $('usersListStatus').textContent='管理員權限已更新，對方需重新整理以同步畫面。';
+      }catch(e){alert('權限更新失敗：'+e.message);await render();}
+      finally{busy=false;}
+    }));
+  }
+
+  async function allowed() {
+    return !!(window.auth && window.auth.currentUser && await window.clcIsAuthorizedAdmin(window.auth.currentUser));
+  }
+
   async function render() {
-    if (!await allowed()) { $('access').textContent='請先從右上角登入已授權的管理員帳號。';$('mainPanel').classList.add('hidden');return; }
-    $('access').classList.add('hidden');$('mainPanel').classList.remove('hidden');
+    if(!await allowed()) {
+      $('access').classList.remove('hidden');
+      $('access').textContent='請先從右上角使用已授權的 Google 管理員帳號登入。';
+      $('mainPanel').classList.add('hidden');
+      return;
+    }
+    $('access').classList.add('hidden');
+    $('mainPanel').classList.remove('hidden');
+    // 即使 Firestore 權限尚未開放，也要先顯示原本的管理員。
+    showRows(null,false);
+    $('usersListStatus').textContent='正在讀取 Firestore 管理員及收信設定…';
     try {
       const snap=await window.db.collection('admin_users').get();
-      const rows=snap.docs.map(d=>({email:d.id,...d.data()}));
-      const defaults=window.ADMIN_WHITELIST.filter(e=>!rows.some(r=>r.email===e)).map(email=>({email,role:'admin',active:true,notifyReview:false,bootstrap:true}));
-      $('usersList').innerHTML=[...defaults,...rows].map(u=>`<div class="border border-slate-700 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2"><div><div class="font-semibold break-all">${esc(u.email)}</div><div class="text-xs text-slate-400">${u.active?'管理員':'已停用'}${u.bootstrap?' · 初始管理員':''}</div></div><div class="flex items-center gap-2"><label class="text-xs"><input type="checkbox" data-notify="${esc(u.email)}" ${u.notifyReview?'checked':''}> 每日寄信</label>${u.bootstrap?'':`<button class="text-rose-400 text-xs" data-toggle="${esc(u.email)}">${u.active?'停用':'啟用'}</button>`}</div></div>`).join('')||'<p>尚無管理員紀錄。</p>';
-      $('usersList').querySelectorAll('[data-notify]').forEach(el=>el.addEventListener('change',async()=>{try {await window.db.collection('admin_users').doc(el.dataset.notify).set({role:'admin',active:true,notifyReview:el.checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});await render();}catch(e){alert('設定儲存失敗：'+e.message);await render();}}));
-      $('usersList').querySelectorAll('[data-toggle]').forEach(el=>el.addEventListener('click',async()=>{const u=rows.find(r=>r.email===el.dataset.toggle);if(!u||!confirm(`確定${u.active?'停用':'啟用'} ${u.email}？`))return;try{await window.db.collection('admin_users').doc(u.email).update({active:!u.active,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});await render();}catch(e){alert('更新失敗：'+e.message);}}));
-    }catch(e){$('usersList').textContent='讀取失敗，請確認 Firestore 安全規則：'+e.message;}
+      const records=new Map(snap.docs.map(d=> {
+        const email=d.id.trim().toLowerCase();
+        return [email,{...d.data(),email}];
+      }));
+      showRows(records,true);
+      $('usersListStatus').textContent='勾選或取消勾選後會立即儲存；新管理員使用相同 Google Email 登入。';
+    }catch(e){
+      showRows(null,false);
+      $('usersListStatus').innerHTML='<span class="text-amber-400 font-semibold">Firestore 權限尚未設定：</span>原本兩位管理員仍可登入，但無法讀取其他管理員或儲存通知設定。請合併並發布更新包中的 Firestore Rules。錯誤：'+esc(e.message);
+    }
   }
+
   document.addEventListener('DOMContentLoaded',()=>{
-    $('addForm').addEventListener('submit',async e=>{e.preventDefault();if(!await allowed())return;const email=$('newEmail').value.trim().toLowerCase();if(!email)return;try{await window.db.collection('admin_users').doc(email).set({role:'admin',active:true,notifyReview:$('newNotify').checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});$('newEmail').value='';await render();}catch(err){alert('新增失敗：'+err.message);}});
+    $('addForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(busy || !await allowed())return;
+      const input=$('newEmail');
+      const email=input.value.trim().toLowerCase();
+      if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)){alert('請輸入有效的 Google 帳號 Email。');return;}
+      if(baseAdmins.includes(email)){alert('這個帳號已是初始管理員，請在下方直接設定是否接收 Email。');return;}
+      busy=true;
+      try {
+        const ref=window.db.collection('admin_users').doc(email);
+        const old=await ref.get();
+        if(old.exists){alert('管理員已存在，請在下方名單啟用或調整寄信設定。');return;}
+        await ref.set({role:'admin',active:true,notifyReview:$('newNotify').checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        input.value='';
+        await render();
+        alert('管理員已新增：'+email+'\n對方可使用此 Google 帳號登入。請確認 Firestore 規則也允許動態管理員編輯現有資料。');
+      }catch(e){alert('新增失敗：'+e.message+'\n請先更新 Firestore Security Rules。');await render();}
+      finally{busy=false;}
+    });
     $('sendTestEmailBtn').addEventListener('click',async()=>{
       const btn=$('sendTestEmailBtn'),status=$('testEmailStatus');
       if(!await allowed()){status.textContent='請先登入管理員。';return;}
@@ -29,6 +151,7 @@
       }catch(e){status.textContent='寄送失敗：'+(e.message||String(e))+'（請確認後端已部署且寄信設定完成）';}
       finally{btn.disabled=false;}
     });
-    window.addEventListener('clc-admin-changed',render);render();
+    window.addEventListener('clc-admin-changed',render);
+    render();
   });
 })();

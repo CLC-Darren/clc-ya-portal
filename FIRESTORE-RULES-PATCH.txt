@@ -1,19 +1,64 @@
-// 請合併到現有 Firestore Rules，不要直接用此片段覆蓋整份 rules。
-// 本片段新增 admin_users 路徑。既有 venue_bookings 等 collection 規則仍需獨立確認。
-function isBootstrapAdmin() {
-  return request.auth != null && request.auth.token.email_verified == true &&
+// CLC YA｜權限管理 Firestore 規則增補
+// 請把下方的「函式與三個 match」放入你現有的：
+// service cloud.firestore { match /databases/{database}/documents { 這裡 } }
+// 不要拿本檔直接取代完整 Firestore Rules，否則可能破壞原有的公開讀取、登記及其他規則。
+// 舊有規則若也有 system_config / venue_bookings 的 match，額外的 admin 專用 match
+// 在 Firestore 重疊 match 的 OR 規則下可增加管理員權限，不會刪除既有使用者流程。
+
+function clcBootstrapAdmin() {
+  return request.auth != null &&
+    request.auth.token.email_verified == true &&
     request.auth.token.email in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
 }
-function isDynamicAdmin() {
-  return request.auth != null && request.auth.token.email_verified == true &&
+
+function clcDynamicAdmin() {
+  return request.auth != null &&
+    request.auth.token.email_verified == true &&
     exists(/databases/$(database)/documents/admin_users/$(request.auth.token.email)) &&
-    get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.active == true &&
-    get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.role == 'admin';
+    get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.role == 'admin' &&
+    get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.active == true;
 }
-function isCLCAdmin() { return isBootstrapAdmin() || isDynamicAdmin(); }
+
+function clcIsAdmin() {
+  return clcBootstrapAdmin() || clcDynamicAdmin();
+}
+
 match /admin_users/{email} {
-  allow read: if isCLCAdmin() && (email == request.auth.token.email || isCLCAdmin());
-  allow create, update, delete: if isCLCAdmin();
+  // 使用者可讀取自己的管理員授權文件，供登入時驗證身份。
+  // 其他管理員與整份管理員名單，只允許已授權管理員讀取。
+  allow get: if request.auth != null && request.auth.token.email_verified == true &&
+    (request.auth.token.email == email || clcIsAdmin());
+  allow list: if clcIsAdmin();
+
+  // 只有已授權的管理員可以新增、調整權限及收信設定。
+  allow create, update: if clcIsAdmin() &&
+    request.resource.data.keys().hasOnly(['role','active','notifyReview','updatedAt']) &&
+    request.resource.data.keys().hasAll(['role','active','notifyReview']) &&
+    request.resource.data.role == 'admin' &&
+    request.resource.data.active is bool &&
+    request.resource.data.notifyReview is bool &&
+    (
+      !(email in ['darren710404@gmail.com', 'darren.lin@twclc.org']) ||
+      request.resource.data.active == true
+    );
+
+  // 初始兩個管理員不能從資料庫刪除。
+  allow delete: if clcIsAdmin() &&
+    !(email in ['darren710404@gmail.com', 'darren.lin@twclc.org']);
 }
-// 警告：必須確保 venue_bookings 的 approved=true 僅能由 isCLCAdmin() 提交。
-// 若原本還有 allow write: if true，則上面的規則仍不足以保護資料。
+
+// 讓新加入的動態管理員可以使用原本已存在的「預設維護／審核／場地編輯」。
+// 原本的讀寫條件不需要刪除；這兩條只額外允許經驗證的管理員。
+match /system_config/{documentId} {
+  allow read, write: if clcIsAdmin();
+}
+match /venue_bookings/{documentId} {
+  allow read, write: if clcIsAdmin();
+}
+
+// 重要安全提醒：
+// 1. Firestore 多條相符 allow 規則採 OR，若舊規則允許一般使用者無限制寫入，
+//    上述 admin 規則不會自動封鎖那些舊權限。
+// 2. 特別要檢查 venue_bookings：一般填報者只能建立/修改自己的申請，
+//    不應允許任何一般使用者把 approved 設為 true 或自行修改他人的資料。
+// 3. 未取得你原本的完整 Firestore Rules 前，無法安全地代替你合併/覆蓋所有規則。
