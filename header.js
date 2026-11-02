@@ -149,8 +149,8 @@ function renderHeaderComponent() {
             <a href="admin-venues.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               ⚙️ 常態預設維護
             </a>
-            <button onclick="openGlobalSettings()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-              🕒 登記時間設定
+            <button onclick="openGroupRegistrationStatusModal()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
+              <span>📊 小組登記狀況查閱</span>
             </button>
             <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
             <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold transition">
@@ -360,3 +360,340 @@ document.addEventListener('DOMContentLoaded', () => {
   renderHeaderComponent();
   fetchGlobalSettings();
 });
+
+
+// =========================================================================
+// ★ 全官方社青 33 小組名單與小組登記狀況查閱後台 ★
+// =========================================================================
+window.CLC_OFFICIAL_GROUPS = [
+  "CA101.璟佑牧區-稏倫小組", "CA102.璟佑牧區-祐嘉小組", "CA103.璟佑牧區-秉恩小組", "CA104.璟佑牧區-家豪小組",
+  "CA201.彥伯牧區-學洋小組", "CA203.彥伯牧區-政憲小組", "CA204.彥伯牧區-佳翰小組", "CA205.彥伯牧區-圻燐小組",
+  "CA301.漢威牧區-建宇小組", "CA303.漢威牧區-威勛小組", "CA304.漢威牧區-忠雄小組", "CA308.漢威牧區-書豪小組",
+  "DC102.名君牧區-文雅小組", "DC103.名君牧區-盈汝小組", "DC105.名君牧區-之穎小組", "DC106.名君牧區-薏芳小組", "DC107.名君牧區-秀華小組",
+  "DC201.奕芬牧區-芷萍小組", "DC202.奕芬牧區-沛澄小組", "DC203.奕芬牧區-家慈小組", "DC204.奕芬牧區-紀如小組", "DC205.奕芬牧區-奕芬小組",
+  "DD201.淑珠牧區-淑珠小組", "DD202.淑珠牧區-鄭瑜小組", "DD203.淑珠牧區-薏翎小組",
+  "DE102.欣芳牧區-宜君小組", "DE103.欣芳牧區-宇新小組", "DE104.欣芳牧區-莛雅小組", "DE105.欣芳牧區-婉萱小組", "DE106.欣芳牧區-霈縈小組",
+  "DE201.莛喻牧區-雅慧小組", "DE202.莛喻牧區-雅惠小組", "DE204.莛喻牧區-才瑋小組"
+];
+
+let currentStatusMonth = "";
+let currentStatusFilter = "all";
+let cachedStatusData = { registered: [], unregistered: [] };
+
+window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
+  const dropdown = document.getElementById('adminDropdown');
+  if (dropdown) dropdown.classList.add('hidden');
+
+  let modal = document.getElementById('groupStatusModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'groupStatusModal';
+    modal.className = "fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-5";
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        
+        <!-- 頂部標題與關閉 -->
+        <div class="px-5 py-3.5 border-b border-slate-200 dark:border-brand-border flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-white/5">
+          <div class="flex items-center space-x-2">
+            <span class="text-xl">📊</span>
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+                <span>社青小組登記狀況名冊</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-brand-muted mt-0.5">即時統計已登記、未登記小組，並標註重複提交紀錄</p>
+            </div>
+          </div>
+          <button onclick="closeGroupRegistrationStatusModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg font-bold p-1">✕</button>
+        </div>
+
+        <!-- 月份選擇與動作列 -->
+        <div class="px-5 py-2.5 border-b border-slate-200 dark:border-brand-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center space-x-2">
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">月份：</span>
+            <div id="statusMonthTabs" class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg"></div>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="copyUnregisteredList()" class="px-3 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-bold transition flex items-center">
+              <span>📋 複製未登記名單</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 數據統計卡 -->
+        <div class="px-5 py-3 grid grid-cols-4 gap-2 border-b border-slate-200 dark:border-brand-border shrink-0 bg-slate-50 dark:bg-[#161924]/60">
+          <div class="text-center p-2 rounded-xl bg-white dark:bg-[#11131B] border border-slate-200 dark:border-white/5 shadow-sm">
+            <div class="text-[10px] text-slate-400 font-bold">總小組數</div>
+            <div class="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5" id="statTotalCount">33</div>
+          </div>
+          <div class="text-center p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 shadow-sm">
+            <div class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">已登記</div>
+            <div class="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5" id="statRegCount">0</div>
+          </div>
+          <div class="text-center p-2 rounded-xl bg-rose-500/10 border border-rose-500/25 shadow-sm">
+            <div class="text-[10px] text-rose-600 dark:text-rose-400 font-bold">尚未登記</div>
+            <div class="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 mt-0.5" id="statUnregCount">0</div>
+          </div>
+          <div class="text-center p-2 rounded-xl bg-amber-500/10 border border-amber-500/25 shadow-sm">
+            <div class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">重複提交</div>
+            <div class="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5" id="statDupCount">0</div>
+          </div>
+        </div>
+
+        <!-- 篩選 Tab 列 -->
+        <div class="px-5 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center space-x-1.5">
+            <button id="tabBtnAll" onclick="filterStatusDisplay('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#007E8A] text-white transition">全部 (33)</button>
+            <button id="tabBtnReg" onclick="filterStatusDisplay('reg')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition">已登記</button>
+            <button id="tabBtnUnreg" onclick="filterStatusDisplay('unreg')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition">未登記</button>
+            <button id="tabBtnDup" onclick="filterStatusDisplay('dup')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition">重複提交</button>
+          </div>
+          <input type="text" id="statusSearchInput" oninput="handleStatusSearch(this.value)" placeholder="搜尋小組或牧區..." class="bg-slate-100 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none w-36 sm:w-44">
+        </div>
+
+        <!-- 小組名單滾動區 -->
+        <div id="statusListContainer" class="px-5 py-2 flex-1 overflow-y-auto space-y-2 pr-2 text-xs">
+          <div class="p-8 text-center text-slate-400">正在讀取雲端登記資料...</div>
+        </div>
+
+        <!-- 底部 -->
+        <div class="px-5 py-3 border-t border-slate-200 dark:border-brand-border flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-white/5">
+          <span class="text-[11px] text-slate-400">※ 重複登記小組系統皆自動以最後一次送出為主</span>
+          <button onclick="closeGroupRegistrationStatusModal()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold transition">確定</button>
+        </div>
+
+      </div>
+    `;
+    document.body.appendChild(modal);
+  }
+
+  // 計算預設月份
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const curMonthStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const nextMonthStr = `${nextDate.getFullYear()}-${pad(nextDate.getMonth() + 1)}`;
+  
+  currentStatusMonth = targetMonthOverride || (now.getDate() >= window.configStartDay ? nextMonthStr : curMonthStr);
+
+  renderStatusMonthTabs(curMonthStr, nextMonthStr);
+  modal.classList.remove('hidden');
+  await loadStatusDataForMonth(currentStatusMonth);
+};
+
+window.closeGroupRegistrationStatusModal = function() {
+  const modal = document.getElementById('groupStatusModal');
+  if (modal) modal.classList.add('hidden');
+};
+
+function renderStatusMonthTabs(curM, nextM) {
+  const container = document.getElementById('statusMonthTabs');
+  if (!container) return;
+  container.innerHTML = "";
+
+  const months = [curM, nextM];
+  months.forEach(mStr => {
+    const [y, m] = mStr.split('-');
+    const isActive = (mStr === currentStatusMonth);
+    const btn = document.createElement('button');
+    btn.className = isActive
+      ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition"
+      : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
+    btn.innerText = `${parseInt(m, 10)}月名冊`;
+    btn.onclick = () => {
+      currentStatusMonth = mStr;
+      renderStatusMonthTabs(curM, nextM);
+      loadStatusDataForMonth(currentStatusMonth);
+    };
+    container.appendChild(btn);
+  });
+}
+
+async function loadStatusDataForMonth(monthStr) {
+  const container = document.getElementById('statusListContainer');
+  if (!container) return;
+  container.innerHTML = `<div class="p-8 text-center text-slate-400 flex items-center justify-center space-x-2"><span>⏳</span><span>讀取【${monthStr}】登記紀錄中...</span></div>`;
+
+  try {
+    const snapshot = await window.db.collection("venue_bookings").where("month", "==", monthStr).get();
+    const bookings = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    const registered = [];
+    const unregistered = [];
+    let duplicateCount = 0;
+
+    window.CLC_OFFICIAL_GROUPS.forEach(fullGroupId => {
+      const shortName = fullGroupId.split('-').pop();
+      const matchedDocs = bookings.filter(b => b.groupId === fullGroupId || (b.groupId && b.groupId.includes(shortName)));
+
+      if (matchedDocs.length > 0) {
+        // 取最新一筆
+        const latestDoc = matchedDocs[matchedDocs.length - 1];
+        const subCount = latestDoc.submissionCount || matchedDocs.length;
+        const isDuplicate = (subCount > 1 || matchedDocs.length > 1);
+
+        if (isDuplicate) duplicateCount++;
+
+        let timeStr = "";
+        if (latestDoc.updatedAt && latestDoc.updatedAt.toDate) {
+          const dt = latestDoc.updatedAt.toDate();
+          timeStr = `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+        }
+
+        // 解析週次簡報
+        const weeksSummary = latestDoc.weeks ? Object.entries(latestDoc.weeks).map(([d, s]) => `${d}:${s.includes('休會')?'休會':s.includes('調動')?'調動':'正常'}`).join(' ｜ ') : '正常聚會';
+
+        registered.push({
+          fullGroupId: fullGroupId,
+          shortName: shortName,
+          doc: latestDoc,
+          timeStr: timeStr,
+          isDuplicate: isDuplicate,
+          subCount: subCount,
+          weeksSummary: weeksSummary
+        });
+      } else {
+        unregistered.push(fullGroupId);
+      }
+    });
+
+    cachedStatusData = { registered, unregistered, duplicateCount };
+
+    // 更新統計數據
+    document.getElementById('statTotalCount').innerText = window.CLC_OFFICIAL_GROUPS.length;
+    document.getElementById('statRegCount').innerText = registered.length;
+    document.getElementById('statUnregCount').innerText = unregistered.length;
+    document.getElementById('statDupCount').innerText = duplicateCount;
+
+    document.getElementById('tabBtnAll').innerText = `全部 (33)`;
+    document.getElementById('tabBtnReg').innerText = `已登記 (${registered.length})`;
+    document.getElementById('tabBtnUnreg').innerText = `未登記 (${unregistered.length})`;
+    document.getElementById('tabBtnDup').innerText = `重複提交 (${duplicateCount})`;
+
+    renderStatusList();
+  } catch (err) {
+    console.error("載入小組登記統計失敗:", err);
+    container.innerHTML = `<div class="p-8 text-center text-rose-500">讀取失敗，請確認管理員權限與網路連線。</div>`;
+  }
+}
+
+function renderStatusList(keyword = "") {
+  const container = document.getElementById('statusListContainer');
+  if (!container) return;
+  container.innerHTML = "";
+
+  const kw = keyword.toLowerCase().trim();
+  let itemsToRender = [];
+
+  if (currentStatusFilter === 'all' || currentStatusFilter === 'reg' || currentStatusFilter === 'dup') {
+    cachedStatusData.registered.forEach(r => {
+      if (currentStatusFilter === 'dup' && !r.isDuplicate) return;
+      if (kw && !r.fullGroupId.toLowerCase().includes(kw)) return;
+      itemsToRender.push({ type: 'registered', data: r });
+    });
+  }
+
+  if (currentStatusFilter === 'all' || currentStatusFilter === 'unreg') {
+    cachedStatusData.unregistered.forEach(u => {
+      if (kw && !u.toLowerCase().includes(kw)) return;
+      itemsToRender.push({ type: 'unregistered', fullGroupId: u });
+    });
+  }
+
+  if (itemsToRender.length === 0) {
+    container.innerHTML = `<div class="p-8 text-center text-slate-400">沒有符合條件的小組。</div>`;
+    return;
+  }
+
+  itemsToRender.forEach(item => {
+    if (item.type === 'registered') {
+      const r = item.data;
+      const card = document.createElement('div');
+      card.className = "p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-start justify-between gap-2.5 transition";
+      card.innerHTML = `
+        <div class="min-w-0">
+          <div class="flex items-center space-x-2 flex-wrap gap-y-1">
+            <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${r.fullGroupId}</span>
+            <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">✓ 已登記</span>
+            ${r.isDuplicate ? `
+              <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center">
+                <span>⚠️ 重複登記 ${r.subCount} 次 (以最後一次為準)</span>
+              </span>
+            ` : ''}
+          </div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            <strong>週次狀態：</strong> ${r.weeksSummary}
+          </div>
+          ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${r.doc.note}</div>` : ''}
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-[10px] text-slate-400">${r.timeStr ? `送出：${r.timeStr}` : ''}</div>
+          <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded ${r.doc.approved ? 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300' : 'bg-rose-500/15 text-rose-500 font-bold'}">
+            ${r.doc.approved ? '正常/已核准' : '調動待審中'}
+          </span>
+        </div>
+      `;
+      container.appendChild(card);
+    } else {
+      const u = item.fullGroupId;
+      const card = document.createElement('div');
+      card.className = "p-3 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 flex items-center justify-between gap-2 transition";
+      card.innerHTML = `
+        <div class="flex items-center space-x-2 min-w-0">
+          <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm truncate">${u}</span>
+          <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-rose-500/15 text-rose-500 border border-rose-500/30 shrink-0">✕ 尚未登記</span>
+        </div>
+        <span class="text-[11px] text-slate-400 shrink-0">預設套用官方常態</span>
+      `;
+      container.appendChild(card);
+    }
+  });
+}
+
+function filterStatusDisplay(filterType) {
+  currentStatusFilter = filterType;
+  const btnMap = {
+    all: document.getElementById('tabBtnAll'),
+    reg: document.getElementById('tabBtnReg'),
+    unreg: document.getElementById('tabBtnUnreg'),
+    dup: document.getElementById('tabBtnDup')
+  };
+
+  Object.keys(btnMap).forEach(key => {
+    const btn = btnMap[key];
+    if (!btn) return;
+    if (key === filterType) {
+      btn.className = "px-2.5 py-1 rounded-lg text-xs font-bold bg-[#007E8A] text-white transition";
+    } else {
+      btn.className = "px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 transition";
+    }
+  });
+
+  const kw = document.getElementById('statusSearchInput') ? document.getElementById('statusSearchInput').value : "";
+  renderStatusList(kw);
+}
+
+function handleStatusSearch(val) {
+  renderStatusList(val);
+}
+
+window.copyUnregisteredList = function() {
+  if (!cachedStatusData.unregistered || cachedStatusData.unregistered.length === 0) {
+    alert("太棒了！本月份所有 33 個社青小組均已全數完成登記！");
+    return;
+  }
+
+  const [y, m] = currentStatusMonth.split('-');
+  let copyText = `【CLC YA ${parseInt(m, 10)}月份小組聚會登記 - 尚未填報名單】\n目前尚有 ${cachedStatusData.unregistered.length} 個小組未完成登記：\n\n`;
+  
+  cachedStatusData.unregistered.forEach((g, idx) => {
+    copyText += `${idx + 1}. ${g}\n`;
+  });
+
+  copyText += `\n請各小組長盡速至入口登記完成下月聚會排程，謝謝大家！\nhttps://clc-ya-portal.pages.dev/signup.html`;
+
+  navigator.clipboard.writeText(copyText).then(() => {
+    alert(`已成功複製 ${cachedStatusData.unregistered.length} 個未登記小組名單至剪貼簿！可直接貼至 LINE 群組提醒。`);
+  }).catch(() => {
+    prompt("請按 Ctrl+C / Cmd+C 複製以下未登記名單：", copyText);
+  });
+};

@@ -255,25 +255,24 @@
     <!-- 標題與圖例 -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
       <div class="min-w-0">
-        <h2 id="currentLocationTitle" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white truncate">
+        <h2 id="currentLocationTitle" class="text-[15px] sm:text-base md:text-lg font-extrabold text-slate-900 dark:text-white truncate">
           教會本堂場地分配 (11月總表)
         </h2>
-        <p class="text-[10px] md:text-xs text-slate-500 dark:text-brand-muted truncate mt-0.5">
+        <p class="text-xs md:text-sm text-slate-500 dark:text-brand-muted truncate mt-0.5">
           管理員點擊格子打字修改，<strong>雙擊格子可直接還原預設</strong>
         </p>
       </div>
 
-      <!-- 圖例列 -->
-      <div class="text-[11px] md:text-sm flex flex-wrap items-center gap-2 text-slate-500 dark:text-brand-muted shrink-0">
-        <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block mr-1"></span> 弟兄</span>
-        <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block mr-1"></span> 姊妹</span>
-        <span class="flex items-center"><span class="w-1 h-3 rounded-full bg-teal-400/50 inline-block mr-1"></span> 共享</span>
-        <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-emerald-500/40 border border-emerald-500 inline-block mr-1"></span> 調動</span>
-        <span class="flex items-center"><span class="w-2 h-2 rounded-sm bg-amber-500/50 border border-amber-500 inline-block mr-1"></span> 垃圾</span>
-        <button id="adminWeekHolidayHeaderBtn" onclick="openWeeksHolidayModal()" class="hidden ml-1 text-[#007E8A] dark:text-[#2DD4BF] hover:underline font-bold text-[11px] md:text-xs">
+            <!-- 圖例列 (手機端適度放大更清晰) -->
+      <div class="text-xs sm:text-sm md:text-sm flex flex-wrap items-center gap-2.5 text-slate-600 dark:text-brand-muted shrink-0">
+        <span class="flex items-center font-medium"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block mr-1.5 shadow-sm"></span> 弟兄</span>
+        <span class="flex items-center font-medium"><span class="w-3 h-3 rounded-full bg-pink-500 inline-block mr-1.5 shadow-sm"></span> 姊妹</span>
+        <span class="flex items-center font-medium"><span class="w-1.5 h-3.5 rounded-full bg-teal-400/70 inline-block mr-1.5 shadow-sm"></span> 共享</span>
+        <span class="flex items-center font-medium"><span class="w-3 h-3 rounded-sm bg-emerald-500/40 border border-emerald-500 inline-block mr-1.5"></span> 調動</span>
+        <span class="flex items-center font-medium"><span class="w-3 h-3 rounded-sm bg-amber-500/50 border border-amber-500 inline-block mr-1.5"></span> 垃圾</span>
+        <button id="adminWeekHolidayHeaderBtn" onclick="openWeeksHolidayModal()" class="hidden ml-1 px-2 py-0.5 rounded-lg bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 hover:bg-teal-500/25 font-bold text-xs md:text-sm transition">
           ⚙️ 編輯休會
         </button>
-        
       </div>
     </div>
 
