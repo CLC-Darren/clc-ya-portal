@@ -222,16 +222,6 @@
       }catch(e){alert('新增失敗：'+e.message+'\n請先更新 Firestore Security Rules。');await render();}
       finally{busy=false;}
     });
-    $('sendTestEmailBtn').addEventListener('click',async()=>{
-      const btn=$('sendTestEmailBtn'),status=$('testEmailStatus');
-      if(!await allowed()){status.textContent='請先登入管理員。';return;}
-      btn.disabled=true;
-      status.textContent='正在寄送測試信…';
-      try {
-        await queueTestEmail(String(window.auth.currentUser.email || '').toLowerCase(), status);
-      }catch(e){status.textContent='排入測試信佇列失敗：'+(e.message||String(e))+'（請確認 Firestore mail_jobs Rules）';}
-      finally{btn.disabled=false;}
-    });
     window.addEventListener('clc-admin-changed',render);
     render();
   });
