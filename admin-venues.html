@@ -121,9 +121,12 @@
       </button>
     </div>
 
+    <!-- ========================================================================= -->
     <!-- 區塊 A：常態空間維護面板 -->
+    <!-- ========================================================================= -->
     <div id="sectionVenuesManagement" class="space-y-3">
       
+      <!-- 第一層：時段與空間選擇 -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/60 pb-2.5">
         <div class="flex items-center space-x-2">
           <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">時段：</span>
@@ -150,6 +153,7 @@
         </div>
       </div>
 
+      <!-- 標題與動作列 -->
       <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2 rounded-xl shadow-sm">
         <div class="min-w-0">
           <h2 id="currentLocationTitle" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white truncate">
@@ -173,7 +177,9 @@
       <div id="tableDisplayArea"></div>
     </div>
 
-    <!-- 區塊 B：社青小組管理面板 -->
+    <!-- ========================================================================= -->
+    <!-- 區塊 B：社青小組管理面板 (與登記選單動態連動) -->
+    <!-- ========================================================================= -->
     <div id="sectionGroupsManagement" class="hidden space-y-3">
       
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
@@ -273,6 +279,9 @@
   <script src="header.js?v=20261102-compact2"></script>
 
   <script>
+    // =========================================================================
+    // 預設 33 小組名冊與常態預設排程
+    // =========================================================================
     const DEFAULT_OFFICIAL_GROUPS = [
       { fullName: "CA101.璟佑牧區-稏倫小組", zone: "璟佑牧區", shortName: "稏倫小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "主會堂(控台前)", slot: "night" },
       { fullName: "CA102.璟佑牧區-祐嘉小組", zone: "璟佑牧區", shortName: "祐嘉小組", time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "主會堂(後段前)", slot: "night" },
@@ -311,6 +320,9 @@
 
     let currentGroupsList = [];
 
+    // =========================================================================
+    // 空間管理資料與邏輯
+    // =========================================================================
     function normalizeVenueItem(v) {
       if (!v) return v;
       let name = (v.name || "").trim();
@@ -349,25 +361,35 @@
 
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
-        { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃\\n2. 幼幼教室旁後方女廁清潔" },
-        { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\\n2. 兒主前洗手台清潔" },
-        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\\n2. 椅子靠電視機對齊" },
-        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\\n2. 大門樓梯，掃+拖" },
-        { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃\\n2. 茶水間整理(垃圾清空)" },
-        { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\\n2. 桌椅位置復原" },
-        { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\\n2. 排兒主教室椅子", sharedGroup: "children_room" },
-        { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃\\n2. 男廁清潔\\n*倒垃圾至B5", sharedGroup: "children_room" },
+        { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室打掃
+2. 幼幼教室旁後方女廁清潔" },
+        { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃
+2. 兒主前洗手台清潔" },
+        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃
+2. 椅子靠電視機對齊" },
+        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃
+2. 大門樓梯，掃+拖" },
+        { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃
+2. 茶水間整理(垃圾清空)" },
+        { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃
+2. 桌椅位置復原" },
+        { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃
+2. 排兒主教室椅子", sharedGroup: "children_room" },
+        { name: "兒主(後)", defaultGroup: "忠雄小組", clean: "1. 兒主教室打掃
+2. 男廁清潔
+*倒垃圾至B5", sharedGroup: "children_room" },
         { name: "小組長辦公室", defaultGroup: "霈縈小組", clean: "小組長辦公室打掃、大廳掃拖" },
         { name: "主會堂(控台前)", defaultGroup: "稏倫小組", clean: "排主會堂椅子(前半段+打掃)", sharedGroup: "main_hall" },
         { name: "主會堂(講員前)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主會堂(靠前門)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主會堂(側門旁)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
         { name: "主會堂(舞台上)", defaultGroup: "", clean: "排主會堂椅子(前半段)", sharedGroup: "main_hall" },
-        { name: "主會堂(後段前)", defaultGroup: "祐嘉小組", clean: "排主會堂椅子(後半段+打掃)\\n餐廳旁男廁清潔", sharedGroup: "main_hall" },
+        { name: "主會堂(後段前)", defaultGroup: "祐嘉小組", clean: "排主會堂椅子(後半段+打掃)
+餐廳旁男廁清潔", sharedGroup: "main_hall" },
         { name: "主會堂(靠後門)", defaultGroup: "", clean: "排主會堂椅子(後半段)", sharedGroup: "main_hall" },
         { name: "大倉庫", defaultGroup: "家慈小組", clean: "桌椅打掃恢復，桌面地面清潔" },
         { name: "餐廳(區1)", defaultGroup: "學洋小組", clean: "餐廳打掃、廚房垃圾清空", sharedGroup: "cafeteria" },
-        { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "餐廳打掃、廚房垃圾清空", sharedGroup: "cafeteria" }
+        { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "餐廳打搞、廚房垃圾清空", sharedGroup: "cafeteria" }
       ],
       venues_annex_night: [
         { name: "沙發(靠窗)", defaultGroup: "", clean: "桌椅打掃歸位，禁止食物", sharedGroup: "sofa_zone" },
@@ -375,7 +397,8 @@
         { name: "教室(前)", defaultGroup: "宜君小組", clean: "桌椅打掃歸位，垃圾帶走", sharedGroup: "annex_classroom" },
         { name: "教室(後)", defaultGroup: "宜君小組", clean: "桌椅打掃歸位，垃圾帶走", sharedGroup: "annex_classroom" },
         { name: "交誼廳", defaultGroup: "", clean: "桌椅打掃歸位，垃圾帶走" },
-        { name: "會議室", defaultGroup: "佳翰小組", clean: "桌椅歸位，男廁清潔\\n*倒垃圾至B1" },
+        { name: "會議室", defaultGroup: "佳翰小組", clean: "桌椅歸位，男廁清潔
+*倒垃圾至B1" },
         { name: "圓弧區", defaultGroup: "", clean: "桌椅打掃歸位，垃圾帶走" }
       ],
       venues_church_afternoon: [
@@ -403,6 +426,7 @@
     let activeLocation = 'church';
     let currentList = [];
 
+    // 監聽管理員身分
     window.addEventListener('clc-admin-changed', (e) => {
       if (!e.detail.isAdmin) {
         alert("此頁面僅限系統管理員存取！即將跳轉回總表。");
@@ -430,6 +454,9 @@
       }
     }
 
+    // =========================================================================
+    // 空間管理 Table 與 Firestore
+    // =========================================================================
     function getDocKey() { return `venues_${activeLocation}_${activeTimeSlot}`; }
 
     function switchTimeSlot(slot) {
@@ -570,6 +597,9 @@
       }
     }
 
+    // =========================================================================
+    // 小組管理 Table 與連動邏輯
+    // =========================================================================
     async function loadGroupsRegistry() {
       try {
         const doc = await window.db.collection("system_config").doc("groups_registry").get();
@@ -690,7 +720,7 @@
     }
     function removeGroupItem(idx) {
       const target = currentGroupsList[idx];
-      if (confirm(`確定要從名冊中刪除小組「${target.fullName}」嗎？\\n刪除後記得點擊右上角「儲存小組名冊」送出。`)) {
+      if (confirm(`確定要從名冊中刪除小組「${target.fullName}」嗎？\n刪除後記得點擊右上角「儲存小組名冊」送出。`)) {
         currentGroupsList.splice(idx, 1);
         updateGroupZoneFilterOptions();
         renderGroupsTable();
@@ -758,7 +788,7 @@
           list: currentGroupsList,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        alert(`✅ 成功儲存！共 ${currentGroupsList.length} 個社青小組。\\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！`);
+        alert(`✅ 成功儲存！共 ${currentGroupsList.length} 個社青小組。\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！`);
       } catch (e) {
         console.error(e);
         alert("儲存失敗，請確認管理員權限與網路連線。");
