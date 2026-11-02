@@ -148,6 +148,7 @@
         </select>
       </div>
 
+      <div id="newVenueRequestNotice" class="hidden p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold">📍 此小組沒有固定預設場地。請在下方逐週選擇「申請調動／申請場地」，填入希望借用的週次、空間及時段，送出後由管理員審核。</div>
       <div id="defaultInfoCard" class="hidden p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/30 space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-[#007E8A] dark:text-[#2DD4BF] flex items-center">
@@ -195,7 +196,7 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261102-repair3"></script>
+  <script src="header.js?v=20261102-feature2"></script>
 
   <script>
     let currentAdminEmail = "";
@@ -270,17 +271,28 @@
       "佳翰小組": { time: "週六晚上 (20:00~22:00)", loc: "文化路副堂", venue: "會議室", slot: "night" }
     };
 
-    let targetMonth = "2026-11";
-
-    const MONTH_WEEKS_MAP = {
-      "2026-11": [
-        { date: "11/07", title: "11/07 (六)" },
-        { date: "11/14", title: "11/14 (六)" },
-        { date: "11/21", title: "11/21 (六)" },
-        { date: "11/28", title: "11/28 (六)" }
-      ]
-    };
-
+    // 日期由臺北本機時間逐月產生，不再固定在 2026/11。
+    const todayForSignup = new Date();
+    const signupMonthDate = new Date(todayForSignup.getFullYear(),todayForSignup.getMonth() + (todayForSignup.getDate() >= 20 ? 1 : 0),1);
+    let targetMonth = `${signupMonthDate.getFullYear()}-${String(signupMonthDate.getMonth()+1).padStart(2,'0')}`;
+    function buildSaturdayWeeks(monthKey) {
+      const [year,month] = monthKey.split('-').map(Number);
+      const weeks=[];
+      for(let day=1; day<=new Date(year,month,0).getDate(); day++) {
+        if(new Date(year,month-1,day).getDay()===6) {
+          const date=`${String(month).padStart(2,'0')}/${String(day).padStart(2,'0')}`;
+          weeks.push({date,title:`${month}/${String(day).padStart(2,'0')}(六)`});
+        }
+      }
+      return weeks;
+    }
+    const MONTH_WEEKS_MAP = {[targetMonth]:buildSaturdayWeeks(targetMonth)};
+    function groupHasPreset(fullGroupId) {
+      const short = String(fullGroupId).split('-').pop();
+      const registered = (window.liveSignupRegistry || []).find(g=>g.fullName===fullGroupId || g.shortName===short);
+      if (registered) return !!registered.venue && registered.venue !== '常態空間' && registered.venue !== '未設定';
+      return Object.prototype.hasOwnProperty.call(GROUP_PRESETS,short) && GROUP_PRESETS[short].venue !== '常態空間';
+    }
     let currentPreset = null;
     let hasConfirmedGuidelines = false;
 
@@ -400,7 +412,8 @@
 
     function initGroupsDropdown() {
       const zones = {};
-      DEFAULT_GROUPS.forEach(fullName => {
+      const sourceGroups = window.liveSignupGroups || DEFAULT_GROUPS;
+      sourceGroups.forEach(fullName => {
         const match = fullName.match(/^[A-Z0-9]+\.([^-]+)-(.+)$/);
         const zoneName = match && match[1] ? match[1] : "社青小組";
         if (!zones[zoneName]) zones[zoneName] = [];
@@ -423,6 +436,16 @@
       });
     }
 
+    async function loadSignupGroupRegistry() {
+      try {
+        const snap = await window.db.collection('system_config').doc('groups_registry').get();
+        if(snap.exists && Array.isArray(snap.data().list) && snap.data().list.length) {
+          window.liveSignupRegistry = snap.data().list;
+          window.liveSignupGroups = snap.data().list.map(g=>g.fullName || g.id || g.name || '').filter(Boolean);
+          initGroupsDropdown();
+        }
+      } catch(e) { console.warn('使用內建小組名單',e); }
+    }
     // ★ 需求 3：移除獨立的「聯合聚會」，統一作為申請調動/異動處理 ★
     function renderBookingWeeks() {
       const container = document.getElementById('dynamicWeeksContainer');
@@ -438,14 +461,15 @@
             <span class="font-extrabold text-xs text-slate-800 dark:text-white">${w.title}</span>
             <select id="status_${key}" onchange="toggleWeekCustomInput('${key}')" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
               <option value="正常聚會" selected>正常聚會 (依預設時段與場地)</option>
+              <option value="不申請">本週不申請場地</option>
               <option value="小組休會">小組休會 (直接釋出場地，免審核)</option>
-              <option value="申請調動">申請調動 (時段/空間/其他異動)</option>
+              <option value="申請調動">申請調動／申請場地（填寫週次與場地）</option>
             </select>
           </div>
           <!-- 需求 3：小組異動申請 底下格子提示與說明引導 -->
           <div id="customBox_${key}" class="hidden pt-2 space-y-1">
             <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center">
-              <span>⚠️ 請務必具體說明異動原因與需求（時段 / 空間 / 其它事由）：</span>
+              <span>⚠️ 請具體說明申請日期、場地、時段及用途：</span>
             </div>
             <input type="text" id="customInput_${key}" placeholder="例如：改至週六下午 16:00 / 需借用大投影設備 / 與某小組聯合聚會" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/60 focus:border-amber-500 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
           </div>
@@ -473,15 +497,20 @@
     function handleGroupChange() {
       const fullGroupId = document.getElementById('groupSelect').value;
       const infoCard = document.getElementById('defaultInfoCard');
+      document.getElementById('bookingNote').value = '';
 
       if (!fullGroupId) {
         infoCard.classList.add('hidden');
         currentPreset = null;
+        document.getElementById('newVenueRequestNotice').classList.add('hidden');
         return;
       }
 
       const shortName = fullGroupId.split('-').pop();
-      currentPreset = GROUP_PRESETS[shortName] || {
+      const needsVenueRequest = !groupHasPreset(fullGroupId);
+      document.getElementById('newVenueRequestNotice').classList.toggle('hidden',!needsVenueRequest);
+      const registryPreset = (window.liveSignupRegistry || []).find(g=>g.fullName===fullGroupId || g.shortName===shortName);
+      currentPreset = registryPreset ? { time:registryPreset.time,loc:registryPreset.loc,venue:registryPreset.venue,slot:registryPreset.slot } : GROUP_PRESETS[shortName] || {
         time: "週六晚上 (20:00~22:00)",
         loc: "教會本堂",
         venue: "常態空間",
@@ -491,8 +520,15 @@
       document.getElementById('presetCategoryBadge').innerText = (currentPreset.slot === 'afternoon') ? '☀️ 週六下午小組' : '🌙 週六晚上小組';
       document.getElementById('presetTimeText').innerText = currentPreset.time;
       document.getElementById('presetVenueText').innerText = `${currentPreset.loc} · ${currentPreset.venue}`;
-      infoCard.classList.remove('hidden');
+      infoCard.classList.toggle('hidden', needsVenueRequest);
 
+      renderBookingWeeks(); // 切換小組時清除上一小組的週次與申請欄位
+      if (needsVenueRequest) {
+        (MONTH_WEEKS_MAP[targetMonth] || []).forEach(w=>{
+          const el=document.getElementById(`status_${w.date.replace('/','')}`);
+          if(el) el.value='不申請';
+        });
+      }
       window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
         if (doc.exists) {
           const data = doc.data();
@@ -534,6 +570,7 @@
         return;
       }
 
+      const isNewVenueRequest = !groupHasPreset(fullGroupId);
       const note = document.getElementById('bookingNote').value.trim();
       const weeksData = {};
       let hasChanges = false;
@@ -546,7 +583,11 @@
         const statusVal = document.getElementById(`status_${key}`).value;
         const customDetail = document.getElementById(`customInput_${key}`).value.trim();
 
-        if (statusVal === "正常聚會") {
+        if (isNewVenueRequest && statusVal === '正常聚會') {
+          weeksData[w.date] = '未申請';
+        } else if (statusVal === '不申請') {
+          weeksData[w.date] = '未申請';
+        } else if (statusVal === "正常聚會") {
           weeksData[w.date] = "正常聚會";
         } else if (statusVal === "小組休會") {
           // 需求 2：小組休會直接更新，無需審核
@@ -564,6 +605,10 @@
         }
       }
 
+      if (isNewVenueRequest && !Object.values(weeksData).some(v=>v !== '未申請' && v !== '小組休會')) {
+        alert('請至少選擇一個週次申請場地，並填寫希望借用的空間與時段。');
+        return;
+      }
       if (note !== "") {
         hasChanges = true;
         hasPendingReview = true;
@@ -577,11 +622,12 @@
         groupId: fullGroupId,
         timeSlot: currentPreset ? currentPreset.time : "週六聚會",
         defaultLocation: currentPreset ? currentPreset.loc : "教會本堂",
-        defaultVenue: currentPreset ? currentPreset.venue : "常態空間",
+        defaultVenue: isNewVenueRequest ? '' : (currentPreset ? currentPreset.venue : "常態空間"),
         weeks: weeksData,
         note: note,
         hasChanges: hasChanges,
-        approved: isApproved,
+        approved: isNewVenueRequest ? false : isApproved,
+        venueRequest: isNewVenueRequest,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
 
@@ -607,6 +653,8 @@
 
     window.addEventListener('DOMContentLoaded', async () => {
       initGroupsDropdown();
+      await loadSignupGroupRegistry();
+      document.getElementById('formMonthTitle').textContent = `${Number(targetMonth.split('-')[1])} 月份小組聚會登記`;
       renderBookingWeeks();
       await loadNoticeGuidelines();
       checkRegistrationTimeWindow();

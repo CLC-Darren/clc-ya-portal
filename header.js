@@ -548,7 +548,15 @@ async function loadStatusDataForMonth(monthStr) {
     let duplicateCount = 0;
     let pendingCount = 0;
 
-    window.CLC_OFFICIAL_GROUPS.forEach(fullGroupId => {
+    let officialGroups = window.CLC_OFFICIAL_GROUPS;
+    try {
+      const registrySnap = await window.db.collection('system_config').doc('groups_registry').get();
+      if(registrySnap.exists && Array.isArray(registrySnap.data().list) && registrySnap.data().list.length) {
+        officialGroups = registrySnap.data().list.map(g=>g.fullName).filter(Boolean);
+      }
+    } catch(e) { console.warn('小組名冊使用預設資料',e); }
+    window.CLC_OFFICIAL_GROUPS = officialGroups;
+    officialGroups.forEach(fullGroupId => {
       const shortName = fullGroupId.split('-').pop();
       const matchedDocs = bookings.filter(b => b.groupId === fullGroupId || (b.groupId && b.groupId.includes(shortName)));
 
@@ -564,11 +572,11 @@ async function loadStatusDataForMonth(monthStr) {
         let timeStr = "";
         if (latestDoc.updatedAt && latestDoc.updatedAt.toDate) {
           const dt = latestDoc.updatedAt.toDate();
-          timeStr = `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+          timeStr = `${window.clcWeekLabel(`${dt.getMonth()+1}/${dt.getDate()}`,`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`)} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
         }
 
         // 解析週次簡報
-        const weeksSummary = latestDoc.weeks ? Object.entries(latestDoc.weeks).map(([d, s]) => `${d}:${s.includes('休會')?'休會':s.includes('調動')?'調動':'正常'}`).join(' ｜ ') : '正常聚會';
+        const weeksSummary = latestDoc.weeks ? Object.entries(latestDoc.weeks).map(([d, s]) => `${window.clcWeekLabel(d,monthStr)}:${s.includes('休會')?'休會':s.includes('調動')?'調動':'正常'}`).join(' ｜ ') : '正常聚會';
 
         registered.push({
           fullGroupId: fullGroupId,
@@ -658,6 +666,7 @@ function renderStatusList(keyword = "") {
             <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               <strong>狀態：</strong> ${r.weeksSummary}
             </div>
+            ${r.doc.venueRequest ? '<div class="text-amber-500 font-bold text-[11px]">📍 新增場地申請（待審核）</div>' : ''}
             ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${r.doc.note}</div>` : ''}
           </div>
           <div class="text-right shrink-0 flex flex-col items-end">
@@ -665,9 +674,12 @@ function renderStatusList(keyword = "") {
             <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded font-bold ${isApproved ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-500 border border-rose-500/20'}">
               ${isApproved ? '已核准' : '調動待審'}
             </span>
+            <button type="button" class="mt-2 text-[10px] font-bold text-rose-500 underline" data-delete-booking="${r.doc.id}">刪除登記</button>
           </div>
         </div>
       `;
+      const deleteBtn = card.querySelector('[data-delete-booking]');
+      if(deleteBtn) deleteBtn.addEventListener('click',()=>window.deleteBookingToUnregistered(r.doc.id,r.fullGroupId));
       container.appendChild(card);
     } else {
       const u = item.fullGroupId;
@@ -768,4 +780,24 @@ window.batchApproveGlobalSelected = async function() {
     console.error("批次核准失敗:", e);
     alert("核准失敗，請確認管理員權限。");
   }
+};
+
+// 回復未登記：刪除指定月份的正式登記文件，預設場地仍保留。
+window.deleteBookingToUnregistered = async function(docId,groupId) {
+  if (!window.isAdmin || !window.auth.currentUser || !window.ADMIN_WHITELIST.includes((window.auth.currentUser.email || '').toLowerCase())) { alert('只有管理員可刪除登記'); return; }
+  if (!confirm(`確定刪除「${groupId}」在 ${currentStatusMonth} 的登記紀錄？\n刪除後將恢復未登記，並套用常態預設。此動作無法直接復原。`)) return;
+  try {
+    await window.db.collection('venue_bookings').doc(docId).delete();
+    await loadStatusDataForMonth(currentStatusMonth);
+    if (typeof window.fetchMatrixData === 'function') await window.fetchMatrixData();
+    alert('已刪除登記，恢復為未登記狀態。');
+  } catch(e) { console.error(e); alert('刪除失敗，請確認 Firestore 權限。'); }
+};
+
+window.clcWeekLabel = function(date, monthStr) {
+  const nums = String(date).match(/(\d{1,2})\/(\d{1,2})/);
+  if (!nums) return date;
+  const year = Number(String(monthStr).split('-')[0]) || new Date().getFullYear();
+  const m=Number(nums[1]),d=Number(nums[2]);
+  return `${m}/${String(d).padStart(2,'0')}(${['日','一','二','三','四','五','六'][new Date(year,m-1,d).getDay()]})`;
 };

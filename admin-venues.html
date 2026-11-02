@@ -276,7 +276,7 @@
   </div>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261102-repair3"></script>
+  <script src="header.js?v=20261102-feature2"></script>
 
   <script>
     // =========================================================================
@@ -485,6 +485,25 @@
       renderVenuesTable();
     }
 
+    function escapeAttr(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function presetGroupOptions(selected) {
+      const names = Array.from(new Set([
+        ...(typeof currentGroupsList !== 'undefined' ? currentGroupsList.map(g => g.shortName || g.fullName || g.name || g.groupName || g.id || '') : []),
+        ...(window.CLC_OFFICIAL_GROUPS || []),
+        ...Object.values(OFFICIAL_SHEET_DEFAULTS).flat().map(v => v.defaultGroup || '')
+      ].flatMap(n => [n, String(n).split('-').pop()]).filter(Boolean)));
+      const chosen = String(selected || '');
+      return `<option value="">— 無預設小組 —</option>` + names.sort((a,b)=>a.localeCompare(b,'zh-TW')).map(n => `<option value="${escapeAttr(n)}" ${n===chosen?'selected':''}>${escapeAttr(n)}</option>`).join('') + `<option value="__custom__">✏️ 特例：自行輸入…</option>`;
+    }
+    function chooseRowGroup(idx, value) {
+      if(value === '__custom__') {
+        const input = document.getElementById(`customVenueGroup_${idx}`);
+        input.classList.remove('hidden'); input.focus();
+      } else {
+        currentList[idx].defaultGroup = value;
+        renderVenuesTable();
+      }
+    }
     function renderVenuesTable() {
       const container = document.getElementById('tableDisplayArea');
       container.innerHTML = `
@@ -508,9 +527,8 @@
                       <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'name', this.innerText)" class="wysiwyg-cell leading-tight ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
                     </td>
                     <td class="col-group">
-                      <div contenteditable="true" spellcheck="false" onblur="updateRowGroup(${idx}, this.innerText)" class="wysiwyg-cell font-bold leading-tight ${isBlank ? 'text-slate-400 italic' : 'text-[#007E8A] dark:text-[#2DD4BF]'}">
-                        ${isBlank ? 'n/a' : v.defaultGroup}
-                      </div>
+                      <select onchange="chooseRowGroup(${idx}, this.value)" class="w-full bg-white dark:bg-[#161924] border border-slate-300 dark:border-white/10 rounded p-1 text-xs text-slate-800 dark:text-white">${presetGroupOptions(v.defaultGroup)}</select>
+                      <input id="customVenueGroup_${idx}" value="${escapeAttr(v.defaultGroup || '')}" onblur="if(this.value.trim()) updateRowGroup(${idx},this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" placeholder="輸入特例小組名稱" class="hidden mt-1 w-full rounded p-1 border border-amber-400 bg-white dark:bg-[#161924] text-xs text-slate-800 dark:text-white">
                     </td>
                     <td class="col-clean text-slate-600 dark:text-slate-300 whitespace-pre-line leading-tight text-xs">
                       <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'clean', this.innerText)" class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
@@ -602,6 +620,7 @@
       }
       updateGroupZoneFilterOptions();
       renderGroupsTable();
+      renderVenuesTable();
     }
 
     function updateGroupZoneFilterOptions() {
