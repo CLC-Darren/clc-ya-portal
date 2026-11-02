@@ -207,19 +207,19 @@
       <!-- 時段與空間切換膠囊 -->
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
+          <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
             🌙 晚上
           </button>
-          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             ☀️ 下午
           </button>
         </div>
 
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
+          <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
             ⛪ 本堂
           </button>
-          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-2.5 py-1 md:px-3.5 md:py-1 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
+          <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             🏠 副堂
           </button>
         </div>
@@ -311,37 +311,6 @@
     </div>
   </div>
 
-  <!-- 異動審核後台抽屜 -->
-  <div id="reviewDrawer" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-3">
-        <div>
-          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center">
-            <span>📋 小組異動審核後台</span>
-            <span id="pendingCountBadge" class="ml-2 text-xs bg-amber-500/20 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold">0 筆待確認</span>
-          </h3>
-          <p class="text-xs text-slate-500 dark:text-brand-muted mt-0.5">勾選確認後總表將即時更新</p>
-        </div>
-        <button onclick="toggleReviewDrawer(false)" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">✕</button>
-      </div>
-
-      <div class="flex items-center justify-between bg-slate-100 dark:bg-black/30 p-2.5 rounded-xl text-xs">
-        <label class="flex items-center space-x-2 font-bold cursor-pointer text-slate-800 dark:text-slate-200">
-          <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 text-[#007E8A] rounded focus:ring-0">
-          <span>一次全部確認 (全選所有異動)</span>
-        </label>
-        <span class="text-slate-400">核准後總表將即時同步更新</span>
-      </div>
-      
-      <div id="reviewListContainer" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs"></div>
-
-      <div class="pt-2 border-t border-slate-200 dark:border-brand-border flex justify-end space-x-3">
-        <button onclick="toggleReviewDrawer(false)" class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border text-slate-600 dark:text-slate-300 text-xs font-semibold">關閉</button>
-        <button onclick="batchApproveSelected()" class="px-6 py-2.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold shadow-md">批次核准已選小組</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 引入獨立共用 Header 腳本 -->
   <script src="header.js"></script>
 
@@ -368,12 +337,11 @@
     // ★ 官方名冊：主會堂名稱微調，5 大共享空間精確歸屬 sharedGroup ★
     // =========================================================================
     const OFFICIAL_SHEET_DEFAULTS = {
-      // 1. 教會本堂 · 週六晚上
       venues_church_night: [
         { name: "幼幼教室", defaultGroup: "之穎小組", clean: "1. 幼幼教室(舞蹈教室)打掃\n2. 幼幼教室旁後方女廁清潔\n3. 幼幼教室旁親子廁所清潔" },
         { name: "圖書室", defaultGroup: "淑珠小組", clean: "1. 圖書室打掃\n2. 兒主前洗手台清潔，掃+拖" },
-        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對齊\n3. 桌子要上講台擺設\n4. 主堂後廊掃拖(殘障廁所到小組長辦公室)" },
-        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖" },
+        { name: "親子室(大)", defaultGroup: "薏芳小組", clean: "1. 親子室(大)打掃\n2. 椅子靠電視機對齊\n3. 桌子要上講台擺設\n4. 主堂後廊掃拖(殘障廁所到小組長辦公室)", sharedGroup: "parent_room" },
+        { name: "親子室(小)", defaultGroup: "才瑋小組", clean: "1. 親子室(小)打掃\n2. 大門樓梯，掃+拖", sharedGroup: "parent_room" },
         { name: "講員休息室", defaultGroup: "雅惠小組", clean: "1. 講員休息室打掃\n2. 茶水間整理(垃圾清空)\n3. 餐廳旁前方女廁清潔" },
         { name: "交誼廳", defaultGroup: "文雅小組", clean: "1. 交誼廳打掃\n2. 桌椅位置復原\n3. 桌椅、地面清潔\n4. 主堂右側走廊" },
         { name: "兒主(前)", defaultGroup: "建宇小組", clean: "1. 兒主教室打掃\n2. 排兒主教室椅子\n3. 兒主前垃圾桶垃圾清空", sharedGroup: "children_room" },
@@ -390,8 +358,6 @@
         { name: "餐廳(區1)", defaultGroup: "學洋小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" },
         { name: "餐廳(區2)", defaultGroup: "圻燐小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布擦拭\n4. 地面掃除拖地\n5. 吧檯洗手槽濾網清潔", sharedGroup: "cafeteria" }
       ],
-
-      // 2. 文化路副堂 · 週六晚上
       venues_annex_night: [
         { name: "沙發(靠窗)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
         { name: "沙發(內側)", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走", sharedGroup: "sofa_zone" },
@@ -401,8 +367,6 @@
         { name: "會議室", defaultGroup: "佳翰小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 男廁清潔\n*倒垃圾至B1" },
         { name: "圓弧區", defaultGroup: "", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走" }
       ],
-
-      // 3. 教會本堂 · 週六下午
       venues_church_afternoon: [
         { name: "幼幼教室", defaultGroup: "鄭瑜小組", clean: "幼幼教室打掃、恢復" },
         { name: "圖書室", defaultGroup: "薏翎小組", clean: "圖書室打掃、恢復" },
@@ -412,8 +376,6 @@
         { name: "餐廳(區1)", defaultGroup: "政憲小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地", sharedGroup: "cafeteria" },
         { name: "餐廳(區2)", defaultGroup: "秉恩小組", clean: "1. 餐廳打掃\n2. 廚房垃圾清空\n3. 桌面清潔用抹布\n4. 地面掃除拖地", sharedGroup: "cafeteria" }
       ],
-
-      // 4. 文化路副堂 · 週六下午
       venues_annex_afternoon: [
         { name: "沙發(靠窗)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔", sharedGroup: "sofa_zone" },
         { name: "沙發(內側)", defaultGroup: "雅慧小組", clean: "1. 桌椅打掃歸位\n2. 禁止食物，垃圾帶走\n3. 女廁清潔", sharedGroup: "sofa_zone" },
@@ -466,6 +428,9 @@
     let currentVenuesList = [];
     let cellOverrides = {};
     let cloudBookings = [];
+    
+    // 從 header.js 同步取得的變數
+    let isAdmin = window.isAdmin || false; 
 
     function calculateDynamicMonths() {
       const now = new Date();
@@ -500,7 +465,7 @@
       }
     }
 
-    // 監聽共用 Header 派發的管理員狀態
+    // 監聽來自共用 Header 的全域管理員狀態
     window.addEventListener('clc-admin-changed', (e) => {
       isAdmin = e.detail.isAdmin;
       currentAdminEmail = e.detail.email;
@@ -657,8 +622,8 @@
       if (name.includes('+')) {
         const parts = name.split('+');
         return `<div class="leading-tight">
-                  <div class="text-xs sm:text-sm md:text-base font-extrabold text-purple-700 dark:text-purple-300 tracking-tight">${parts[0]}+</div>
-                  <div class="text-xs sm:text-sm md:text-base font-extrabold text-purple-700 dark:text-purple-300 tracking-tight">${parts[1]}</div>
+                  <div class="text-[14px] sm:text-base md:text-lg font-black text-purple-700 dark:text-purple-300 tracking-tight">${parts[0]}+</div>
+                  <div class="text-[14px] sm:text-base md:text-lg font-black text-purple-700 dark:text-purple-300 tracking-tight">${parts[1]}</div>
                 </div>`;
       }
 
@@ -772,7 +737,7 @@
                         <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] md:text-[10px] font-black bg-[#007E8A]/20 text-[#007E8A] dark:text-[#2DD4BF] border border-[#007E8A]/30 mb-0.5 shadow-sm">
                           👥 共享空間
                         </span>` : ''}
-                      <div class="font-extrabold text-slate-900 dark:text-white text-xs md:text-base leading-tight">${v.name}</div>
+                      <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[15px] md:text-base leading-tight">${v.name}</div>
                       <button onclick="openCleaningBubble('${v.name}', \`${v.clean.replace(/`/g, '\\`')}\`)" class="text-[10px] md:text-xs text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-0.5 md:mt-1 font-semibold">
                         <span>🧹 打掃</span>
                       </button>
@@ -920,14 +885,13 @@
 
     window.toggleReviewDrawer = function(open) {
       const drawer = document.getElementById('reviewDrawer');
-      const item = document.getElementById('adminDropdown');
-      
-      if (open) {
-        if (item) item.classList.add('hidden');
-        renderReviewList();
-        drawer.classList.remove('hidden');
-      } else {
-        drawer.classList.add('hidden');
+      if (drawer) {
+        if (open) {
+          renderReviewList();
+          drawer.classList.remove('hidden');
+        } else {
+          drawer.classList.add('hidden');
+        }
       }
     };
 
@@ -945,15 +909,6 @@
           badgeSmall.innerText = pendingCount;
           if (pendingCount > 0) badgeSmall.classList.remove('hidden');
           else badgeSmall.classList.add('hidden');
-      }
-      const badgeEl = document.getElementById('pendingBadge');
-      if (badgeEl) {
-        if (pendingCount > 0) {
-          badgeEl.innerText = pendingCount;
-          badgeEl.classList.remove('hidden');
-        } else {
-          badgeEl.classList.add('hidden');
-        }
       }
 
       if (changeList.length === 0) {
