@@ -577,17 +577,16 @@ async function loadStatusDataForMonth(monthStr) {
 
         // 解析週次簡報
         const escapeReviewText = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const reviewWeeks = latestDoc.weeks ? Object.entries(latestDoc.weeks).filter(([d, status]) =>
-          !latestDoc.venueRequest || !['未申請', '不申請', ''].includes(String(status).trim())
-        ) : [];
-        const weeksSummary = reviewWeeks.length
-          ? reviewWeeks.map(([d, status]) => {
-              const value = String(status ?? '').trim();
-              const label = latestDoc.venueRequest ? (value || '申請場地') : value === '正常聚會' ? '正常聚會' : value === '小組休會' ? '休會' : value || '未填寫';
-              return `${escapeReviewText(window.clcWeekLabel(d, monthStr))}：${escapeReviewText(label)}`;
-            }).join('<br>')
-          : (latestDoc.venueRequest ? '未選擇申請週次' : '正常聚會');
-
+        // 只列出有實際異動的週次；正常聚會、未申請均不顯示。
+        const reviewWeeks = latestDoc.weeks ? Object.entries(latestDoc.weeks).filter(([d, status]) => {
+          const value = String(status ?? '').trim();
+          return value !== '' && !['正常聚會', '正常', '未申請', '不申請'].includes(value);
+        }) : [];
+        const weeksSummary = reviewWeeks.map(([d, status]) => {
+          const value = String(status).trim();
+          const label = value === '小組休會' || value === '休會' ? '休會' : (latestDoc.venueRequest ? `申請場地：${value}` : `異動：${value}`);
+          return `${escapeReviewText(window.clcWeekLabel(d, monthStr))}：${escapeReviewText(label)}`;
+        }).join('<br>');
         registered.push({
           fullGroupId: fullGroupId,
           shortName: shortName,
@@ -673,10 +672,10 @@ function renderStatusList(keyword = "") {
                 </span>
               ` : ''}
             </div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              <strong>${r.doc.venueRequest ? '申請週次及場地：' : '狀態：'}</strong><div class="mt-1 leading-relaxed">${r.weeksSummary}</div>
-            </div>
-            ${r.doc.venueRequest ? '<div class="text-amber-500 font-bold text-[11px]">📍 新增場地申請（待審核）</div>' : ''}
+            ${r.weeksSummary ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              <strong>異動週次：</strong><div class="mt-1 leading-relaxed">${r.weeksSummary}</div>
+            </div>` : ''}
+            ${r.doc.venueRequest ? `<div class="text-amber-500 font-bold text-[11px]">📍 新增場地申請（${isApproved ? '已核准' : '待審核'}）</div>` : ''}
             ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${r.doc.note}</div>` : ''}
           </div>
           <div class="text-right shrink-0 flex flex-col items-end">
