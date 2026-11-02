@@ -62,7 +62,38 @@ function renderHeaderComponent() {
       #clc-header a[title="查看場地總表"] { width: 34px !important; height: 34px !important; min-width: 34px !important; border-radius: 9px !important; font-size: 15px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
       #clc-header #installAppBtn { height: 34px !important; box-sizing: border-box !important; font-size: 12px !important; padding: 0 10px !important; border-radius: 9px !important; }
       #clc-header #adminActiveDot { width: 7px !important; height: 7px !important; top: 6px !important; right: 6px !important; }
+      /* 以 venue.html (root 15px) 為基準：所有頁面共用相同下拉選單像素尺寸，避免 index.html root 19px 的 rem 放大。 */
+      #clc-header #adminDropdown {
+        width: 210px !important;
+        margin-top: 7.5px !important;
+        padding-top: 7.5px !important;
+        padding-bottom: 7.5px !important;
+        border-radius: 11.25px !important;
+      }
+      #clc-header #adminDropdown > a,
+      #clc-header #adminDropdown > button {
+        padding: 9.375px 15px !important;
+        font-size: 13.125px !important;
+        line-height: 18.75px !important;
+      }
+      #clc-header #adminDropdown #adminEmailDisplay {
+        padding: 7.5px 15px !important;
+        font-size: 11.25px !important;
+        line-height: 15px !important;
+      }
+      #clc-header #adminDropdown > div:not(#adminEmailDisplay) {
+        margin-top: 5.625px !important;
+        margin-bottom: 5.625px !important;
+      }
+      #clc-header #adminDropdown #pendingBadgeSmall {
+        margin-left: 3.75px !important;
+        padding: 1.875px 5.625px !important;
+        border-radius: 3.75px !important;
+        font-size: 11px !important;
+      }
       @media (min-width: 640px) {
+        #clc-header #adminDropdown > a,
+        #clc-header #adminDropdown > button { font-size: 15px !important; }
         #clc-header > div { padding-left: 20px !important; padding-right: 20px !important; height: 48px !important; min-height: 48px !important; }
         #clc-header > div > a > div { height: 36px !important; line-height: 36px !important; font-size: 14px !important; padding: 0 14px !important; border-radius: 10px !important; }
         #clc-header #adminLoginBtn,
