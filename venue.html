@@ -828,15 +828,15 @@
     }
 
     function getCurrentTargetWeekDate(weeks) {
+      // 小組週次：週日 00:00 開始，週六 23:59:59 結束。
+      // 僅標示今天所在週的星期六；切換到歷史月份時不能把最後一週當成「當週」。
       const now = new Date();
-      const nowMonth = now.getMonth() + 1;
-      const nowDay = now.getDate();
-      const nowStr = `${String(nowMonth).padStart(2, '0')}/${String(nowDay).padStart(2, '0')}`;
-
-      for (let i = 0; i < weeks.length; i++) {
-        if (weeks[i].date >= nowStr) return weeks[i].date;
-      }
-      return weeks.length > 0 ? weeks[weeks.length - 1].date : "";
+      const saturday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (6 - now.getDay()));
+      const pad = n => String(n).padStart(2, '0');
+      const targetMonth = `${saturday.getFullYear()}-${pad(saturday.getMonth() + 1)}`;
+      if (activeMonth !== targetMonth) return '';
+      const targetDate = `${pad(saturday.getMonth() + 1)}/${pad(saturday.getDate())}`;
+      return weeks.some(w => w.date === targetDate) ? targetDate : '';
     }
 
     function getGarbageDutyForWeek(monthStr, dateStr) {
