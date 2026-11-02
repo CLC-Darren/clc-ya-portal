@@ -499,7 +499,7 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
   const nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const nextMonthStr = `${nextDate.getFullYear()}-${pad(nextDate.getMonth() + 1)}`;
   
-  currentStatusMonth = targetMonthOverride || (now.getDate() >= window.configStartDay ? nextMonthStr : curMonthStr);
+  currentStatusMonth = targetMonthOverride || (now.getDate() >= 20 ? nextMonthStr : curMonthStr);
 
   renderStatusMonthTabs(curMonthStr, nextMonthStr);
   modal.classList.remove('hidden');

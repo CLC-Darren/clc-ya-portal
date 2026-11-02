@@ -312,7 +312,7 @@
       configStartDay = e.detail.startDay;
       const desc = document.getElementById('lockedNoticeDesc');
       if (desc) {
-        desc.innerHTML = `系統固定於<strong>每月 ${configStartDay} 號至當月底</strong>開放填報下月份場地。<br>非登記期間小組未填報將自動依「官方常態預設」排入。`;
+        desc.innerHTML = `系統固定於<strong>每月 ${configStartDay} 號至當月底</strong>開放登記；20 日前登記當月，20 日起登記次月。<br>非登記期間小組未填報將自動依「官方常態預設」排入。`;
       }
       checkRegistrationTimeWindow();
     });
