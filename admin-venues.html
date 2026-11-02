@@ -182,7 +182,7 @@
 
   <script>
     // =========================================================================
-    // ★ 主會堂括弧說明微調，共享空間一致性對齊 ★
+    // ★ 需求 1：主會堂括弧說明微調完成 ★
     // =========================================================================
     const OFFICIAL_SHEET_DEFAULTS = {
       venues_church_night: [
@@ -296,7 +296,7 @@
     async function loadCurrentConfig() {
       const docKey = getDocKey();
       try {
-        const doc = await db.collection("system_config").doc(docKey).get();
+        const doc = await window.db.collection("system_config").doc(docKey).get();
         if (doc.exists && doc.data().list && doc.data().list.length > 0) {
           currentList = doc.data().list;
         } else {
@@ -395,7 +395,7 @@
       btn.disabled = true;
 
       try {
-        await db.collection("system_config").doc(docKey).set({
+        await window.db.collection("system_config").doc(docKey).set({
           list: currentList,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });

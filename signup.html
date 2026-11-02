@@ -198,6 +198,8 @@
   <script src="header.js?v=20261102-compact2"></script>
 
   <script>
+    let currentAdminEmail = "";
+    let configStartDay = 20;
 
     const DEFAULT_GUIDELINES_TEXT = `1. 廁所清潔
 請不要拖到最後才打掃。負責倒垃圾的小組，需等廁所垃圾清出後才能一併拿去倒，因此請負責清潔廁所的小組務必準時清潔打掃，切勿耽誤到其他小組的清運時間。另外，廁所垃圾桶請靠牆角擺好，垃圾袋塞妥入縫、切勿外露露出一大截。
@@ -237,6 +239,7 @@
       "DE201.莛喻牧區-雅慧小組", "DE202.莛喻牧區-雅惠小組", "DE204.莛喻牧區-才瑋小組"
     ];
 
+    // ★ 需求 1：主會堂括弧內名稱同步更新 ★
     const GROUP_PRESETS = {
       "政憲小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "餐廳(區1)", slot: "afternoon" },
       "秉恩小組": { time: "週六下午 (16:00~18:00)", loc: "教會本堂", venue: "餐廳(區2)", slot: "afternoon" },
@@ -326,7 +329,7 @@
 
     async function loadNoticeGuidelines() {
       try {
-        const doc = await db.collection("system_config").doc("notice_guidelines").get();
+        const doc = await window.db.collection("system_config").doc("notice_guidelines").get();
         if (doc.exists && doc.data().content) {
           currentGuidelinesText = doc.data().content;
         }
@@ -368,7 +371,7 @@
       }
 
       try {
-        await db.collection("system_config").doc("notice_guidelines").set({
+        await window.db.collection("system_config").doc("notice_guidelines").set({
           content: newText,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
@@ -413,12 +416,14 @@
         zones[zone].forEach(item => {
           const opt = document.createElement('option');
           opt.value = item;
+          opt.textContent = item;
           optgroup.appendChild(opt);
         });
         select.appendChild(optgroup);
       });
     }
 
+    // ★ 需求 3：移除獨立的「聯合聚會」，統一作為申請調動/異動處理 ★
     function renderBookingWeeks() {
       const container = document.getElementById('dynamicWeeksContainer');
       container.innerHTML = "";
@@ -434,12 +439,11 @@
             <select id="status_${key}" onchange="toggleWeekCustomInput('${key}')" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
               <option value="正常聚會" selected>正常聚會 (依預設時段與場地)</option>
               <option value="小組休會">小組休會 (釋出場地)</option>
-              <option value="聯合聚會">與其他小組聯合</option>
-              <option value="申請調動">申請調動時段/空間 (需審核)</option>
+              <option value="申請調動">申請調動 (時段/空間/其他異動)</option>
             </select>
           </div>
           <div id="customBox_${key}" class="hidden pt-0.5">
-            <input type="text" id="customInput_${key}" placeholder="請填寫具體異動（例如：改至週六下午 16:00 / 請假事由）" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
+            <input type="text" id="customInput_${key}" placeholder="請填寫具體異動（例如：改至週六下午 16:00 / 與某小組聯合聚會）" class="w-full bg-white dark:bg-[#11131B] border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none">
           </div>
         `;
         container.appendChild(card);
@@ -454,8 +458,7 @@
       if (selectVal !== "正常聚會") {
         customBox.classList.remove('hidden');
         if (selectVal === "小組休會" && !inputEl.value) inputEl.value = "小組休會釋出場地";
-        if (selectVal === "聯合聚會" && !inputEl.value) inputEl.value = "與 小組聯合聚會";
-        if (selectVal === "申請調動" && !inputEl.value) inputEl.value = "申請改至 週六下午 16:00 ";
+        if (selectVal === "申請調動" && !inputEl.value) inputEl.value = "申請調動：";
       } else {
         customBox.classList.add('hidden');
         inputEl.value = "";
@@ -485,7 +488,7 @@
       document.getElementById('presetVenueText').innerText = `${currentPreset.loc} · ${currentPreset.venue}`;
       infoCard.classList.remove('hidden');
 
-      db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
+      window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
         if (doc.exists) {
           const data = doc.data();
           const weeks = MONTH_WEEKS_MAP[targetMonth] || [];
@@ -502,9 +505,11 @@
                   statusEl.value = "正常聚會";
                   customBox.classList.add('hidden');
                 } else {
-                  if (recorded.includes("休會")) statusEl.value = "小組休會";
-                  else if (recorded.includes("聯合")) statusEl.value = "聯合聚會";
-                  else statusEl.value = "申請調動";
+                  if (recorded.includes("休會")) {
+                    statusEl.value = "小組休會";
+                  } else {
+                    statusEl.value = "申請調動";
+                  }
 
                   inputEl.value = recorded;
                   customBox.classList.remove('hidden');
@@ -564,7 +569,7 @@
       btnText.innerText = "儲存中...";
 
       try {
-        await db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).set(payload, { merge: true });
+        await window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).set(payload, { merge: true });
         
         const successBox = document.getElementById('successNoticeBox');
         successBox.classList.remove('hidden');

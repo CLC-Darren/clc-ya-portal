@@ -3,12 +3,12 @@
  * 統一管理全站頂部導航、登入驗證、深淺主題、管理員下拉選單與登記時間全域設定
  */
 
-const ADMIN_WHITELIST = [
+window.ADMIN_WHITELIST = [
   "darren710404@gmail.com",
   "darren.lin@twclc.org"
 ];
 
-const firebaseConfig = {
+window.firebaseConfig = {
   apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
   authDomain: "clc-ya-portal.firebaseapp.com",
   projectId: "clc-ya-portal",
@@ -18,19 +18,19 @@ const firebaseConfig = {
   measurementId: "G-GVLHE1PT24"
 };
 
-// 初始化 Firebase
+// 初始化 Firebase (保證只初始化一次)
 if (!firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
+  firebase.initializeApp(window.firebaseConfig);
 }
-const auth = firebase.auth();
-const db = firebase.firestore();
-auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+window.auth = firebase.auth();
+window.db = firebase.firestore();
+window.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
 
-let isAdmin = false;
-let currentAdminEmail = "";
-let configStartDay = 20;
+window.isAdmin = false;
+window.currentAdminEmail = "";
+window.configStartDay = 20;
 
-// 取得當前頁面路徑以動態調整按鈕
+// 取得當前頁面類型
 function getCurrentPageType() {
   const path = window.location.pathname.toLowerCase();
   if (path.includes('admin-venues')) return 'admin-venues';
@@ -44,28 +44,23 @@ function renderHeaderComponent() {
   const headerContainer = document.getElementById('clc-header') || document.querySelector('header');
   if (!headerContainer) return;
 
-
-  // 固定導覽列像素尺寸，避免各頁 html 根字體 15/16/19px 影響 rem。
+  // 固化頂部 Header 的專屬固定樣式，徹底避免不同頁面 html font-size 造成的放大縮小
   if (!document.getElementById('clc-header-fixed-style')) {
     const style = document.createElement('style');
     style.id = 'clc-header-fixed-style';
     style.textContent = `
-      #clc-header > div { max-width:1024px !important; height:44px !important; min-height:44px !important; padding-left:16px !important; padding-right:16px !important; }
-      #clc-header > div > a > div { font-size:14px !important; height:36px !important; box-sizing:border-box !important; padding:0 14px !important; border-radius:12px !important; letter-spacing:0.05em !important; }
-      #clc-header > div > div { gap:8px !important; }
-      #clc-header > div > div > * + * { margin-left:0 !important; }
-      #clc-header { box-sizing:border-box !important; }
+      #clc-header > div { max-width: 1024px !important; height: 72px !important; min-height: 72px !important; padding-left: 16px !important; padding-right: 16px !important; box-sizing: border-box !important; }
+      #clc-header > div > a > div { font-size: 15px !important; height: 38px !important; line-height: 38px !important; box-sizing: border-box !important; padding: 0 16px !important; border-radius: 12px !important; letter-spacing: 0.08em !important; font-weight: 800 !important; }
+      #clc-header > div > div { gap: 8px !important; }
+      #clc-header > div > div > * + * { margin-left: 0 !important; }
+      #clc-header { box-sizing: border-box !important; }
       #clc-header #adminLoginBtn,
       #clc-header button[aria-label="切換深淺模式"],
       #clc-header a[title="小組聚會登記"],
-      #clc-header a[title="查看場地總表"] { width:36px !important; height:36px !important; border-radius:12px !important; font-size:14px !important; }
-      #clc-header #installAppBtn { height:36px !important; box-sizing:border-box !important; font-size:12px !important; padding:0 12px !important; border-radius:12px !important; }
-      #clc-header #adminDropdown { width:192px !important; margin-top:8px !important; padding-top:6px !important; padding-bottom:6px !important; border-radius:12px !important; }
-      #clc-header #adminDropdown a, #clc-header #adminDropdown button { font-size:12px !important; padding:8px 14px !important; }
-      #clc-header #adminEmailDisplay { font-size:11px !important; padding:6px 14px !important; }
-      #clc-header #adminActiveDot { width:8px !important; height:8px !important; top:8px !important; right:8px !important; }
-      @media (min-width:640px) { #clc-header > div { padding-left:24px !important; padding-right:24px !important; } }
-      @media (min-width:1024px) { #clc-header > div { height:44px !important; } }
+      #clc-header a[title="查看場地總表"] { width: 40px !important; height: 40px !important; border-radius: 12px !important; font-size: 16px !important; }
+      #clc-header #installAppBtn { height: 40px !important; box-sizing: border-box !important; font-size: 13px !important; padding: 0 14px !important; border-radius: 12px !important; }
+      #clc-header #adminActiveDot { width: 8px !important; height: 8px !important; top: 8px !important; right: 8px !important; }
+      @media (min-width: 640px) { #clc-header > div { padding-left: 24px !important; padding-right: 24px !important; height: 80px !important; min-height: 80px !important; } }
     `;
     document.head.appendChild(style);
   }
@@ -74,11 +69,10 @@ function renderHeaderComponent() {
 
   // 導航動作按鈕 (依照頁面適應)
   let pageActionButtons = '';
-  
   if (page === 'index') {
     pageActionButtons = `
-      <button id="installAppBtn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs lg:text-sm font-semibold transition active:scale-95">
-        <span class="mr-1">📲</span> 安裝
+      <button id="installAppBtn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs sm:text-sm font-semibold transition active:scale-95">
+        <span class="mr-1">📲</span><span class="whitespace-nowrap">安裝</span>
       </button>
     `;
   } else if (page === 'venue') {
@@ -110,7 +104,7 @@ function renderHeaderComponent() {
       
       <!-- Logo 區塊 -->
       <a href="index.html" class="flex items-center group">
-        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm lg:text-base tracking-wider shadow-sm">
+        <div class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] flex items-center justify-center font-extrabold text-white text-sm sm:text-base tracking-wider shadow-sm">
           CLC YA
         </div>
       </a>
@@ -125,34 +119,37 @@ function renderHeaderComponent() {
             <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
           </button>
           
-          <!-- 管理員下拉選單 -->
-          <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-1.5 z-50 text-left">
-            <div class="px-3.5 py-1.5 text-[11px] font-bold text-slate-400 border-b border-slate-100 dark:border-white/5 truncate" id="adminEmailDisplay">
+          <!-- ★ 管理員下拉選單：字體加大至 text-sm sm:text-[15px]，寬度調至 w-56 ★ -->
+          <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
+            <div class="px-4 py-2 text-xs font-bold text-slate-400 border-b border-slate-100 dark:border-white/5 truncate" id="adminEmailDisplay">
               管理員已登入
             </div>
-            <a href="venue.html" class="block px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+            <a href="venue.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               🔍 前往場地總表
             </a>
             ${page === 'venue' ? `
-              <button onclick="window.toggleReviewDrawer && window.toggleReviewDrawer(true)" class="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
+              <button onclick="window.toggleReviewDrawer && window.toggleReviewDrawer(true)" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
                 <span>📋 異動審核後台</span>
-                <span id="pendingBadgeSmall" class="ml-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold text-[10px] hidden">0</span>
+                <span id="pendingBadgeSmall" class="ml-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold text-[11px] hidden">0</span>
+              </button>
+              <button onclick="window.openWeeksHolidayModal && window.openWeeksHolidayModal()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
+                <span>📅 編輯週次休會/活動</span>
               </button>
             ` : ''}
-            <a href="admin-venues.html" class="block px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+            <a href="admin-venues.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               ⚙️ 常態預設維護
             </a>
-            <button onclick="openGlobalSettings()" class="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+            <button onclick="openGlobalSettings()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               🕒 登記時間設定
             </button>
-            <div class="border-t border-slate-100 dark:border-white/5 my-1"></div>
-            <button onclick="handleAdminLogout()" class="w-full text-left px-3.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold transition">
+            <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
+            <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold transition">
               🚪 登出管理員
             </button>
           </div>
         </div>
 
-        <!-- 頁面專屬動作按鈕 (總表/登記/安裝) -->
+        <!-- 頁面專屬按鈕 -->
         ${pageActionButtons}
 
         <!-- 深淺模式切換 -->
@@ -166,7 +163,7 @@ function renderHeaderComponent() {
     </div>
   `;
 
-  // 注入全域時間設定 Modal (各頁共用)
+  // 注入全域時間設定 Modal
   if (!document.getElementById('globalSettingsModal')) {
     const modalDiv = document.createElement('div');
     modalDiv.id = 'globalSettingsModal';
@@ -180,7 +177,7 @@ function renderHeaderComponent() {
           <button onclick="closeGlobalSettings()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
         </div>
         <p class="text-xs text-slate-500 dark:text-brand-muted leading-relaxed">
-          設定每個月允許同工登入填表的時間區間（預設為每月 20 號至當月底 31 號）。
+          設定每個月允許同工登入填表的時間區間（預設為每月 20 號至當月底）。
         </p>
         <div class="flex items-center space-x-3 text-sm font-bold text-slate-800 dark:text-white">
           <span>每月</span>
@@ -198,15 +195,14 @@ function renderHeaderComponent() {
 
   // 立即套用本機快取的管理員身分
   const cachedAdmin = localStorage.getItem('clc_ya_admin_email');
-  if (cachedAdmin && ADMIN_WHITELIST.includes(cachedAdmin)) {
+  if (cachedAdmin && window.ADMIN_WHITELIST.includes(cachedAdmin)) {
     applyAdminState(true, cachedAdmin);
   }
 }
 
-// 更新管理員 UI 狀態
 function applyAdminState(active, email) {
-  isAdmin = active;
-  currentAdminEmail = email;
+  window.isAdmin = active;
+  window.currentAdminEmail = email;
   const icon = document.getElementById('adminBtnIcon');
   const dot = document.getElementById('adminActiveDot');
   const emailDisp = document.getElementById('adminEmailDisplay');
@@ -226,28 +222,24 @@ function applyAdminState(active, email) {
     }
   }
 
-  // 派發全站廣播事件通知各頁面進行專屬響應 (例如解鎖表格或顯示管理工具)
   window.dispatchEvent(new CustomEvent('clc-admin-changed', {
     detail: { isAdmin: active, email: email }
   }));
 }
 
-// 監聽 Firebase 登入狀態變更
-auth.onAuthStateChanged(user => {
-  if (user && ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
+window.auth.onAuthStateChanged(user => {
+  if (user && window.ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
     applyAdminState(true, user.email.toLowerCase());
   } else {
-    // 檢查本機快取
     const cached = localStorage.getItem('clc_ya_admin_email');
-    if (!cached || !ADMIN_WHITELIST.includes(cached)) {
+    if (!cached || !window.ADMIN_WHITELIST.includes(cached)) {
       applyAdminState(false, "");
     }
   }
 });
 
-// 管理員圖示點擊：未登入跳彈窗，已登入開下拉
 function toggleAdminDropdown() {
-  if (isAdmin) {
+  if (window.isAdmin) {
     const dropdown = document.getElementById('adminDropdown');
     if (dropdown) dropdown.classList.toggle('hidden');
   } else {
@@ -258,15 +250,15 @@ function toggleAdminDropdown() {
 async function triggerAdminLogin() {
   const provider = new firebase.auth.GoogleAuthProvider();
   try {
-    const result = await auth.signInWithPopup(provider);
+    const result = await window.auth.signInWithPopup(provider);
     const email = result.user.email.toLowerCase();
 
-    if (ADMIN_WHITELIST.includes(email)) {
+    if (window.ADMIN_WHITELIST.includes(email)) {
       applyAdminState(true, email);
       await result.user.getIdToken(true);
       alert(`歡迎回來，管理員 ${result.user.displayName || email}！`);
     } else {
-      await auth.signOut();
+      await window.auth.signOut();
       applyAdminState(false, "");
       alert(`帳號【${email}】非授權管理員！`);
     }
@@ -277,7 +269,7 @@ async function triggerAdminLogin() {
 
 async function handleAdminLogout() {
   if (confirm("確定要登出管理員身分嗎？")) {
-    await auth.signOut();
+    await window.auth.signOut();
     applyAdminState(false, "");
     const page = getCurrentPageType();
     if (page === 'admin-venues') {
@@ -286,7 +278,6 @@ async function handleAdminLogout() {
   }
 }
 
-// 點擊空白處自動收起下拉選單
 document.addEventListener('click', function(e) {
   const btn = document.getElementById('adminLoginBtn');
   const dropdown = document.getElementById('adminDropdown');
@@ -295,7 +286,6 @@ document.addEventListener('click', function(e) {
   }
 });
 
-// 深淺模式切換
 function toggleTheme() {
   const html = document.documentElement;
   if (html.classList.contains('dark')) {
@@ -307,12 +297,11 @@ function toggleTheme() {
   }
 }
 
-// 全域時間設定
 function openGlobalSettings() {
   const dropdown = document.getElementById('adminDropdown');
   if (dropdown) dropdown.classList.add('hidden');
   const input = document.getElementById('startDayInput');
-  if (input) input.value = configStartDay;
+  if (input) input.value = window.configStartDay;
   const modal = document.getElementById('globalSettingsModal');
   if (modal) modal.classList.remove('hidden');
 }
@@ -331,12 +320,12 @@ async function saveGlobalSettings() {
   }
 
   try {
-    await db.collection("system_config").doc("global_settings").set({
+    await window.db.collection("system_config").doc("global_settings").set({
       startDay: val,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
     
-    configStartDay = val;
+    window.configStartDay = val;
     closeGlobalSettings();
     alert(`設定成功！未來將於每月 ${val} 號開放登記。`);
     window.dispatchEvent(new CustomEvent('clc-config-changed', { detail: { startDay: val } }));
@@ -347,17 +336,16 @@ async function saveGlobalSettings() {
 
 async function fetchGlobalSettings() {
   try {
-    const doc = await db.collection("system_config").doc("global_settings").get();
+    const doc = await window.db.collection("system_config").doc("global_settings").get();
     if (doc.exists && doc.data().startDay) {
-      configStartDay = parseInt(doc.data().startDay, 10);
-      window.dispatchEvent(new CustomEvent('clc-config-changed', { detail: { startDay: configStartDay } }));
+      window.configStartDay = parseInt(doc.data().startDay, 10);
+      window.dispatchEvent(new CustomEvent('clc-config-changed', { detail: { startDay: window.configStartDay } }));
     }
   } catch (e) {
     console.warn("使用預設開放日期 20 號");
   }
 }
 
-// 初始化執行
 document.addEventListener('DOMContentLoaded', () => {
   renderHeaderComponent();
   fetchGlobalSettings();
