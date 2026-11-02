@@ -23,3 +23,12 @@
 
 ## 測試
 新增管理員後，用另一個 Google 帳號登入測試；注意 Firestore Security Rules 是否允許。新增 `venue_bookings` 待審核資料，確認通知選項、排程執行紀錄及核准狀態。
+
+
+## 測試 Email（本次新增）
+- 更新前端 `admin-users.html`、`admin-users.js`，重新部署 `functions/index.js`（此包僅包含修改檔案）。
+- 登入管理員後，開啟「👤 權限管理」，點選「✉️ 寄送測試 Email」。
+- 測試信只寄到**目前登入且 Email 已驗證**的管理員本人；不取用待審核清單、不要求有待審核，也不影響每日發送鎖。
+- 本功能使用 Firebase Functions `asia-east1` 的 callable `sendTestReviewEmail`，需已設定 SMTP_HOST、SMTP_PORT、SMTP_USER、SMTP_PASSWORD、MAIL_FROM Secrets 並部署 Functions；僅上傳靜態網頁無法寄出。
+- 正式摘要 `dailyReviewDigest` 原本已有 `if(!selected.length||users.empty)return`，**沒有待審核案件不寄任何信**；每日仍是台北時間 09:00，與手動測試獨立。
+- 「已送出」表示郵件伺服器接受傳送，實際送達請以收件匣為準。

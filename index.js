@@ -1,6 +1,6 @@
 'use strict';
 const {onSchedule} = require('firebase-functions/v2/scheduler');
-const {onRequest} = require('firebase-functions/v2/https');
+const {onRequest,onCall,HttpsError} = require('firebase-functions/v2/https');
 const {defineSecret} = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const nodemailer = require('nodemailer');
@@ -48,6 +48,35 @@ exports.dailyReviewDigest=onSchedule({schedule:'0 9 * * *',timeZone:'Asia/Taipei
     if(failed.length)console.error('Some review emails failed:',failed.length);
   }catch(err){await ref.set({status:'error',error:String(err.message).slice(0,300)},{merge:true});throw err;}
 });
+
+// 手動寄送測試信：僅授權管理員能呼叫，寄往其目前登入的已驗證信箱。
+// 與每日正式摘要分開，不建立排程寄送紀錄，也不要求一定有待審核資料。
+exports.sendTestReviewEmail=onCall({region:'asia-east1',secrets:[SMTP_HOST,SMTP_PORT,SMTP_USER,SMTP_PASSWORD,MAIL_FROM]},async(request)=>{
+  const account=request.auth;
+  const email=String(account?.token?.email||'').toLowerCase();
+  if(!account || account.token.email_verified!==true || !email)
+    throw new HttpsError('unauthenticated','請先登入已驗證 Email 的管理員帳號。');
+  const bootstrap=['darren710404@gmail.com','darren.lin@twclc.org'].includes(email);
+  if(!bootstrap){
+    const user=await db.collection('admin_users').doc(email).get();
+    if(!user.exists || user.data().role!=='admin' || user.data().active!==true)
+      throw new HttpsError('permission-denied','此帳號沒有管理員權限。');
+  }
+  const sentAt=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',dateStyle:'full',timeStyle:'short'}).format(new Date());
+  try {
+    await mailer().sendMail({
+      from:MAIL_FROM.value(),to:email,
+      subject:'CLC YA｜審核通知測試 Email',
+      text:`CLC YA 審核通知測試成功。\n測試時間：${sentAt}（台灣時間）\n這是手動測試信，並非待審核摘要；正式摘要只在每天 09:00 且有待審核事項時寄出。`,
+      html:`<h2>CLC YA｜審核通知測試成功</h2><p>測試時間：${escapeHTML(sentAt)}（台灣時間）</p><p>這是手動測試信，並非正式審核摘要。</p><p>正式摘要：每天 09:00，僅在有待審核事項時寄出。</p>`
+    });
+    return {ok:true,recipient:email};
+  }catch(err){
+    console.error('Review test email failed:',err);
+    throw new HttpsError('internal','測試信寄送失敗，請檢查 SMTP Secrets 與 Cloud Functions 日誌。');
+  }
+});
+
 exports.approveReviewByEmail=onRequest({region:'asia-east1',secrets:[REVIEW_LINK_SECRET]},async(req,res)=>{
   res.set('Cache-Control','no-store');
   const t=String(req.query.t||''),s=String(req.query.s||'');

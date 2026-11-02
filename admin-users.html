@@ -4,11 +4,13 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-functions-compat.js"></script>
 <style>html{font-family:system-ui,'Noto Sans TC',sans-serif}body{background:#090a0f;color:#f1f5f9}.field{background:#161924;border:1px solid #334155;border-radius:10px;padding:11px;width:100%}.primary{background:#007e8a;color:white;padding:10px 17px;border-radius:10px;font-weight:700}button:disabled{opacity:.5}</style></head>
 <body class="min-h-screen"><header id="clc-header"></header><main class="max-w-3xl mx-auto px-4 py-7 space-y-5">
 <h1 class="text-xl font-extrabold">👤 權限管理</h1><p class="text-sm text-slate-400">新增授權管理員，並決定是否接收每日 09:00 的待審核摘要。新增者需使用相同 Google Email 登入；此處不會建立 Google 密碼或寄送邀請信。</p>
 <div id="access" class="rounded-xl p-4 border border-slate-700 text-sm">正在驗證管理員身分…</div>
 <section id="mainPanel" class="hidden space-y-5"><form id="addForm" class="rounded-xl border border-slate-700 p-4 space-y-3"><h2 class="font-bold">新增管理員</h2><label class="text-sm block">Google 帳號 Email<input class="field mt-1" id="newEmail" type="email" placeholder="name@example.com" required></label><label class="flex gap-2 items-center text-sm"><input id="newNotify" type="checkbox" checked>接收每日 09:00 審核摘要 Email</label><button class="primary" type="submit">新增管理員</button></form>
+<section class="rounded-xl border border-slate-700 p-4 space-y-2"><h2 class="font-bold">寄送測試 Email</h2><p class="text-xs text-slate-400">測試信會寄到目前登入的管理員信箱，與每日審核摘要分開；即使目前沒有待審核案件也可以測試。</p><button type="button" id="sendTestEmailBtn" class="primary">✉️ 寄送測試 Email</button><p id="testEmailStatus" role="status" aria-live="polite" class="text-xs text-slate-400"></p></section>
 <section class="rounded-xl border border-slate-700 p-4"><h2 class="font-bold mb-3">管理員名單</h2><div id="usersList" class="space-y-2 text-sm"></div></section>
 <p class="text-xs text-slate-400">每日排程寄信需另外部署 functions/ 中的 Cloud Function，並完成寄件服務與 Firestore 規則設定。僅調整此網頁不會自行寄信。</p></section></main>
-<script src="header.js?v=20261102-permissions1"></script><script src="admin-users.js?v=20261102-permissions1"></script></body></html>
+<script src="header.js?v=20261102-permissions1"></script><script src="admin-users.js?v=20261102-testmail1"></script></body></html>

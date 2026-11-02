@@ -17,6 +17,18 @@
   }
   document.addEventListener('DOMContentLoaded',()=>{
     $('addForm').addEventListener('submit',async e=>{e.preventDefault();if(!await allowed())return;const email=$('newEmail').value.trim().toLowerCase();if(!email)return;try{await window.db.collection('admin_users').doc(email).set({role:'admin',active:true,notifyReview:$('newNotify').checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});$('newEmail').value='';await render();}catch(err){alert('新增失敗：'+err.message);}});
+    $('sendTestEmailBtn').addEventListener('click',async()=>{
+      const btn=$('sendTestEmailBtn'),status=$('testEmailStatus');
+      if(!await allowed()){status.textContent='請先登入管理員。';return;}
+      btn.disabled=true;
+      status.textContent='正在寄送測試信…';
+      try {
+        const fn=firebase.app().functions('asia-east1').httpsCallable('sendTestReviewEmail');
+        const result=await fn({});
+        status.textContent=`已送出測試信至 ${result.data.recipient}，請檢查收件匣及垃圾郵件匣。`;
+      }catch(e){status.textContent='寄送失敗：'+(e.message||String(e))+'（請確認後端已部署且寄信設定完成）';}
+      finally{btn.disabled=false;}
+    });
     window.addEventListener('clc-admin-changed',render);render();
   });
 })();
