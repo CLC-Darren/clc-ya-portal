@@ -452,6 +452,7 @@
       container.innerHTML = "";
       const weeks = MONTH_WEEKS_MAP[targetMonth] || [];
 
+      const onlyRequest = !!document.getElementById('groupSelect').value && !groupHasPreset(document.getElementById('groupSelect').value);
       weeks.forEach(w => {
         const key = w.date.replace('/', '');
         const card = document.createElement('div');
@@ -459,11 +460,13 @@
         card.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="font-extrabold text-xs text-slate-800 dark:text-white">${w.title}</span>
+            ${onlyRequest ? `<label class="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400"><input type="checkbox" id="request_${key}" onchange="toggleRequestWeek('${key}')" class="w-4 h-4 accent-teal-600">申請此週</label>` : ''}
             <select id="status_${key}" onchange="toggleWeekCustomInput('${key}')" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
+              ${onlyRequest ? '<option value="申請調動">申請異動／申請場地</option>' : `
               <option value="正常聚會" selected>正常聚會 (依預設時段與場地)</option>
               <option value="不申請">本週不申請場地</option>
               <option value="小組休會">小組休會 (直接釋出場地，免審核)</option>
-              <option value="申請調動">申請調動／申請場地（填寫週次與場地）</option>
+              <option value="申請調動">申請調動／申請場地（填寫週次與場地）</option>`}
             </select>
           </div>
           <!-- 需求 3：小組異動申請 底下格子提示與說明引導 -->
@@ -476,6 +479,15 @@
         `;
         container.appendChild(card);
       });
+    }
+
+    function toggleRequestWeek(key) {
+      const checked = document.getElementById(`request_${key}`)?.checked;
+      const box = document.getElementById(`customBox_${key}`);
+      const input = document.getElementById(`customInput_${key}`);
+      if(box) box.classList.toggle('hidden', !checked);
+      if(!checked && input) input.value='';
+      if(checked && input) input.focus();
     }
 
     function toggleWeekCustomInput(key) {
@@ -526,7 +538,7 @@
       if (needsVenueRequest) {
         (MONTH_WEEKS_MAP[targetMonth] || []).forEach(w=>{
           const el=document.getElementById(`status_${w.date.replace('/','')}`);
-          if(el) el.value='不申請';
+          if(el) el.value='申請調動';
         });
       }
       window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
@@ -542,7 +554,14 @@
               
               if (data.weeks[w.date]) {
                 const recorded = data.weeks[w.date];
-                if (recorded === "正常聚會") {
+                if (needsVenueRequest) {
+                  const reqEl = document.getElementById(`request_${key}`);
+                  const applied = recorded !== '未申請' && recorded !== '不申請' && recorded !== '正常聚會' && !recorded.includes('休會');
+                  if(reqEl) reqEl.checked = applied;
+                  statusEl.value = '申請調動';
+                  inputEl.value = applied ? recorded : '';
+                  customBox.classList.toggle('hidden', !applied);
+                } else if (recorded === "正常聚會") {
                   statusEl.value = "正常聚會";
                   customBox.classList.add('hidden');
                 } else {
@@ -581,9 +600,10 @@
         const w = weeks[i];
         const key = w.date.replace('/', '');
         const statusVal = document.getElementById(`status_${key}`).value;
+        const requestCheckbox = document.getElementById(`request_${key}`);
         const customDetail = document.getElementById(`customInput_${key}`).value.trim();
 
-        if (isNewVenueRequest && statusVal === '正常聚會') {
+        if (isNewVenueRequest && requestCheckbox && !requestCheckbox.checked) {
           weeksData[w.date] = '未申請';
         } else if (statusVal === '不申請') {
           weeksData[w.date] = '未申請';

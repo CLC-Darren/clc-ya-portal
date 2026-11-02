@@ -475,25 +475,30 @@
       try {
         const doc = await window.db.collection("system_config").doc(docKey).get();
         if (doc.exists && doc.data().list && doc.data().list.length > 0) {
-          currentList = doc.data().list.map(v => normalizeVenueItem(v));
+          currentList = doc.data().list.map(v => { const item = normalizeVenueItem(v); item.defaultGroup = shortGroupName(item.defaultGroup); return item; });
         } else {
-          currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => normalizeVenueItem(v));
+          currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => { const item = normalizeVenueItem(v); item.defaultGroup = shortGroupName(item.defaultGroup); return item; });
         }
       } catch (e) {
-        currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => normalizeVenueItem(v));
+        currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => { const item = normalizeVenueItem(v); item.defaultGroup = shortGroupName(item.defaultGroup); return item; });
       }
       renderVenuesTable();
     }
 
     function escapeAttr(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    // 使用正式小組名冊作為唯一的預設選單來源，僅顯示簡稱；保留舊資料時對照名稱。
+    function shortGroupName(value) {
+      const raw = String(value || '').trim();
+      return raw.includes('-') ? raw.split('-').pop().trim() : raw;
+    }
     function presetGroupOptions(selected) {
-      const names = Array.from(new Set([
-        ...(typeof currentGroupsList !== 'undefined' ? currentGroupsList.map(g => g.shortName || g.fullName || g.name || g.groupName || g.id || '') : []),
-        ...(window.CLC_OFFICIAL_GROUPS || []),
-        ...Object.values(OFFICIAL_SHEET_DEFAULTS).flat().map(v => v.defaultGroup || '')
-      ].flatMap(n => [n, String(n).split('-').pop()]).filter(Boolean)));
-      const chosen = String(selected || '');
-      return `<option value="">— 無預設小組 —</option>` + names.sort((a,b)=>a.localeCompare(b,'zh-TW')).map(n => `<option value="${escapeAttr(n)}" ${n===chosen?'selected':''}>${escapeAttr(n)}</option>`).join('') + `<option value="__custom__">✏️ 特例：自行輸入…</option>`;
+      const chosen = shortGroupName(selected);
+      const registry = currentGroupsList.length ? currentGroupsList : DEFAULT_OFFICIAL_GROUPS;
+      const names = Array.from(new Set(registry.map(g => shortGroupName(g.shortName || g.fullName || g.name || '')).filter(Boolean)));
+      const isCustom = !!chosen && !names.includes(chosen);
+      const options = names.sort((a,b)=>a.localeCompare(b,'zh-TW')).map(n => `<option value="${escapeAttr(n)}" ${n===chosen?'selected':''}>${escapeAttr(n)}</option>`).join('');
+      return `<option value="" ${!chosen?'selected':''}>— 無預設小組 —</option>` + options +
+        (isCustom ? `<option value="__custom__" selected>✏️ 特例：${escapeAttr(chosen)}</option>` : `<option value="__custom__">✏️ 特例：自行輸入…</option>`);
     }
     function chooseRowGroup(idx, value) {
       if(value === '__custom__') {
