@@ -95,23 +95,45 @@
         </p>
       </div>
 
-      <!-- 核心雙選項按鈕區：強制單行顯示不折行 -->
-      <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-lg mx-auto">
-        <a href="signup.html" 
-           class="single-line-btn group relative inline-flex items-center justify-center px-6 sm:px-8 py-4 sm:py-5 w-full sm:w-1/2 text-sm sm:text-base lg:text-lg font-bold tracking-wide text-white bg-[#007E8A] hover:bg-[#006C77] rounded-2xl shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98]">
-          <span class="mr-2">📝 週六小組登記</span>
-          <svg class="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-          </svg>
-        </a>
+            <!-- 核心四宮格功能區 -->
+      <div class="pt-4 grid grid-cols-2 gap-3 sm:gap-4 w-full max-w-lg mx-auto">
+        
+        <!-- 按鈕 1：週六小組場地 (含下拉選單) -->
+        <div class="relative w-full">
+          <button id="venueMenuBtn" onclick="document.getElementById('venueDropdown').classList.toggle('hidden')" class="w-full h-full flex flex-col items-center justify-center p-4 sm:p-5 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98] border border-transparent">
+            <span class="text-2xl mb-1.5">📅</span>
+            <span class="text-sm sm:text-base lg:text-lg font-bold tracking-wide text-white">週六小組場地</span>
+            <svg class="w-4 h-4 text-white/70 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          
+          <!-- 下拉選單 -->
+          <div id="venueDropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl z-50 overflow-hidden text-left">
+            <a href="signup.html" class="block px-5 py-3.5 text-sm sm:text-base font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition border-b border-slate-100 dark:border-white/5">
+              📝 場地登記
+            </a>
+            <a href="venue.html" class="block px-5 py-3.5 text-sm sm:text-base font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition">
+              🔍 查看場地總表
+            </a>
+          </div>
+        </div>
 
-        <a href="venue.html" 
-           class="single-line-btn group relative inline-flex items-center justify-center px-6 sm:px-8 py-4 sm:py-5 w-full sm:w-1/2 text-sm sm:text-base lg:text-lg font-bold tracking-wide text-slate-800 dark:text-white bg-white hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-300 dark:border-white/20 rounded-2xl shadow-lg transition-all duration-300 active:scale-[0.98]">
-          <span class="mr-2">🔍 查看場地總表</span>
-          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 group-hover:translate-x-1 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-          </svg>
-        </a>
+        <!-- 按鈕 2：待新增 -->
+        <div class="w-full flex items-center justify-center p-4 sm:p-5 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/20 bg-slate-50/50 dark:bg-white/5 transition-all duration-300 opacity-60">
+          <span class="text-2xl text-slate-400 dark:text-slate-500">+</span>
+        </div>
+
+        <!-- 按鈕 3：待新增 -->
+        <div class="w-full flex items-center justify-center p-4 sm:p-5 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/20 bg-slate-50/50 dark:bg-white/5 transition-all duration-300 opacity-60">
+          <span class="text-2xl text-slate-400 dark:text-slate-500">+</span>
+        </div>
+
+        <!-- 按鈕 4：待新增 -->
+        <div class="w-full flex items-center justify-center p-4 sm:p-5 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/20 bg-slate-50/50 dark:bg-white/5 transition-all duration-300 opacity-60">
+          <span class="text-2xl text-slate-400 dark:text-slate-500">+</span>
+        </div>
+
       </div>
 
       <div class="pt-2 flex items-center justify-center space-x-6 text-xs lg:text-sm text-slate-500 dark:text-[#8A92A6]">
@@ -131,6 +153,18 @@
 
   <!-- 引入獨立共用 Header 腳本 -->
   <script src="header.js?v=20261102-compact2"></script>
+
+  
+  <!-- 首頁專屬下拉選單控制 -->
+  <script>
+    document.addEventListener('click', function(e) {
+      const btn = document.getElementById('venueMenuBtn');
+      const dropdown = document.getElementById('venueDropdown');
+      if (btn && dropdown && !btn.contains(e.target) && !dropdown.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+  </script>
 
   <!-- PWA 安裝邏輯 -->
   <script>
