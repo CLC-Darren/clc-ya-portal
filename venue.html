@@ -276,6 +276,30 @@
       </div>
     </div>
 
+    <!-- ★ 全月特殊備註區 (僅在有內容或管理員模式下顯示) ★ -->
+    <div id="globalNoteContainer" class="hidden">
+      <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl px-4 py-3 shadow-sm relative group flex items-start space-x-3">
+        <span class="text-xl shrink-0 mt-0.5">📢</span>
+        <div class="flex-1 min-w-0">
+          <div id="globalNoteDisplay" class="text-sm font-semibold text-amber-800 dark:text-amber-400 whitespace-pre-line leading-relaxed"></div>
+        </div>
+        <button id="adminGlobalNoteEditBtn" onclick="toggleGlobalNoteEdit(true)" class="hidden shrink-0 ml-2 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold transition">
+          ✏️ 編輯備註
+        </button>
+      </div>
+    </div>
+
+    <!-- 編輯狀態的區塊 -->
+    <div id="globalNoteEditBox" class="hidden bg-white dark:bg-brand-surface border border-amber-300 dark:border-amber-700/50 rounded-xl p-3 sm:p-4 shadow-md space-y-2.5 transition">
+      <label class="block text-xs font-bold text-amber-700 dark:text-amber-500">📝 編輯全月特殊說明 (支援換行，若清空則不顯示)：</label>
+      <textarea id="globalNoteInput" rows="3" placeholder="請輸入全月份的注意事項或特殊調動說明..." class="w-full bg-slate-50 dark:bg-[#161924] border border-slate-200 dark:border-white/10 rounded-lg p-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-amber-400 resize-y"></textarea>
+      <div class="flex justify-end space-x-2 pt-1 border-t border-slate-100 dark:border-white/5">
+        <button onclick="toggleGlobalNoteEdit(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition">取消</button>
+        <button id="saveGlobalNoteBtn" onclick="saveGlobalNote()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-black text-xs font-extrabold shadow-sm transition active:scale-95">💾 儲存備註</button>
+      </div>
+    </div>
+
+
     <!-- 晚上教會專屬：倒垃圾輪值資訊與管理列 -->
     <div id="garbageDutyBar" class="hidden flex items-center justify-between bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl text-xs md:text-sm">
       <div class="flex items-center space-x-2 overflow-x-auto py-0.5">
@@ -1272,32 +1296,92 @@
       renderContent();
     }
 
+    let currentGlobalNote = "";
+
     async function loadCloudOverrides() {
       try {
         const doc = await window.db.collection("system_config").doc(`overrides_${activeMonth}`).get();
-        if (doc.exists && doc.data().data) {
-          cellOverrides = doc.data().data;
-          
-          let dirtyFound = false;
-          for (const key of Object.keys(cellOverrides)) {
-            const val = cellOverrides[key];
-            if (typeof val === 'string' && (val.includes('調動') || val.includes('#'))) {
-              delete cellOverrides[key];
-              dirtyFound = true;
+        if (doc.exists) {
+          if (doc.data().data) {
+            cellOverrides = doc.data().data;
+            
+            let dirtyFound = false;
+            for (const key of Object.keys(cellOverrides)) {
+              const val = cellOverrides[key];
+              if (typeof val === 'string' && (val.includes('調動') || val.includes('#'))) {
+                delete cellOverrides[key];
+                dirtyFound = true;
+              }
             }
+            if (dirtyFound) {
+              await window.db.collection("system_config").doc(`overrides_${activeMonth}`).set({
+                data: cellOverrides,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+              }, { merge: true });
+            }
+          } else {
+            cellOverrides = {};
           }
 
-          if (dirtyFound) {
-            await window.db.collection("system_config").doc(`overrides_${activeMonth}`).set({
-              data: cellOverrides,
-              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-          }
+          // 讀取全月備註
+          currentGlobalNote = doc.data().globalNote || "";
         } else {
           cellOverrides = {};
+          currentGlobalNote = "";
         }
       } catch (e) {
         cellOverrides = {};
+        currentGlobalNote = "";
+      }
+      renderGlobalNote();
+    }
+
+    function renderGlobalNote() {
+      const container = document.getElementById('globalNoteContainer');
+      const display = document.getElementById('globalNoteDisplay');
+      if (!container || !display) return;
+
+      display.innerText = currentGlobalNote;
+
+      if (currentGlobalNote.trim() !== "" || isAdmin) {
+        container.classList.remove('hidden');
+      } else {
+        container.classList.add('hidden');
+      }
+    }
+
+    function toggleGlobalNoteEdit(open) {
+      document.getElementById('globalNoteContainer').classList.toggle('hidden', open);
+      document.getElementById('globalNoteEditBox').classList.toggle('hidden', !open);
+      if (open) {
+        document.getElementById('globalNoteInput').value = currentGlobalNote;
+        document.getElementById('globalNoteInput').focus();
+      } else {
+        renderGlobalNote();
+      }
+    }
+
+    async function saveGlobalNote() {
+      const btn = document.getElementById('saveGlobalNoteBtn');
+      const input = document.getElementById('globalNoteInput').value.trim();
+      
+      btn.innerText = "儲存中...";
+      btn.disabled = true;
+
+      try {
+        await window.db.collection("system_config").doc(`overrides_${activeMonth}`).set({
+          globalNote: input,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        currentGlobalNote = input;
+        toggleGlobalNoteEdit(false);
+      } catch (err) {
+        console.error("儲存備註失敗:", err);
+        alert("儲存失敗，請確認管理員權限！");
+      } finally {
+        btn.innerHTML = "💾 儲存備註";
+        btn.disabled = false;
       }
     }
 
