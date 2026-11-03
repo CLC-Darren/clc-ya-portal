@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>CLC YA | 社青小組長控台</title>
+  <title>CLC YA | 社青小組掌控台</title>
 
   <!-- PWA 設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="CLC YA 控台">
+  <meta name="apple-mobile-web-app-title" content="CLC YA | 社青小組掌控台">
   <meta name="theme-color" content="#007E8A">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon.svg">
 
   <!-- Tailwind CSS -->
@@ -95,7 +95,7 @@
         </p>
       </div>
 
-      <!-- 核心功能區：週六小組場地 (單行) + 小組人數登記 -->
+                  <!-- 核心功能區：週六小組場地 (單行) + 待新增 (單一虛線框) -->
       <div class="pt-4 grid grid-cols-2 gap-3 sm:gap-4 w-full max-w-lg mx-auto">
         
         <!-- 按鈕 1：週六小組場地 (icon在左邊，一行顯示，點擊展開下拉選單) -->
@@ -119,11 +119,10 @@
           </div>
         </div>
 
-        <!-- 按鈕 2：小組人數登記 (直接導向內嵌表單的頁面) -->
-        <a href="form_embed.html" class="w-full h-full flex items-center justify-center space-x-1.5 sm:space-x-2 px-3 sm:px-6 py-4 sm:py-5 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98] border border-transparent whitespace-nowrap">
-          <span class="text-lg sm:text-xl shrink-0">📝</span>
-          <span class="text-xs sm:text-base lg:text-lg font-bold tracking-tight sm:tracking-wide">小組人數登記</span>
-        </a>
+        <!-- 按鈕 2：待新增 (單一虛線框框) -->
+        <div class="w-full flex items-center justify-center py-4 sm:py-5 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/20 bg-slate-50/50 dark:bg-white/5 transition-all duration-300 opacity-60">
+          <span class="text-2xl text-slate-400 dark:text-slate-500 font-light">+</span>
+        </div>
 
       </div>
 
@@ -143,8 +142,9 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261102-dropdown-unified1"></script>
+  <script src="header.js?v=20261103-stable-restore-1"></script>
 
+  
   <!-- 首頁專屬下拉選單控制 -->
   <script>
     document.addEventListener('click', function(e) {
@@ -156,16 +156,16 @@
     });
   </script>
 
-  <!-- PWA 安裝邏輯 (包含智慧偵測與解除安裝自動還原) -->
+  <!-- PWA 安裝邏輯 (包含防重複顯示機制) -->
   <script>
+    // 檢查是否已安裝或處於 App 模式中
     function checkPwaInstalledState() {
-      // 1. 如果是在已安裝的 App 視窗 (standalone) 內瀏覽，必定隱藏安裝鈕
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
       const isMarkedInstalled = localStorage.getItem('clc_pwa_installed') === 'true';
-      const btn = document.getElementById('installAppBtn');
 
-      if ((isStandalone || isMarkedInstalled) && btn) {
-        btn.classList.add('hidden');
+      if (isStandalone || isMarkedInstalled) {
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.classList.add('hidden');
       }
     }
 
@@ -179,22 +179,18 @@
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-
-      // ★ 核心修復：只要瀏覽器觸發此事件，代表目前處於「未安裝」狀態！
-      // 自動清除舊的已安裝快取，並將安裝按鈕重新顯示出來
-      localStorage.removeItem('clc_pwa_installed');
       const btn = document.getElementById('installAppBtn');
-      if (btn) {
-        btn.classList.remove('hidden');
+      // 只有在還沒安裝過的情況下才顯示特殊樣式
+      if (btn && localStorage.getItem('clc_pwa_installed') !== 'true') {
         btn.classList.add('bg-[#007E8A]/15', 'border-[#007E8A]/50', 'text-[#007E8A]', 'dark:text-teal-300');
       }
     });
 
+    // 監聽瀏覽器原生安裝完成事件
     window.addEventListener('appinstalled', () => {
       localStorage.setItem('clc_pwa_installed', 'true');
       const btn = document.getElementById('installAppBtn');
       if (btn) btn.classList.add('hidden');
-      deferredPrompt = null;
     });
 
     window.triggerPwaInstall = function() {
@@ -212,15 +208,17 @@
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
         if (isIOS) {
           alert("【iPhone 一鍵加到桌面】\n\n1. 點擊 Safari 螢幕底部的「分享按鈕（向上箭頭框 ⎋）」\n2. 往下滑動點選「加入主畫面 ⊞」\n3. 點擊右上角「新增」即完成安裝！");
+          // iOS 使用者點擊提示後，預設他已了解並加入，避免一直干擾
           localStorage.setItem('clc_pwa_installed', 'true');
           const btn = document.getElementById('installAppBtn');
           if (btn) btn.classList.add('hidden');
         } else {
-          alert("【應用程式安裝】\n若瀏覽器未自動跳出提示，可點選網址列右側的「安裝」圖示，或選單 >「安裝應用程式」。");
+          alert("【應用程式安裝】\n若瀏覽器未自動跳出提示，可點選右上角選單（三個點）> 點擊「安裝應用程式」或「加到主畫面」。");
         }
       }
     };
 
+    // 頁面載入時立即執行檢查
     document.addEventListener('DOMContentLoaded', checkPwaInstalledState);
   </script>
 

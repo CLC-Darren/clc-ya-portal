@@ -28,13 +28,15 @@ window.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
 
 window.isAdmin = false;
 window.currentAdminEmail = "";
+window.currentAdminRole = "";
+window.isSuperuser = false;
 window.configStartDay = 20;
 
 // 取得當前頁面類型
 function getCurrentPageType() {
   const path = window.location.pathname.toLowerCase();
-  if (path.includes('admin-venues')) return 'admin-venues';
   if (path.includes('admin-users')) return 'admin-users';
+  if (path.includes('admin-venues')) return 'admin-venues';
   if (path.includes('venue')) return 'venue';
   if (path.includes('signup')) return 'signup';
   return 'index';
@@ -62,7 +64,38 @@ function renderHeaderComponent() {
       #clc-header a[title="查看場地總表"] { width: 34px !important; height: 34px !important; min-width: 34px !important; border-radius: 9px !important; font-size: 15px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
       #clc-header #installAppBtn { height: 34px !important; box-sizing: border-box !important; font-size: 12px !important; padding: 0 10px !important; border-radius: 9px !important; }
       #clc-header #adminActiveDot { width: 7px !important; height: 7px !important; top: 6px !important; right: 6px !important; }
+      /* 以 venue.html (root 15px) 為基準：所有頁面共用相同下拉選單像素尺寸，避免 index.html root 19px 的 rem 放大。 */
+      #clc-header #adminDropdown {
+        width: 210px !important;
+        margin-top: 7.5px !important;
+        padding-top: 7.5px !important;
+        padding-bottom: 7.5px !important;
+        border-radius: 11.25px !important;
+      }
+      #clc-header #adminDropdown > a,
+      #clc-header #adminDropdown > button {
+        padding: 9.375px 15px !important;
+        font-size: 13.125px !important;
+        line-height: 18.75px !important;
+      }
+      #clc-header #adminDropdown #adminEmailDisplay {
+        padding: 7.5px 15px !important;
+        font-size: 11.25px !important;
+        line-height: 15px !important;
+      }
+      #clc-header #adminDropdown > div:not(#adminEmailDisplay) {
+        margin-top: 5.625px !important;
+        margin-bottom: 5.625px !important;
+      }
+      #clc-header #adminDropdown #pendingBadgeSmall {
+        margin-left: 3.75px !important;
+        padding: 1.875px 5.625px !important;
+        border-radius: 3.75px !important;
+        font-size: 11px !important;
+      }
       @media (min-width: 640px) {
+        #clc-header #adminDropdown > a,
+        #clc-header #adminDropdown > button { font-size: 15px !important; }
         #clc-header > div { padding-left: 20px !important; padding-right: 20px !important; height: 48px !important; min-height: 48px !important; }
         #clc-header > div > a > div { height: 36px !important; line-height: 36px !important; font-size: 14px !important; padding: 0 14px !important; border-radius: 10px !important; }
         #clc-header #adminLoginBtn,
@@ -156,14 +189,14 @@ function renderHeaderComponent() {
               ⚙️ 預設維護
             </a>
 
+            <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
+
             <!-- 5. 權限管理 -->
             <a href="admin-users.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               👤 權限管理
             </a>
 
-            <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
-
-            <!-- 5. 登出管理員 -->
+            <!-- 6. 登出管理員 -->
             <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold transition">
               🚪 登出管理員
             </button>
@@ -214,16 +247,16 @@ function renderHeaderComponent() {
     document.body.appendChild(modalDiv);
   }
 
-  // 立即套用本機快取的管理員身分
-  const cachedAdmin = localStorage.getItem('clc_ya_admin_email');
-  if (cachedAdmin && window.ADMIN_WHITELIST.includes(cachedAdmin)) {
-    applyAdminState(true, cachedAdmin);
-  }
+  // 不再從 localStorage 推定權限：須經 Firebase Auth 驗證。
+
 }
 
-function applyAdminState(active, email) {
+function applyAdminState(active, email, notify = true) {
   window.isAdmin = active;
   window.currentAdminEmail = email;
+  const superuser = active && window.ADMIN_WHITELIST.includes(String(email || '').toLowerCase());
+  window.currentAdminRole = active ? (superuser ? 'superuser' : 'admin') : '';
+  window.isSuperuser = superuser;
   const icon = document.getElementById('adminBtnIcon');
   const dot = document.getElementById('adminActiveDot');
   const emailDisp = document.getElementById('adminEmailDisplay');
@@ -233,7 +266,7 @@ function applyAdminState(active, email) {
       localStorage.setItem('clc_ya_admin_email', email);
       icon.innerText = "👑";
       dot.classList.remove('hidden');
-      if (emailDisp) emailDisp.innerText = email;
+      if (emailDisp) emailDisp.innerText = email + (superuser ? ' · Superuser' : ' · Admin');
     } else {
       localStorage.removeItem('clc_ya_admin_email');
       icon.innerText = "🔐";
@@ -243,37 +276,50 @@ function applyAdminState(active, email) {
     }
   }
 
-  window.dispatchEvent(new CustomEvent('clc-admin-changed', {
-    detail: { isAdmin: active, email: email }
-  }));
+  if (notify) {
+    window.dispatchEvent(new CustomEvent('clc-admin-changed', {
+      detail: { isAdmin: active, email: email }
+    }));
+  }
 }
 
-// 動態管理員權限檢查（支援初始白名單與 admin_users 集合）
+// 既有管理員保留為初始權限；新增管理員由 Firestore admin_users 管理。
 window.clcIsAuthorizedAdmin = async function(user) {
-  if (!user || !user.email) return false;
+  if (!user || !user.email || !user.emailVerified) return false;
   const email = user.email.toLowerCase().trim();
-  if (window.ADMIN_WHITELIST.map(x => x.toLowerCase()).includes(email)) return true;
+  if (window.ADMIN_WHITELIST.includes(email)) return true;
   try {
-    const doc = await window.db.collection('admin_users').doc(email).get();
-    return doc.exists && doc.data() && doc.data().role === 'admin' && doc.data().active === true;
-  } catch (e) {
-    console.warn("檢查動態管理員身分失敗:", e);
-    return false;
-  }
+    const snap = await window.db.collection('admin_users').doc(email).get();
+    return snap.exists && snap.data().role === 'admin' && snap.data().active !== false && (!snap.data().email || snap.data().email === email);
+  } catch(err) { console.warn('管理員權限讀取失敗',err); return false; }
 };
-
-window.auth.onAuthStateChanged(async user => {
-  if (user) {
-    const isAuth = await window.clcIsAuthorizedAdmin(user);
-    if (isAuth) {
-      applyAdminState(true, user.email.toLowerCase());
-      return;
-    }
+let clcAdminPermissionUnsubscribe = null;
+window.auth.onAuthStateChanged(user => {
+  if (clcAdminPermissionUnsubscribe) {
+    clcAdminPermissionUnsubscribe();
+    clcAdminPermissionUnsubscribe = null;
   }
-  const cached = localStorage.getItem('clc_ya_admin_email');
-  if (!cached || !window.ADMIN_WHITELIST.includes(cached)) {
-    applyAdminState(false, "");
+  // 驗證過程先關閉操作權限，但不要發出暫時「未授權」事件讓後台誤跳轉。
+  applyAdminState(false, '', false);
+  if (!user || !user.email || !user.emailVerified) {
+    applyAdminState(false, '');
+    return;
   }
+  const email = user.email.toLowerCase().trim();
+  if (window.ADMIN_WHITELIST.includes(email)) {
+    applyAdminState(true, email);
+    return;
+  }
+  // 動態 Admin 的停用與刪除立即同步到各分頁。
+  clcAdminPermissionUnsubscribe = window.db.collection('admin_users').doc(email).onSnapshot(snap => {
+    if (window.auth.currentUser?.uid !== user.uid) return;
+    const data = snap.exists ? snap.data() : null;
+    const allowed = !!(data && data.role === 'admin' && data.active !== false && (!data.email || data.email === email));
+    applyAdminState(allowed, allowed ? email : '');
+  }, err => {
+    console.warn('無法驗證管理員權限：', err);
+    if (window.auth.currentUser?.uid === user.uid) applyAdminState(false, '');
+  });
 });
 
 function toggleAdminDropdown() {
@@ -310,7 +356,7 @@ async function handleAdminLogout() {
     await window.auth.signOut();
     applyAdminState(false, "");
     const page = getCurrentPageType();
-    if (page === 'admin-venues' || page === 'admin-users') {
+    if (page === 'admin-venues') {
       window.location.href = "venue.html";
     }
   }
@@ -389,6 +435,21 @@ document.addEventListener('DOMContentLoaded', () => {
   fetchGlobalSettings();
 });
 
+
+// Navigation to venue week-holiday editor (the modal exists only in venue.html).
+window.triggerHolidaySettings = function() {
+  const dropdown = document.getElementById('adminDropdown');
+  if (dropdown) dropdown.classList.add('hidden');
+  if (!window.isAdmin) {
+    alert('請先使用管理員帳號登入。');
+    return;
+  }
+  if (getCurrentPageType() === 'venue' && typeof window.openWeeksHolidayModal === 'function') {
+    window.openWeeksHolidayModal();
+  } else {
+    window.location.href = 'venue.html?openHoliday=1';
+  }
+};
 
 // =========================================================================
 // ★ 全官方社青 33 小組名單與小組登記狀況查閱後台 ★
@@ -507,7 +568,7 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
   const nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const nextMonthStr = `${nextDate.getFullYear()}-${pad(nextDate.getMonth() + 1)}`;
   
-  currentStatusMonth = targetMonthOverride || (now.getDate() >= window.configStartDay ? nextMonthStr : curMonthStr);
+  currentStatusMonth = targetMonthOverride || (now.getDate() >= 20 ? nextMonthStr : curMonthStr);
 
   renderStatusMonthTabs(curMonthStr, nextMonthStr);
   modal.classList.remove('hidden');
@@ -556,7 +617,15 @@ async function loadStatusDataForMonth(monthStr) {
     let duplicateCount = 0;
     let pendingCount = 0;
 
-    window.CLC_OFFICIAL_GROUPS.forEach(fullGroupId => {
+    let officialGroups = window.CLC_OFFICIAL_GROUPS;
+    try {
+      const registrySnap = await window.db.collection('system_config').doc('groups_registry').get();
+      if(registrySnap.exists && Array.isArray(registrySnap.data().list) && registrySnap.data().list.length) {
+        officialGroups = registrySnap.data().list.map(g=>g.fullName).filter(Boolean);
+      }
+    } catch(e) { console.warn('小組名冊使用預設資料',e); }
+    window.CLC_OFFICIAL_GROUPS = officialGroups;
+    officialGroups.forEach(fullGroupId => {
       const shortName = fullGroupId.split('-').pop();
       const matchedDocs = bookings.filter(b => b.groupId === fullGroupId || (b.groupId && b.groupId.includes(shortName)));
 
@@ -572,12 +641,21 @@ async function loadStatusDataForMonth(monthStr) {
         let timeStr = "";
         if (latestDoc.updatedAt && latestDoc.updatedAt.toDate) {
           const dt = latestDoc.updatedAt.toDate();
-          timeStr = `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+          timeStr = `${window.clcWeekLabel(`${dt.getMonth()+1}/${dt.getDate()}`,`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`)} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
         }
 
         // 解析週次簡報
-        const weeksSummary = latestDoc.weeks ? Object.entries(latestDoc.weeks).map(([d, s]) => `${d}:${s.includes('休會')?'休會':s.includes('調動')?'調動':'正常'}`).join(' ｜ ') : '正常聚會';
-
+        const escapeReviewText = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        // 只列出有實際異動的週次；正常聚會、未申請均不顯示。
+        const reviewWeeks = latestDoc.weeks ? Object.entries(latestDoc.weeks).filter(([d, status]) => {
+          const value = String(status ?? '').trim();
+          return value !== '' && !['正常聚會', '正常', '未申請', '不申請'].includes(value);
+        }) : [];
+        const weeksSummary = reviewWeeks.map(([d, status]) => {
+          const value = String(status).trim();
+          const label = value === '小組休會' || value === '休會' ? '休會' : (latestDoc.venueRequest ? `申請場地：${value}` : `異動：${value}`);
+          return `${escapeReviewText(window.clcWeekLabel(d, monthStr))}：${escapeReviewText(label)}`;
+        }).join('<br>');
         registered.push({
           fullGroupId: fullGroupId,
           shortName: shortName,
@@ -663,9 +741,10 @@ function renderStatusList(keyword = "") {
                 </span>
               ` : ''}
             </div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              <strong>狀態：</strong> ${r.weeksSummary}
-            </div>
+            ${r.weeksSummary ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              <strong>異動週次：</strong><div class="mt-1 leading-relaxed">${r.weeksSummary}</div>
+            </div>` : ''}
+            ${r.doc.venueRequest ? `<div class="text-amber-500 font-bold text-[11px]">📍 新增場地申請（${isApproved ? '已核准' : '待審核'}）</div>` : ''}
             ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${r.doc.note}</div>` : ''}
           </div>
           <div class="text-right shrink-0 flex flex-col items-end">
@@ -673,9 +752,12 @@ function renderStatusList(keyword = "") {
             <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded font-bold ${isApproved ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-500 border border-rose-500/20'}">
               ${isApproved ? '已核准' : '調動待審'}
             </span>
+            <button type="button" class="mt-2 text-[10px] font-bold text-rose-500 underline" data-delete-booking="${r.doc.id}">刪除登記</button>
           </div>
         </div>
       `;
+      const deleteBtn = card.querySelector('[data-delete-booking]');
+      if(deleteBtn) deleteBtn.addEventListener('click',()=>window.deleteBookingToUnregistered(r.doc.id,r.fullGroupId));
       container.appendChild(card);
     } else {
       const u = item.fullGroupId;
@@ -776,4 +858,24 @@ window.batchApproveGlobalSelected = async function() {
     console.error("批次核准失敗:", e);
     alert("核准失敗，請確認管理員權限。");
   }
+};
+
+// 回復未登記：刪除指定月份的正式登記文件，預設場地仍保留。
+window.deleteBookingToUnregistered = async function(docId,groupId) {
+  if (!window.isAdmin || !window.auth.currentUser) { alert('只有管理員可刪除登記'); return; }
+  if (!confirm(`確定刪除「${groupId}」在 ${currentStatusMonth} 的登記紀錄？\n刪除後將恢復未登記，並套用常態預設。此動作無法直接復原。`)) return;
+  try {
+    await window.db.collection('venue_bookings').doc(docId).delete();
+    await loadStatusDataForMonth(currentStatusMonth);
+    if (typeof window.fetchMatrixData === 'function') await window.fetchMatrixData();
+    alert('已刪除登記，恢復為未登記狀態。');
+  } catch(e) { console.error(e); alert('刪除失敗，請確認 Firestore 權限。'); }
+};
+
+window.clcWeekLabel = function(date, monthStr) {
+  const nums = String(date).match(/(\d{1,2})\/(\d{1,2})/);
+  if (!nums) return date;
+  const year = Number(String(monthStr).split('-')[0]) || new Date().getFullYear();
+  const m=Number(nums[1]),d=Number(nums[2]);
+  return `${m}/${String(d).padStart(2,'0')}(${['日','一','二','三','四','五','六'][new Date(year,m-1,d).getDay()]})`;
 };

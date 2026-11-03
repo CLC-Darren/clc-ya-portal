@@ -1,7 +1,7 @@
 {
-  "name": "CLC YA | 社青小組長控台",
+  "name": "CLC YA | 社青小組掌控台",
   "short_name": "CLC YA",
-  "description": "CLC Young Adults 社青小組長控台",
+  "description": "CLC Young Adults 專屬場地調配與服事入口",
   "start_url": "/index.html",
   "display": "standalone",
   "orientation": "portrait",
