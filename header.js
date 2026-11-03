@@ -251,7 +251,7 @@ function renderHeaderComponent() {
 
 }
 
-function applyAdminState(active, email) {
+function applyAdminState(active, email, notify = true) {
   window.isAdmin = active;
   window.currentAdminEmail = email;
   const superuser = active && window.ADMIN_WHITELIST.includes(String(email || '').toLowerCase());
@@ -276,9 +276,11 @@ function applyAdminState(active, email) {
     }
   }
 
-  window.dispatchEvent(new CustomEvent('clc-admin-changed', {
-    detail: { isAdmin: active, email: email }
-  }));
+  if (notify) {
+    window.dispatchEvent(new CustomEvent('clc-admin-changed', {
+      detail: { isAdmin: active, email: email }
+    }));
+  }
 }
 
 // 既有管理員保留為初始權限；新增管理員由 Firestore admin_users 管理。
@@ -297,9 +299,12 @@ window.auth.onAuthStateChanged(user => {
     clcAdminPermissionUnsubscribe();
     clcAdminPermissionUnsubscribe = null;
   }
-  // 先關閉權限，再由 Firebase 驗證（本機快取不授權）。
-  applyAdminState(false, '');
-  if (!user || !user.email || !user.emailVerified) return;
+  // 驗證過程先關閉操作權限，但不要發出暫時「未授權」事件讓後台誤跳轉。
+  applyAdminState(false, '', false);
+  if (!user || !user.email || !user.emailVerified) {
+    applyAdminState(false, '');
+    return;
+  }
   const email = user.email.toLowerCase().trim();
   if (window.ADMIN_WHITELIST.includes(email)) {
     applyAdminState(true, email);
