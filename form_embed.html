@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>小組人數登記 | CLC YA Portal</title>
+
+  <!-- PWA 設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CLC YA">
+  <meta name="theme-color" content="#007E8A">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase App & Auth SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              teal: '#007E8A',
+              tealHover: '#006C77',
+              surface: '#11131B',
+              card: '#161924',
+              border: 'rgba(255, 255, 255, 0.1)',
+              muted: '#8A92A6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    html { font-size: 16px; }
+    @media (min-width: 1024px) { html { font-size: 19px; } }
+    body {
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    
+    .single-line-btn {
+      white-space: nowrap !important;
+      word-break: keep-all !important;
+    }
+    
+    /* 讓 iframe 填滿剩餘高度 */
+    #iframe-container {
+        flex: 1;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    iframe {
+        flex: 1;
+        width: 100%;
+        border: none;
+    }
+  </style>
+
+  <!-- 深淺主題預載防閃爍 -->
+  <script>
+    if (localStorage.getItem('theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white h-screen overflow-hidden">
+
+  <!-- ★ 全站共用獨立 Header 元件容器 ★ -->
+  <header id="clc-header" class="shrink-0"></header>
+
+  <!-- 內嵌 Google 表單區域 -->
+  <main id="iframe-container" class="w-full bg-white dark:bg-[#090A0F]">
+    <iframe src="https://pse.is/398hst" title="小組人數登記表單"></iframe>
+  </main>
+
+  <!-- 引入獨立共用 Header 腳本 -->
+  <script src="header.js?v=20261102-dropdown-unified1"></script>
+
+  <!-- PWA 安裝邏輯 (包含防重複顯示機制) -->
+  <script>
+    // 檢查是否已安裝或處於 App 模式中
+    function checkPwaInstalledState() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isMarkedInstalled = localStorage.getItem('clc_pwa_installed') === 'true';
+
+      if (isStandalone || isMarkedInstalled) {
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.classList.add('hidden');
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => console.warn('SW 失敗', err));
+      });
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('installAppBtn');
+      // 只有在還沒安裝過的情況下才顯示特殊樣式
+      if (btn && localStorage.getItem('clc_pwa_installed') !== 'true') {
+        btn.classList.add('bg-[#007E8A]/15', 'border-[#007E8A]/50', 'text-[#007E8A]', 'dark:text-teal-300');
+      }
+    });
+
+    // 監聽瀏覽器原生安裝完成事件
+    window.addEventListener('appinstalled', () => {
+      localStorage.setItem('clc_pwa_installed', 'true');
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.add('hidden');
+    });
+
+    window.triggerPwaInstall = function() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((res) => {
+          if (res.outcome === 'accepted') {
+            localStorage.setItem('clc_pwa_installed', 'true');
+            const btn = document.getElementById('installAppBtn');
+            if (btn) btn.classList.add('hidden');
+          }
+          deferredPrompt = null;
+        });
+      } else {
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+          alert("【iPhone 一鍵加到桌面】\n\n1. 點擊 Safari 螢幕底部的「分享按鈕（向上箭頭框 ⎋）」\n2. 往下滑動點選「加入主畫面 ⊞」\n3. 點擊右上角「新增」即完成安裝！");
+          // iOS 使用者點擊提示後，預設他已了解並加入，避免一直干擾
+          localStorage.setItem('clc_pwa_installed', 'true');
+          const btn = document.getElementById('installAppBtn');
+          if (btn) btn.classList.add('hidden');
+        } else {
+          alert("【應用程式安裝】\n若瀏覽器未自動跳出提示，可點選右上角選單（三個點）> 點擊「安裝應用程式」或「加到主畫面」。");
+        }
+      }
+    };
+
+    // 頁面載入時立即執行檢查
+    document.addEventListener('DOMContentLoaded', checkPwaInstalledState);
+  </script>
+
+</body>
+</html>
