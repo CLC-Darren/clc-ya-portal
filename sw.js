@@ -1,15 +1,10 @@
-const CACHE_NAME = 'clc-ya-v1';
-
-self.addEventListener('install', (event) => {
+const CACHE_NAME = 'clc-ya-portal-v1';
+self.addEventListener('install', (e) => {
   self.skipWaiting();
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(clients.claim());
+self.addEventListener('activate', (e) => {
+  e.waitUntil(clients.claim());
 });
-
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+self.addEventListener('fetch', (e) => {
+  // Let network handle requests directly
 });

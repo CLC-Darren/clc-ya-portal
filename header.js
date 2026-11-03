@@ -34,6 +34,7 @@ window.configStartDay = 20;
 function getCurrentPageType() {
   const path = window.location.pathname.toLowerCase();
   if (path.includes('admin-venues')) return 'admin-venues';
+  if (path.includes('admin-users')) return 'admin-users';
   if (path.includes('venue')) return 'venue';
   if (path.includes('signup')) return 'signup';
   return 'index';
@@ -96,7 +97,7 @@ function renderHeaderComponent() {
         🔍
       </a>
     `;
-  } else if (page === 'admin-venues') {
+  } else if (page === 'admin-venues' || page === 'admin-users') {
     pageActionButtons = `
       <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
         🔍
@@ -153,6 +154,11 @@ function renderHeaderComponent() {
             <!-- 4. 預設維護 -->
             <a href="admin-venues.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               ⚙️ 預設維護
+            </a>
+
+            <!-- 5. 權限管理 -->
+            <a href="admin-users.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+              👤 權限管理
             </a>
 
             <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
@@ -242,14 +248,31 @@ function applyAdminState(active, email) {
   }));
 }
 
-window.auth.onAuthStateChanged(user => {
-  if (user && window.ADMIN_WHITELIST.includes(user.email.toLowerCase())) {
-    applyAdminState(true, user.email.toLowerCase());
-  } else {
-    const cached = localStorage.getItem('clc_ya_admin_email');
-    if (!cached || !window.ADMIN_WHITELIST.includes(cached)) {
-      applyAdminState(false, "");
+// 動態管理員權限檢查（支援初始白名單與 admin_users 集合）
+window.clcIsAuthorizedAdmin = async function(user) {
+  if (!user || !user.email) return false;
+  const email = user.email.toLowerCase().trim();
+  if (window.ADMIN_WHITELIST.map(x => x.toLowerCase()).includes(email)) return true;
+  try {
+    const doc = await window.db.collection('admin_users').doc(email).get();
+    return doc.exists && doc.data() && doc.data().role === 'admin' && doc.data().active === true;
+  } catch (e) {
+    console.warn("檢查動態管理員身分失敗:", e);
+    return false;
+  }
+};
+
+window.auth.onAuthStateChanged(async user => {
+  if (user) {
+    const isAuth = await window.clcIsAuthorizedAdmin(user);
+    if (isAuth) {
+      applyAdminState(true, user.email.toLowerCase());
+      return;
     }
+  }
+  const cached = localStorage.getItem('clc_ya_admin_email');
+  if (!cached || !window.ADMIN_WHITELIST.includes(cached)) {
+    applyAdminState(false, "");
   }
 });
 
@@ -268,7 +291,7 @@ async function triggerAdminLogin() {
     const result = await window.auth.signInWithPopup(provider);
     const email = result.user.email.toLowerCase();
 
-    if (window.ADMIN_WHITELIST.includes(email)) {
+    if (await window.clcIsAuthorizedAdmin(result.user)) {
       applyAdminState(true, email);
       await result.user.getIdToken(true);
       alert(`歡迎回來，管理員 ${result.user.displayName || email}！`);
@@ -287,7 +310,7 @@ async function handleAdminLogout() {
     await window.auth.signOut();
     applyAdminState(false, "");
     const page = getCurrentPageType();
-    if (page === 'admin-venues') {
+    if (page === 'admin-venues' || page === 'admin-users') {
       window.location.href = "venue.html";
     }
   }
