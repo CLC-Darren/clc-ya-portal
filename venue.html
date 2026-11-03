@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon.svg">
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -279,12 +279,6 @@
       </div>
     </div>
 
-    <!-- 公告欄：管理員可編輯；一般使用者有內容才顯示 -->
-    <section id="venueAnnouncement" class="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm">
-      <div class="flex items-center justify-between gap-2"><strong>📣 公告欄</strong><button id="announcementEditBtn" onclick="editVenueAnnouncement()" class="hidden text-xs text-sky-500 font-bold">✏️ 編輯公告</button></div>
-      <p id="announcementText" class="mt-1 whitespace-pre-line text-slate-700 dark:text-slate-200"></p>
-    </section>
-    <button id="announcementAddBtn" onclick="editVenueAnnouncement()" class="hidden text-xs text-sky-500 font-bold text-left">＋ 新增公告</button>
     <!-- ★ 全月特殊備註區 (僅在有內容或管理員模式下顯示) ★ -->
     <div id="globalNoteContainer" class="hidden">
       <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl px-4 py-3 shadow-sm relative group flex items-start space-x-3">
@@ -346,7 +340,7 @@
         </div>
         <button onclick="closeCleaningBubble()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg font-bold p-1">✕</button>
       </div>
-      <div id="bubbleContent" class="text-[15px] sm:text-[16px] text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed bg-slate-50 dark:bg-[#11131B] p-3.5 rounded-xl border border-slate-200 dark:border-white/5 font-medium"></div>
+      <div id="bubbleContent" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed bg-slate-50 dark:bg-[#11131B] p-3.5 rounded-xl border border-slate-200 dark:border-white/5 font-medium"></div>
       <button onclick="closeCleaningBubble()" class="w-full py-2.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs sm:text-sm font-bold transition shadow-md active:scale-95">我知道了</button>
     </div>
   </div>
@@ -371,7 +365,7 @@
         <div class="flex items-center space-x-2">
           <button id="fetchWebBtn" onclick="fetchWebsiteCellProgress()" class="px-3 py-1.5 rounded-lg bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold shadow-sm transition active:scale-95 flex items-center">
             <span id="fetchBtnSpinner" class="hidden mr-1 animate-spin">⏳</span>
-            <span>官網比對</span>
+            <span>🌐 抓取官網教材比對</span>
           </button>
           <span id="fetchStatusText" class="text-[11px] text-[#007E8A] dark:text-[#2DD4BF] font-semibold">可自動比對停會週次</span>
         </div>
@@ -423,7 +417,7 @@
   
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261102-dropdown-unified1"></script>
+  <script src="header.js?v=20261102-compact2"></script>
 
   <script>
     const BROTHER_GROUPS = [
@@ -621,11 +615,7 @@
         const nextMonthStr = `${nextDate.getFullYear()}-${pad(nextDate.getMonth() + 1)}`;
         availableMonths = [currentMonthStr, nextMonthStr];
 
-        const weeks = MONTH_WEEKS_MAP[currentMonthStr] || (() => {
-          const dates=[];
-          for(let d=1;d<=new Date(currentYear,currentMonth,0).getDate();d++) if(new Date(currentYear,currentMonth-1,d).getDay()===6) dates.push({date:`${pad(currentMonth)}/${pad(d)}`});
-          return dates;
-        })();
+        const weeks = getActiveMonthWeeks();
         const lastSaturday = weeks[weeks.length - 1];
         let isLastWeekFinished = false;
 
@@ -643,16 +633,7 @@
       if (cloudWeeksOverride && Array.isArray(cloudWeeksOverride) && cloudWeeksOverride.length > 0) {
         return cloudWeeksOverride;
       }
-      if (MONTH_WEEKS_MAP[activeMonth]) return MONTH_WEEKS_MAP[activeMonth];
-      const [year, month] = activeMonth.split('-').map(Number);
-      const autoWeeks = [];
-      for (let day=1;day<=new Date(year,month,0).getDate();day++) {
-        if(new Date(year,month-1,day).getDay()===6) {
-          const date=`${String(month).padStart(2,'0')}/${String(day).padStart(2,'0')}`;
-          autoWeeks.push({date,title:date,isPaused:false,reason:'正常聚會'});
-        }
-      }
-      return autoWeeks;
+      return MONTH_WEEKS_MAP[activeMonth] || [];
     }
 
     window.addEventListener('clc-admin-changed', (e) => {
@@ -662,7 +643,6 @@
       
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
       if (headerBtn) headerBtn.classList.toggle('hidden', !isAdmin);
-      if (document.getElementById('venueAnnouncement')) renderVenueAnnouncement();
       
       renderContent();
     });
@@ -782,27 +762,6 @@
       }
     }
 
-    async function clearVenueCell(venueName, weekDate) {
-      if (!isAdmin) return;
-      const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
-      const previousValue = cellOverrides[overrideKey];
-      // A literal n/a is an explicit manual override, not a reset to the default group.
-      cellOverrides[overrideKey] = 'n/a';
-      try {
-        await window.db.collection("system_config").doc(`overrides_${activeMonth}`).set({
-          data: cellOverrides,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        renderContent();
-      } catch (err) {
-        if (previousValue === undefined) delete cellOverrides[overrideKey];
-        else cellOverrides[overrideKey] = previousValue;
-        console.error("清空場地格子失敗:", err);
-        alert("修改失敗，請重試。");
-        renderContent();
-      }
-    }
-
     function handleCellDoubleClick(venueName, weekDate, defaultGroup) {
       if (!isAdmin) return;
       const overrideKey = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
@@ -819,8 +778,8 @@
       }
     }
 
-    function formatGroupName(name, showChangeGreen = false) {
-      if (!name || name === 'n/a') return showChangeGreen ? '<span class="text-emerald-600 dark:text-emerald-400 font-bold text-xs md:text-sm">n/a</span>' : '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-sm">n/a</span>';
+    function formatGroupName(name) {
+      if (!name || name === 'n/a') return '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-sm">n/a</span>';
       if (name.includes('休會')) return '<span class="text-slate-400 dark:text-slate-500 text-[11px] md:text-xs leading-tight block font-semibold">休會<br>釋出</span>';
       
       let colorClass = "text-slate-800 dark:text-white";
@@ -829,8 +788,6 @@
       } else if (isSisterGroup(name)) {
         colorClass = "text-pink-600 dark:text-pink-400";
       }
-
-      if (showChangeGreen) colorClass = "text-emerald-600 dark:text-emerald-400";
 
       if (name.includes('+')) {
         const parts = name.split('+');
@@ -851,15 +808,15 @@
     }
 
     function getCurrentTargetWeekDate(weeks) {
-      // 小組週次：週日 00:00 開始，週六 23:59:59 結束。
-      // 僅標示今天所在週的星期六；切換到歷史月份時不能把最後一週當成「當週」。
       const now = new Date();
-      const saturday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (6 - now.getDay()));
-      const pad = n => String(n).padStart(2, '0');
-      const targetMonth = `${saturday.getFullYear()}-${pad(saturday.getMonth() + 1)}`;
-      if (activeMonth !== targetMonth) return '';
-      const targetDate = `${pad(saturday.getMonth() + 1)}/${pad(saturday.getDate())}`;
-      return weeks.some(w => w.date === targetDate) ? targetDate : '';
+      const nowMonth = now.getMonth() + 1;
+      const nowDay = now.getDate();
+      const nowStr = `${String(nowMonth).padStart(2, '0')}/${String(nowDay).padStart(2, '0')}`;
+
+      for (let i = 0; i < weeks.length; i++) {
+        if (weeks[i].date >= nowStr) return weeks[i].date;
+      }
+      return weeks.length > 0 ? weeks[weeks.length - 1].date : "";
     }
 
     function getGarbageDutyForWeek(monthStr, dateStr) {
@@ -893,7 +850,7 @@
         if (!w.isPaused) {
           const dutyGroup = getGarbageDutyForWeek(activeMonth, w.date);
           if (dutyGroup) {
-            dutyItems.push(`<span class="inline-flex items-center"><span class="text-slate-400 font-normal mr-1">${labelWeek(w.date)}:</span><span class="text-blue-600 dark:text-sky-400">${dutyGroup}</span></span>`);
+            dutyItems.push(`<span class="inline-flex items-center"><span class="text-slate-400 font-normal mr-1">${w.date}:</span><span class="text-blue-600 dark:text-sky-400">${dutyGroup}</span></span>`);
           }
         }
       });
@@ -904,12 +861,6 @@
     // =========================================================================
     // ★ 總表渲染：過濾隱藏空間、電腦版單行拓寬、上下雙隔線、徹底修復未定義變數 ★
     // =========================================================================
-    function labelWeek(date, yearMonth=activeMonth) {
-      const [y] = yearMonth.split('-').map(Number);
-      const [m,d] = date.split('/').map(Number);
-      const day = new Date(y,m-1,d).getDay();
-      return `${m}/${String(d).padStart(2,'0')}(${['日','一','二','三','四','五','六'][day]})`;
-    }
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
       const weeks = getActiveMonthWeeks();
@@ -938,13 +889,13 @@
               <tr>
                 <th class="col-venue text-left">空間</th>
                 ${weeks.map(w => {
-                  const isCurrent = (w.date === currentTargetWeek);
+                  const isCurrent = (w.date === currentTargetWeek && activeMonth === "2026-11");
                   return `
                     <th class="col-week ${isCurrent ? 'current-week-header' : ''} ${w.isPaused ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ''}" 
                         title="${isAdmin ? '管理員可點擊編輯週次休會狀態' : ''}"
                         ${isAdmin ? `style="cursor: pointer;" onclick="openWeeksHolidayModal()"` : ''}>
                       ${isCurrent ? '<span class="text-[9px] md:text-[11px] bg-white text-[#007E8A] px-1.5 md:px-2 py-0.2 rounded font-black block mx-auto w-fit mb-0.5 shadow-sm">當週</span>' : ''}
-                      <span class="text-xs md:text-base font-extrabold">${labelWeek(w.date)}</span>
+                      <span class="text-xs md:text-base font-extrabold">${w.title}</span>
                       ${w.isPaused ? '<span class="text-[9px] md:text-xs block text-rose-500 dark:text-rose-400 font-normal">🛑 暫停</span>' : ''}
                     </th>
                   `;
@@ -995,7 +946,7 @@
                     </td>
 
                     ${weeks.map(w => {
-                      const isCurrent = (w.date === currentTargetWeek);
+                      const isCurrent = (w.date === currentTargetWeek && activeMonth === "2026-11");
                       const currentCellClass = isCurrent ? 'current-week-cell' : '';
 
                       if (w.isPaused) {
@@ -1010,31 +961,28 @@
                       let badge = "";
                       let style = (cellText === "n/a") ? "cell-na" : "cell-normal";
 
-                      // Only manager-approved pauses release a preset room for this specific Saturday.
-                      // An unapproved request must not alter the public allocation table.
-                      const booking = v.defaultGroup && v.defaultGroup !== 'n/a'
-                        ? cloudBookings.find(b => b.groupId && b.groupId.includes(v.defaultGroup) && b.venueRequest !== true)
-                        : null;
-                      const weekStatus = booking && booking.weeks ? booking.weeks[w.date] : null;
-                      const approvedPause = booking && booking.approved === true && typeof weekStatus === 'string'
-                        && (weekStatus.includes('休會') || weekStatus.includes('暫停') || weekStatus === '配合公休暫停');
-
-                      if (approvedPause) {
-                        cellText = 'n/a';
-                        style = 'cell-na';
-                        // 休會核准後：只以綠色 n/a 取代原本小組名稱，不額外顯示標籤。
-                      } else if (cellOverrides[overrideKey]) {
+                      if (cellOverrides[overrideKey]) {
                         cellText = cellOverrides[overrideKey];
                         if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
                           style = "cell-paused";
-                          // 手動變更只顯示綠色文字，保留原有停用格樣式。
+                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">🛑 暫停</div>';
                         } else {
                           style = "cell-changed";
-                          // 保留原有異動格樣式，不額外顯示「異動」標籤。
+                          badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none"># 調動</div>';
                         }
                       } else {
-                        // Pending requests do not change the existing allocation.
-                        // Approved pauses are handled before overrides above.
+                        const booking = cloudBookings.find(b => b.groupId.includes(v.defaultGroup));
+                        if (booking && v.defaultGroup !== "") {
+                          const weekStatus = booking.weeks ? booking.weeks[w.date] : "正常聚會";
+                          if (weekStatus && (weekStatus.includes("休會") || weekStatus.includes("暫停") || weekStatus === "配合公休暫停")) {
+                            cellText = "n/a";
+                            style = "cell-na";
+                            badge = '<div class="text-[8px] md:text-[10px] text-slate-400 leading-none mt-0.5 md:mt-1 pointer-events-none">休會釋出</div>';
+                          } else if (booking.approved === false) {
+                            style = "cell-changed";
+                            badge = '<div class="text-[8px] md:text-[10px] text-amber-500 leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">審核中</div>';
+                          }
+                        }
 
                         const dutyGroup = getGarbageDutyForWeek(activeMonth, w.date);
                         if (dutyGroup && cellText !== "n/a" && cellText.includes(dutyGroup.replace('小組',''))) {
@@ -1048,10 +996,9 @@
                           <div class="inline-block px-1 md:px-2 py-1 rounded ${style}">
                             <div ${isAdmin ? `contenteditable="true" spellcheck="false" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
                                  class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
-                              ${formatGroupName(cellText, !!approvedPause || !!cellOverrides[overrideKey])}
+                              ${formatGroupName(cellText)}
                             </div>
                             ${badge}
-                            ${isAdmin && cellText !== 'n/a' ? `<button type="button" onclick="event.stopPropagation(); clearVenueCell('${v.name}', '${w.date}')" aria-label="將此週場地改為 n/a" title="此週場地改為 n/a" class="ml-1 text-rose-500 hover:text-rose-400 align-middle text-[12px] leading-none font-bold">×</button>` : ''}
                           </div>
                         </td>
                       `;
@@ -1110,7 +1057,7 @@
         row.innerHTML = `
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-2">
-              <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${labelWeek(w.date)}</span>
+              <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${w.title}</span>
               <span id="webMatchedTag_${i}" class="text-[10px] text-slate-400"></span>
             </div>
             <label class="flex items-center space-x-1.5 cursor-pointer font-bold text-xs text-rose-600 dark:text-rose-400">
@@ -1271,7 +1218,7 @@
           const row = document.createElement('div');
           row.className = "flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10";
           row.innerHTML = `
-            <span class="font-extrabold text-slate-800 dark:text-white text-xs">${labelWeek(w.date)}</span>
+            <span class="font-extrabold text-slate-800 dark:text-white text-xs">${w.title}</span>
             <select id="dutySelect_${w.date.replace('/','')}" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-blue-600 dark:text-sky-400 font-bold focus:outline-none">
               ${CHURCH_NIGHT_ROTATION_GROUPS.map(g => `
                 <option value="${g}" ${g === currentDuty ? 'selected' : ''}>${g}</option>
@@ -1390,34 +1337,9 @@
         currentGlobalNote = "";
       }
       renderGlobalNote();
-      await loadVenueAnnouncement();
     }
 
-        let venueAnnouncementValue = '';
-    async function loadVenueAnnouncement() {
-      try {
-        const snap = await window.db.collection('system_config').doc(`announcement_${activeMonth}`).get();
-        venueAnnouncementValue = snap.exists ? (snap.data().text || '') : '';
-      } catch(e) { console.error('公告讀取失敗',e); venueAnnouncementValue = ''; }
-      renderVenueAnnouncement();
-    }
-    function renderVenueAnnouncement() {
-      const hasText = !!venueAnnouncementValue.trim();
-      document.getElementById('venueAnnouncement').classList.toggle('hidden', !hasText);
-      document.getElementById('announcementText').textContent = venueAnnouncementValue;
-      document.getElementById('announcementEditBtn').classList.toggle('hidden', !isAdmin);
-      document.getElementById('announcementAddBtn').classList.toggle('hidden', !isAdmin || hasText);
-    }
-    window.editVenueAnnouncement = async function() {
-      if (!isAdmin) return;
-      const updated = prompt(`編輯 ${activeMonth} 公告（清空即可隱藏）：`,venueAnnouncementValue);
-      if (updated === null) return;
-      try {
-        await window.db.collection('system_config').doc(`announcement_${activeMonth}`).set({text:updated.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
-        venueAnnouncementValue=updated.trim(); renderVenueAnnouncement();
-      } catch(e) { console.error(e); alert('公告儲存失敗，請檢查權限'); }
-    };
-    function renderGlobalNote() {
+        function renderGlobalNote() {
       const container = document.getElementById('globalNoteContainer');
       const display = document.getElementById('globalNoteDisplay');
       if (!container || !display) return;
@@ -1433,7 +1355,6 @@
     }
 
     function toggleGlobalNoteEdit(open) {
-      if (open && !isAdmin) return;
       document.getElementById('globalNoteContainer').classList.toggle('hidden', open);
       document.getElementById('globalNoteEditBox').classList.toggle('hidden', !open);
       if (open) {
@@ -1514,17 +1435,6 @@
       await loadCloudOverrides();
       await loadCloudGarbageDuty();
       fetchMatrixData();
-      // Open the requested holiday editor only after the venue data is ready.
-      if (new URLSearchParams(window.location.search).get('openHoliday') === '1') {
-        const openRequestedHoliday = () => {
-          if (!window.isAdmin || typeof window.openWeeksHolidayModal !== 'function') return;
-          window.openWeeksHolidayModal();
-          window.history.replaceState({}, '', window.location.pathname);
-          window.removeEventListener('clc-admin-changed', openRequestedHoliday);
-        };
-        window.addEventListener('clc-admin-changed', openRequestedHoliday);
-        openRequestedHoliday();
-      }
     });
   </script>
 </body>
