@@ -64,6 +64,33 @@
 
   <!-- 主內容區 -->
   <main class="max-w-2xl w-full mx-auto px-3 sm:px-6 py-5 lg:py-8 flex-1 space-y-4">
+    <!-- ★ C1. 新增右上角頁面操作區 ★ -->
+    <div class="flex items-center justify-end space-x-2.5 mb-1 relative z-10">
+      <a href="venue.html" title="查看場地" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95">
+        <span class="mr-1">🔍</span>查看場地
+      </a>
+      <div class="relative hidden" id="pageAdminMenuContainer">
+        <button id="pageAdminMenuBtn" onclick="togglePageAdminMenu()" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95" aria-expanded="false" aria-controls="pageAdminDropdown">
+          ⚙️
+        </button>
+        <div id="pageAdminDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
+          <a href="venue.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+            🔍 查看場地
+          </a>
+          <button onclick="window.triggerHolidaySettings(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+            📅 休會設定
+          </button>
+          <button onclick="window.openGroupRegistrationStatusModal(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
+            <span>📋 異動審核</span>
+            <span id="pendingBadgeSmall" class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold text-[11px] hidden">0</span>
+          </button>
+          <a href="admin-venues.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+            ⚙️ 預設管理
+          </a>
+        </div>
+      </div>
+    </div>
+
     
     <div id="successNoticeBox" class="hidden p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 space-y-1 text-emerald-800 dark:text-emerald-300 shadow-md">
       <div class="flex items-center font-extrabold text-sm sm:text-base">
@@ -296,6 +323,7 @@
     let currentPreset = null;
     let hasConfirmedGuidelines = false;
 
+
     // 監聽來自共用 Header 的全域管理員狀態
     window.addEventListener('clc-admin-changed', (e) => {
       isAdmin = e.detail.isAdmin;
@@ -305,7 +333,51 @@
       if (badge) badge.classList.toggle('hidden', !isAdmin);
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
       checkRegistrationTimeWindow();
+      
+      // ★ 同步右上角管理選單顯示狀態
+      const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
+      if (pageAdminMenuContainer) {
+        pageAdminMenuContainer.classList.toggle('hidden', !isAdmin);
+        if (!isAdmin) closePageAdminMenu();
+      }
     });
+
+    // ★ 新增右上角管理選單開關邏輯
+    window.togglePageAdminMenu = function() {
+      const menu = document.getElementById('pageAdminDropdown');
+      const btn = document.getElementById('pageAdminMenuBtn');
+      if (!menu) return;
+      const isHidden = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden');
+      if (btn) btn.setAttribute('aria-expanded', !isHidden);
+    };
+
+    window.closePageAdminMenu = function() {
+      const menu = document.getElementById('pageAdminDropdown');
+      const btn = document.getElementById('pageAdminMenuBtn');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    };
+
+    document.addEventListener('click', function(e) {
+      const btn = document.getElementById('pageAdminMenuBtn');
+      const menu = document.getElementById('pageAdminDropdown');
+      if (btn && menu && !btn.contains(e.target) && !menu.contains(e.target)) {
+        window.closePageAdminMenu();
+      }
+    });
+    
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') window.closePageAdminMenu();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.isAdmin) {
+        const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
+        if (pageAdminMenuContainer) pageAdminMenuContainer.classList.remove('hidden');
+      }
+    });
+
 
     // 監聽全域登記日期變更
     window.addEventListener('clc-config-changed', (e) => {

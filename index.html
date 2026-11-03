@@ -95,7 +95,7 @@
         </p>
       </div>
 
-                  <!-- 核心功能區：週六小組場地 (單行) + 待新增 (單一虛線框) -->
+      <!-- 核心功能區：週六小組場地 (單行) + 小組人數登記 -->
       <div class="pt-4 grid grid-cols-2 gap-3 sm:gap-4 w-full max-w-lg mx-auto">
         
         <!-- 按鈕 1：週六小組場地 (icon在左邊，一行顯示，點擊展開下拉選單) -->
@@ -127,8 +127,6 @@
 
       </div>
 
-      </div>
-
       <div class="pt-2 flex items-center justify-center space-x-6 text-xs lg:text-sm text-slate-500 dark:text-[#8A92A6]">
         <span>• 彼此關懷</span>
         <span>• 彼此造就</span>
@@ -147,7 +145,6 @@
   <!-- 引入獨立共用 Header 腳本 -->
   <script src="header.js?v=ya-pwa-fix-20261103"></script>
 
-  
   <!-- 首頁專屬下拉選單控制 -->
   <script>
     document.addEventListener('click', function(e) {
@@ -159,16 +156,20 @@
     });
   </script>
 
-  <!-- PWA 安裝邏輯 (包含防重複顯示機制) -->
+  <!-- ★ 需求：PWA 安裝邏輯修復 (修正解除安裝後無法重新安裝問題) ★ -->
   <script>
-    // 檢查是否已安裝或處於 App 模式中
+    // 檢查是否處於獨立 App 模式 (Standalone)
     function checkPwaInstalledState() {
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      const isMarkedInstalled = localStorage.getItem('clc_pwa_installed') === 'true';
+      const btn = document.getElementById('installAppBtn');
+      if (!btn) return;
 
-      if (isStandalone || isMarkedInstalled) {
-        const btn = document.getElementById('installAppBtn');
-        if (btn) btn.classList.add('hidden');
+      if (isStandalone) {
+        // 若當前在已安裝的 App 獨立視窗中，隱藏安裝按鈕
+        btn.classList.add('hidden');
+      } else {
+        // 若在一般瀏覽器中開啟，不可單靠舊的 localStorage 標記永久隱藏安裝按鈕
+        btn.classList.remove('hidden');
       }
     }
 
@@ -182,9 +183,13 @@
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
+      
+      // 瀏覽器觸發了可安裝事件，代表目前是可安裝狀態（可能曾解除安裝），清除過時的已安裝標記
+      localStorage.removeItem('clc_pwa_installed');
+
       const btn = document.getElementById('installAppBtn');
-      // 只有在還沒安裝過的情況下才顯示特殊樣式
-      if (btn && localStorage.getItem('clc_pwa_installed') !== 'true') {
+      if (btn) {
+        btn.classList.remove('hidden');
         btn.classList.add('bg-[#007E8A]/15', 'border-[#007E8A]/50', 'text-[#007E8A]', 'dark:text-teal-300');
       }
     });
@@ -192,6 +197,7 @@
     // 監聽瀏覽器原生安裝完成事件
     window.addEventListener('appinstalled', () => {
       localStorage.setItem('clc_pwa_installed', 'true');
+      deferredPrompt = null;
       const btn = document.getElementById('installAppBtn');
       if (btn) btn.classList.add('hidden');
     });
@@ -211,15 +217,15 @@
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
         if (isIOS) {
           alert("【iPhone 一鍵加到桌面】\n\n1. 點擊 Safari 螢幕底部的「分享按鈕（向上箭頭框 ⎋）」\n2. 往下滑動點選「加入主畫面 ⊞」\n3. 點擊右上角「新增」即完成安裝！");
-          // iOS 使用者點擊提示後，預設他已了解並加入，避免一直干擾
-          localStorage.setItem('clc_pwa_installed', 'true');
-          const btn = document.getElementById('installAppBtn');
-          if (btn) btn.classList.add('hidden');
+          // iOS 使用者看完說明不直接標記為已安裝，允許未來再次點擊查看教學
         } else {
-          alert("【應用程式安裝】\n若瀏覽器未自動跳出提示，可點選右上角選單（三個點）> 點擊「安裝應用程式」或「加到主畫面」。");
+          alert("【應用程式安裝】\n若瀏覽器未自動跳出提示，可點選瀏覽器選單（右上角三個點或網址列右側電腦圖示）> 點擊「安裝應用程式」或「加到主畫面」。");
         }
       }
     };
+
+    // 監聽螢幕顯示模式變更
+    window.matchMedia('(display-mode: standalone)').addEventListener('change', checkPwaInstalledState);
 
     // 頁面載入時立即執行檢查
     document.addEventListener('DOMContentLoaded', checkPwaInstalledState);

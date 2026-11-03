@@ -87,12 +87,6 @@ function renderHeaderComponent() {
         margin-top: 5.625px !important;
         margin-bottom: 5.625px !important;
       }
-      #clc-header #adminDropdown #pendingBadgeSmall {
-        margin-left: 3.75px !important;
-        padding: 1.875px 5.625px !important;
-        border-radius: 3.75px !important;
-        font-size: 11px !important;
-      }
       @media (min-width: 640px) {
         #clc-header #adminDropdown > a,
         #clc-header #adminDropdown > button { font-size: 15px !important; }
@@ -110,34 +104,13 @@ function renderHeaderComponent() {
 
   const page = getCurrentPageType();
 
-  // 導航動作按鈕 (依照頁面適應)
+  // 導航動作按鈕 (依照頁面適應 - 本次需求移除了 header 的 venue 與 signup 動作，僅保留 index 頁面 PWA)
   let pageActionButtons = '';
   if (page === 'index') {
     pageActionButtons = `
       <button id="installAppBtn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 text-xs sm:text-sm font-semibold transition active:scale-95">
         <span class="mr-1">📲</span><span class="whitespace-nowrap">安裝</span>
       </button>
-    `;
-  } else if (page === 'venue') {
-    pageActionButtons = `
-      <a href="signup.html" title="小組聚會登記" class="w-10 h-10 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm shadow-sm transition active:scale-95">
-        ✏️
-      </a>
-    `;
-  } else if (page === 'signup') {
-    pageActionButtons = `
-      <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
-        🔍
-      </a>
-    `;
-  } else if (page === 'admin-venues' || page === 'admin-users') {
-    pageActionButtons = `
-      <a href="venue.html" title="查看場地總表" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition active:scale-95">
-        🔍
-      </a>
-      <a href="signup.html" title="小組聚會登記" class="w-10 h-10 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm shadow-sm transition active:scale-95">
-        ✏️
-      </a>
     `;
   }
 
@@ -167,34 +140,13 @@ function renderHeaderComponent() {
             <div class="px-4 py-2 text-xs font-bold text-slate-400 border-b border-slate-100 dark:border-white/5 truncate" id="adminEmailDisplay">
               管理員已登入
             </div>
-            
-            <!-- 1. 查看場地 -->
-            <a href="venue.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-              🔍 查看場地
-            </a>
 
-            <!-- 2. 休會設定 -->
-            <button onclick="triggerHolidaySettings()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
-              <span>📅 休會設定</span>
-            </button>
-
-            <!-- 3. 異動審核 -->
-            <button onclick="openGroupRegistrationStatusModal()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
-              <span>📋 異動審核</span>
-              <span id="pendingBadgeSmall" class="ml-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold text-[11px] hidden">0</span>
-            </button>
-
-            <!-- 4. 預設維護 -->
-            <a href="admin-venues.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-              ⚙️ 預設維護
-            </a>
-
-            <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
-
-            <!-- 5. 權限管理 -->
+            <!-- 5. 權限管理 (移至頂部) -->
             <a href="admin-users.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               👤 權限管理
             </a>
+            
+            <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
 
             <!-- 6. 登出管理員 -->
             <button onclick="handleAdminLogout()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold transition">
@@ -809,13 +761,19 @@ window.copyUnregisteredList = function() {
   }
 
   const [y, m] = currentStatusMonth.split('-');
-  let copyText = `【CLC YA ${parseInt(m, 10)}月份小組聚會登記 - 尚未填報名單】\n目前尚有 ${cachedStatusData.unregistered.length} 個小組未完成登記：\n\n`;
+  let copyText = `【CLC YA ${parseInt(m, 10)}月份小組聚會登記 - 尚未填報名單】
+目前尚有 ${cachedStatusData.unregistered.length} 個小組未完成登記：
+
+`;
   
   cachedStatusData.unregistered.forEach((g, idx) => {
-    copyText += `${idx + 1}. ${g}\n`;
+    copyText += `${idx + 1}. ${g}
+`;
   });
 
-  copyText += `\n請各小組長盡速至入口登記完成下月聚會排程，謝謝大家！\nhttps://clc-ya-portal.pages.dev/signup.html`;
+  copyText += `
+請各小組長盡速至入口登記完成下月聚會排程，謝謝大家！
+https://clc-ya-portal.pages.dev/signup.html`;
 
   navigator.clipboard.writeText(copyText).then(() => {
     alert(`已成功複製 ${cachedStatusData.unregistered.length} 個未登記小組名單至剪貼簿！可直接貼至 LINE 群組提醒。`);
@@ -863,7 +821,8 @@ window.batchApproveGlobalSelected = async function() {
 // 回復未登記：刪除指定月份的正式登記文件，預設場地仍保留。
 window.deleteBookingToUnregistered = async function(docId,groupId) {
   if (!window.isAdmin || !window.auth.currentUser) { alert('只有管理員可刪除登記'); return; }
-  if (!confirm(`確定刪除「${groupId}」在 ${currentStatusMonth} 的登記紀錄？\n刪除後將恢復未登記，並套用常態預設。此動作無法直接復原。`)) return;
+  if (!confirm(`確定刪除「${groupId}」在 ${currentStatusMonth} 的登記紀錄？
+刪除後將恢復未登記，並套用常態預設。此動作無法直接復原。`)) return;
   try {
     await window.db.collection('venue_bookings').doc(docId).delete();
     await loadStatusDataForMonth(currentStatusMonth);
