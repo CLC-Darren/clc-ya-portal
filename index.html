@@ -143,7 +143,7 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=ya-pwa-fix-20261103"></script>
+  <script src="header.js?v=clc-20261103-adminnav-pwa-final1"></script>
 
   <!-- 首頁專屬下拉選單控制 -->
   <script>
@@ -204,15 +204,14 @@
 
     window.triggerPwaInstall = function() {
       if (deferredPrompt) {
-        deferredPrompt.prompt();
-        deferredPrompt.userChoice.then((res) => {
-          if (res.outcome === 'accepted') {
-            localStorage.setItem('clc_pwa_installed', 'true');
-            const btn = document.getElementById('installAppBtn');
-            if (btn) btn.classList.add('hidden');
-          }
-          deferredPrompt = null;
-        });
+        const promptEvent = deferredPrompt;
+        deferredPrompt = null; // 同一次 beforeinstallprompt 只能使用一次
+        promptEvent.prompt();
+        promptEvent.userChoice.then((res) => {
+          // 接受提示並不代表安裝已完成；成功狀態只由 appinstalled 確認。
+          // 取消或安裝未完成時，保留安裝入口及手動安裝說明。
+          if (res.outcome === 'dismissed') checkPwaInstalledState();
+        }).catch(err => console.warn('安裝提示結果讀取失敗:', err));
       } else {
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
         if (isIOS) {

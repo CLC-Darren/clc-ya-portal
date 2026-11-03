@@ -132,18 +132,16 @@
         <button onclick="openGlobalSettings()" class="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-white/10 text-xs font-bold transition flex items-center space-x-1">
           <span>🕒 登記設定</span>
         </button>
-        <a href="signup.html" title="登記" aria-label="登記" class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-xs sm:text-sm font-bold shadow-sm transition active:scale-95 whitespace-nowrap">
-          <span class="mr-1">✏️</span>登記
-        </a>
         <div id="presetAdminMenuContainer" class="relative hidden">
           <button type="button" id="presetAdminMenuBtn" onclick="togglePresetAdminMenu()" title="管理選單" aria-label="管理選單" aria-haspopup="true" aria-controls="presetAdminDropdown" aria-expanded="false" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95">
             ⚙️
           </button>
           <div id="presetAdminDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
             <a href="venue.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">🔍 查看場地</a>
+            <a href="signup.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">✏️ 登記場地</a>
             <button type="button" onclick="closePresetAdminMenu(); window.triggerHolidaySettings()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">📅 休會設定</button>
             <button type="button" onclick="closePresetAdminMenu(); window.openGroupRegistrationStatusModal()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">📋 異動審核</button>
-            <button type="button" onclick="closePresetAdminMenu()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">⚙️ 預設管理</button>
+            <button type="button" onclick="closePresetAdminMenu()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">🗂️ 預設管理</button>
           </div>
         </div>
       </div>
@@ -302,7 +300,7 @@
   </div>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261103-stable-restore-1"></script>
+  <script src="header.js?v=clc-20261103-adminnav-pwa-final1"></script>
 
   <script>
     // =========================================================================

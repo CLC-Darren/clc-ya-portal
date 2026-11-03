@@ -32,6 +32,12 @@ window.currentAdminRole = "";
 window.isSuperuser = false;
 window.configStartDay = 20;
 
+// 在獨立 PWA 視窗內避免視窗標題顯示「網頁 title - App name」兩次。
+// 一般瀏覽器分頁仍使用原本的完整標題。
+if (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches) {
+  document.title = '';
+}
+
 // 取得當前頁面類型
 function getCurrentPageType() {
   const path = window.location.pathname.toLowerCase();
@@ -39,7 +45,8 @@ function getCurrentPageType() {
   if (path.includes('admin-venues')) return 'admin-venues';
   if (path.includes('venue')) return 'venue';
   if (path.includes('signup')) return 'signup';
-  return 'index';
+  if (path === '/' || path.endsWith('/index.html')) return 'index';
+  return 'other';
 }
 
 // 建立並注入 Header HTML

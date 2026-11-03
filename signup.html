@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="icon" href="/favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Firebase SDK (Compat) -->
@@ -70,13 +70,14 @@
         <span class="mr-1">🔍</span>查看場地
       </a>
       <div class="relative hidden" id="pageAdminMenuContainer">
-        <button id="pageAdminMenuBtn" onclick="togglePageAdminMenu()" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95" aria-expanded="false" aria-controls="pageAdminDropdown">
+        <button id="pageAdminMenuBtn" onclick="togglePageAdminMenu()" title="管理選單" aria-label="管理選單" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95" aria-expanded="false" aria-controls="pageAdminDropdown">
           ⚙️
         </button>
         <div id="pageAdminDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
           <a href="venue.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
             🔍 查看場地
           </a>
+          <a href="signup.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">✏️ 登記場地</a>
           <button onclick="window.triggerHolidaySettings(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
             📅 休會設定
           </button>
@@ -85,7 +86,7 @@
             <span id="pendingBadgeSmall" class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold text-[11px] hidden">0</span>
           </button>
           <a href="admin-venues.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-            ⚙️ 預設管理
+            🗂️ 預設管理
           </a>
         </div>
       </div>
@@ -223,7 +224,7 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261103-stable-restore-1"></script>
+  <script src="header.js?v=clc-20261103-adminnav-pwa-final1"></script>
 
   <script>
     let currentAdminEmail = "";
@@ -323,6 +324,38 @@
     let currentPreset = null;
     let hasConfirmedGuidelines = false;
 
+    // 與 venue.html 相同的待審條件；登出或停用時解除監聽。
+    let signupPendingUnsubscribe = null;
+    function stopSignupPendingBadge() {
+      if (signupPendingUnsubscribe) {
+        signupPendingUnsubscribe();
+        signupPendingUnsubscribe = null;
+      }
+      const badge = document.getElementById('pendingBadgeSmall');
+      if (badge) {
+        badge.textContent = '0';
+        badge.classList.add('hidden');
+      }
+    }
+    function startSignupPendingBadge() {
+      stopSignupPendingBadge();
+      if (!window.isAdmin) return;
+      signupPendingUnsubscribe = window.db.collection('venue_bookings')
+        .where('month', '==', targetMonth).onSnapshot(snapshot => {
+          const count = snapshot.docs.filter(doc => {
+            const booking = doc.data();
+            return booking.hasChanges === true && booking.approved !== true;
+          }).length;
+          const badge = document.getElementById('pendingBadgeSmall');
+          if (badge) {
+            badge.textContent = String(count);
+            badge.classList.toggle('hidden', count === 0);
+          }
+        }, err => {
+          console.warn('讀取登記頁待審件數失敗:', err);
+          stopSignupPendingBadge();
+        });
+    }
 
     // 監聽來自共用 Header 的全域管理員狀態
     window.addEventListener('clc-admin-changed', (e) => {
@@ -340,6 +373,8 @@
         pageAdminMenuContainer.classList.toggle('hidden', !isAdmin);
         if (!isAdmin) closePageAdminMenu();
       }
+      if (isAdmin) startSignupPendingBadge();
+      else stopSignupPendingBadge();
     });
 
     // ★ 新增右上角管理選單開關邏輯
@@ -375,6 +410,7 @@
       if (window.isAdmin) {
         const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
         if (pageAdminMenuContainer) pageAdminMenuContainer.classList.remove('hidden');
+        startSignupPendingBadge();
       }
     });
 
