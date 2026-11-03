@@ -89,6 +89,8 @@
     }
 
     /* 小組管理：手機雙列卡片、桌面拖曳把手 */
+    .venue-drag-handle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .venue-drag-handle:active { cursor: grabbing; }
     .group-drag-handle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
     .group-drag-handle:active { cursor: grabbing; }
     .group-drag-ghost { opacity: .45; background: rgba(0,126,138,.16) !important; }
@@ -115,7 +117,7 @@
   <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-4">
     
     <!-- 主模式切換頁籤：常態空間維護 VS 社青小組管理 -->
-    <div class="flex items-center justify-between border-b border-slate-200 dark:border-brand-border/80 pb-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/80 pb-3">
       <div class="flex items-center p-1 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-xl">
         <button id="tabModeVenues" onclick="switchAdminMainTab('venues')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-[#007E8A] text-white shadow transition flex items-center space-x-1.5">
           <span>🏛️ 空間管理</span>
@@ -126,9 +128,25 @@
         </button>
       </div>
 
-      <button onclick="openGlobalSettings()" class="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-white/10 text-xs font-bold transition flex items-center space-x-1">
-        <span>🕒 登記設定</span>
-      </button>
+      <div class="flex items-center justify-end gap-1.5 sm:gap-2 ml-auto">
+        <button onclick="openGlobalSettings()" class="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-white/10 text-xs font-bold transition flex items-center space-x-1">
+          <span>🕒 登記設定</span>
+        </button>
+        <a href="signup.html" title="登記" aria-label="登記" class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-xs sm:text-sm font-bold shadow-sm transition active:scale-95 whitespace-nowrap">
+          <span class="mr-1">✏️</span>登記
+        </a>
+        <div id="presetAdminMenuContainer" class="relative hidden">
+          <button type="button" id="presetAdminMenuBtn" onclick="togglePresetAdminMenu()" title="管理選單" aria-label="管理選單" aria-haspopup="true" aria-controls="presetAdminDropdown" aria-expanded="false" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95">
+            ⚙️
+          </button>
+          <div id="presetAdminDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
+            <a href="venue.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">🔍 查看場地</a>
+            <button type="button" onclick="closePresetAdminMenu(); window.triggerHolidaySettings()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">📅 休會設定</button>
+            <button type="button" onclick="closePresetAdminMenu(); window.openGroupRegistrationStatusModal()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">📋 異動審核</button>
+            <button type="button" onclick="closePresetAdminMenu()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">⚙️ 預設管理</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ========================================================================= -->
@@ -170,7 +188,7 @@
             教會本堂常態空間 (週六晚上)
           </h2>
           <p class="text-[11px] text-slate-400 dark:text-brand-muted truncate">
-            點擊文字可直接打字編輯；預設小組留空即為空空間 (n/a)
+            點擊文字可直接編輯；按住 ⠿ 拖曳排序後按「儲存空間設定」；預設小組留空即為空空間 (n/a)
           </p>
         </div>
 
@@ -423,9 +441,36 @@
     let activeLocation = 'church';
     let currentList = [];
 
+    // 頁面右上角管理選單沿用 Header 既有管理員驗證結果。
+    function closePresetAdminMenu() {
+      const menu = document.getElementById('presetAdminDropdown');
+      const btn = document.getElementById('presetAdminMenuBtn');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    function togglePresetAdminMenu() {
+      if (!window.isAdmin) return;
+      const menu = document.getElementById('presetAdminDropdown');
+      const btn = document.getElementById('presetAdminMenuBtn');
+      if (!menu || !btn) return;
+      const opening = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !opening);
+      btn.setAttribute('aria-expanded', String(opening));
+    }
+    document.addEventListener('click', (event) => {
+      const container = document.getElementById('presetAdminMenuContainer');
+      if (container && !container.contains(event.target)) closePresetAdminMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closePresetAdminMenu();
+    });
+
     // 監聽管理員身分
     window.addEventListener('clc-admin-changed', (e) => {
+      const menu = document.getElementById('presetAdminMenuContainer');
+      if (menu) menu.classList.toggle('hidden', !e.detail.isAdmin);
       if (!e.detail.isAdmin) {
+        closePresetAdminMenu();
         alert("此頁面僅限系統管理員存取！即將跳轉回總表。");
         window.location.href = "venue.html";
       } else {
@@ -530,14 +575,17 @@
                 <th class="col-action">設定</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="venueSortList">
               ${currentList.map((v, idx) => {
                 const isBlank = !v.defaultGroup;
                 const isHidden = v.hidden === true;
                 return `
-                  <tr class="${isHidden ? 'opacity-50 grayscale' : ''}">
+                  <tr class="venue-sort-item ${isHidden ? 'opacity-50 grayscale' : ''}">
                     <td class="col-venue font-extrabold text-slate-900 dark:text-white">
-                      <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'name', this.innerText)" class="wysiwyg-cell leading-tight ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
+                      <div class="flex items-start gap-1">
+                        <span class="venue-drag-handle inline-block shrink-0 text-lg text-slate-400 dark:text-slate-500" title="按住拖曳調整空間順序" aria-label="按住拖曳調整空間順序">⠿</span>
+                        <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'name', this.innerText)" class="wysiwyg-cell leading-tight min-w-0 flex-1 ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
+                      </div>
                     </td>
                     <td class="col-group">
                       <select onchange="chooseRowGroup(${idx}, this.value)" class="w-full bg-white dark:bg-[#161924] border border-slate-300 dark:border-white/10 rounded p-1 text-xs text-slate-800 dark:text-white">${presetGroupOptions(v.defaultGroup)}</select>
@@ -565,6 +613,31 @@
           </table>
         </div>
       `;
+      setupVenueDrag();
+    }
+
+    // 延用現有 SortableJS；空間排序只調整 currentList 的陣列順序，按原本儲存鍵寫入 Firebase。
+    function setupVenueDrag() {
+      const list = document.getElementById('venueSortList');
+      if (!list || typeof Sortable === 'undefined') return; // 失敗時保留原本 ▲ ▼ 功能
+      Sortable.create(list, {
+        animation: 170,
+        handle: '.venue-drag-handle',
+        draggable: '.venue-sort-item',
+        ghostClass: 'group-drag-ghost',
+        chosenClass: 'group-drag-chosen',
+        delayOnTouchOnly: true,
+        delay: 180,
+        touchStartThreshold: 5,
+        onEnd(evt) {
+          const from = evt.oldDraggableIndex, to = evt.newDraggableIndex;
+          if (from == null || to == null || from === to) return;
+          if (from < 0 || to < 0 || from >= currentList.length || to >= currentList.length) return;
+          const [item] = currentList.splice(from, 1);
+          currentList.splice(to, 0, item);
+          renderVenuesTable();
+        }
+      });
     }
 
     function toggleVenueVisibility(idx) {
@@ -831,6 +904,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      if (window.isAdmin) document.getElementById('presetAdminMenuContainer')?.classList.remove('hidden');
       loadCurrentConfig();
       loadGroupsRegistry();
     });
