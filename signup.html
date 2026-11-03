@@ -50,11 +50,27 @@
     }
   </style>
   <script>
-    if (localStorage.getItem('theme') === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.add('dark');
-    }
+    // 優先使用曾經手動選擇的主題；第一次使用時跟隨系統設定。
+    (function () {
+      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+      function savedTheme() {
+        const value = localStorage.getItem('theme');
+        return value === 'light' || value === 'dark' ? value : null;
+      }
+      function applyTheme() {
+        const chosen = savedTheme();
+        document.documentElement.classList.toggle('dark', chosen ? chosen === 'dark' : systemTheme.matches);
+      }
+      applyTheme();
+      function onSystemThemeChange() {
+        if (!savedTheme()) applyTheme();
+      }
+      if (typeof systemTheme.addEventListener === 'function') {
+        systemTheme.addEventListener('change', onSystemThemeChange);
+      } else if (typeof systemTheme.addListener === 'function') {
+        systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
   </script>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
