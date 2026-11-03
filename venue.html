@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="icon" href="/favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Firebase SDK (Compat) -->
@@ -279,6 +279,12 @@
       </div>
     </div>
 
+    <!-- 公告欄：管理員可編輯；一般使用者有內容才顯示 -->
+    <section id="venueAnnouncement" class="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm">
+      <div class="flex items-center justify-between gap-2"><strong>📣 公告欄</strong><button id="announcementEditBtn" onclick="editVenueAnnouncement()" class="hidden text-xs text-sky-500 font-bold">✏️ 編輯公告</button></div>
+      <p id="announcementText" class="mt-1 whitespace-pre-line text-slate-700 dark:text-slate-200"></p>
+    </section>
+    <button id="announcementAddBtn" onclick="editVenueAnnouncement()" class="hidden text-xs text-sky-500 font-bold text-left">＋ 新增公告</button>
     <!-- ★ 全月特殊備註區 (僅在有內容或管理員模式下顯示) ★ -->
     <div id="globalNoteContainer" class="hidden">
       <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl px-4 py-3 shadow-sm relative group flex items-start space-x-3">
@@ -417,7 +423,7 @@
   
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261103-stable-restore-1"></script>
+  <script src="header.js?v=ya-pwa-fix-20261103"></script>
 
   <script>
     const BROTHER_GROUPS = [
@@ -643,6 +649,7 @@
       
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
       if (headerBtn) headerBtn.classList.toggle('hidden', !isAdmin);
+      renderVenueAnnouncement();
       
       renderContent();
     });
@@ -1337,9 +1344,34 @@
         currentGlobalNote = "";
       }
       renderGlobalNote();
+      await loadVenueAnnouncement();
     }
 
-        function renderGlobalNote() {
+        let venueAnnouncementValue = '';
+    async function loadVenueAnnouncement() {
+      try {
+        const snap = await window.db.collection('system_config').doc(`announcement_${activeMonth}`).get();
+        venueAnnouncementValue = snap.exists ? (snap.data().text || '') : '';
+      } catch(e) { console.error('公告讀取失敗',e); venueAnnouncementValue = ''; }
+      renderVenueAnnouncement();
+    }
+    function renderVenueAnnouncement() {
+      const hasText = !!venueAnnouncementValue.trim();
+      document.getElementById('venueAnnouncement').classList.toggle('hidden', !hasText);
+      document.getElementById('announcementText').textContent = venueAnnouncementValue;
+      document.getElementById('announcementEditBtn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('announcementAddBtn').classList.toggle('hidden', !isAdmin || hasText);
+    }
+    window.editVenueAnnouncement = async function() {
+      if (!isAdmin) return;
+      const updated = prompt(`編輯 ${activeMonth} 公告（清空即可隱藏）：`,venueAnnouncementValue);
+      if (updated === null) return;
+      try {
+        await window.db.collection('system_config').doc(`announcement_${activeMonth}`).set({text:updated.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
+        venueAnnouncementValue=updated.trim(); renderVenueAnnouncement();
+      } catch(e) { console.error(e); alert('公告儲存失敗，請檢查權限'); }
+    };
+    function renderGlobalNote() {
       const container = document.getElementById('globalNoteContainer');
       const display = document.getElementById('globalNoteDisplay');
       if (!container || !display) return;
