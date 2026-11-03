@@ -62,7 +62,7 @@
     // 原本兩位管理員永遠顯示：不依賴 Firestore 查詢成功才呈現。
     baseAdmins.forEach(email => {
       const data = records && records.get(email);
-      rows.push({email, bootstrap:true, active:true, role:'admin',
+      rows.push({email, bootstrap:true, active:true, role:'superuser',
         notifyReview: data ? data.notifyReview === true : false,
         exists: !!data, known:loaded});
       used.add(email);
@@ -85,7 +85,7 @@
       return `<div class="rounded-xl border border-slate-700 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="min-w-0">
           <div class="font-semibold break-all">${esc(u.email)}</div>
-          <div class="text-xs text-slate-400 mt-1">${u.bootstrap ? '初始管理員 · 永久保留' : (active?'管理員 · 已啟用':'管理員 · 已停用')}</div>
+          <div class="text-xs text-slate-400 mt-1">${u.bootstrap ? '🔒 Superuser · 永久保留（不可刪除、不可降權）' : (active?'管理員 · 已啟用':'管理員 · 已停用')}</div>
         </div>
         <div class="flex flex-wrap items-center gap-2 sm:justify-end">
           <label class="flex items-center gap-1.5 text-xs ${loaded?'':'opacity-60'}">
@@ -191,7 +191,8 @@
       const snap=await window.db.collection('admin_users').get();
       const records=new Map(snap.docs.map(d=> {
         const email=d.id.trim().toLowerCase();
-        return [email,{...d.data(),email}];
+        const data = d.data() || {};
+        return [email,{...data,email,active:data.active !== false}];
       }));
       showRows(records,true);
       $('usersListStatus').textContent='勾選或取消勾選後會立即儲存；新管理員使用相同 Google Email 登入。';
