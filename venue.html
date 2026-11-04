@@ -234,35 +234,6 @@
 
   <!-- 核心主內容區 -->
   <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
-    <!-- ★ B1. 新增右上角頁面操作區 ★ -->
-    <div class="flex items-center justify-end space-x-2.5 mb-1 relative z-10">
-      <a id="venueSignupShortcut" href="signup.html" title="登記場地" aria-label="登記場地" class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm font-bold shadow-sm transition active:scale-95">
-        <span class="mr-1">✏️</span>登記
-      </a>
-      <div class="relative hidden" id="pageAdminMenuContainer">
-        <button id="pageAdminMenuBtn" onclick="togglePageAdminMenu()" title="管理選單" aria-label="管理選單" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95" aria-expanded="false" aria-controls="pageAdminDropdown">
-          ⚙️
-        </button>
-        <div id="pageAdminDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
-          <button onclick="closePageAdminMenu()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-            🔍 查看場地
-          </button>
-          <a href="signup.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">✏️ 登記場地</a>
-          <button onclick="window.openWeeksHolidayModal(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-            📅 休會設定
-          </button>
-          <button onclick="window.openGroupRegistrationStatusModal(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
-            <span>📋 異動審核</span>
-            <span id="pendingBadgeSmall" class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold text-[11px] hidden">0</span>
-          </button>
-          <a href="admin-venues.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-            🗂️ 預設管理
-          </a>
-        </div>
-      </div>
-    </div>
-
-    
     <!-- 第一層：月份雙月切換 + 時段 + 空間 -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-brand-border/60 pb-3">
       
@@ -284,6 +255,8 @@
           </button>
         </div>
 
+        <!-- 空間選擇與頁面操作：同一排，操作在「副堂」最右側 -->
+        <div class="flex items-center gap-2 ml-auto shrink-0">
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
           <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
             ⛪ 本堂
@@ -291,6 +264,32 @@
           <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
             🏠 副堂
           </button>
+        </div>
+        <div class="flex items-center gap-2 relative z-30 shrink-0">
+          <a id="venueSignupShortcut" href="signup.html" title="登記場地" aria-label="登記場地" class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm font-bold shadow-sm transition active:scale-95">
+            <span class="mr-1">✏️</span>登記
+          </a>
+          <div class="relative hidden" id="pageAdminMenuContainer">
+            <button id="pageAdminMenuBtn" onclick="togglePageAdminMenu()" title="管理選單" aria-label="管理選單" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95" aria-expanded="false" aria-controls="pageAdminDropdown">
+              ⚙️
+            </button>
+            <div id="pageAdminDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
+              <button onclick="closePageAdminMenu()" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+                🔍 查看場地
+              </button>
+              <a href="signup.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">✏️ 登記場地</a>
+              <button onclick="window.openWeeksHolidayModal(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+                📅 休會設定
+              </button>
+              <button onclick="window.openGroupRegistrationStatusModal(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition flex items-center justify-between">
+                <span>📋 異動審核</span>
+                <span id="pendingBadgeSmall" class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold text-[11px] hidden">0</span>
+              </button>
+              <a href="admin-venues.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+                🗂️ 預設管理
+              </a>
+            </div>
+          </div>
         </div>
       </div>
 
