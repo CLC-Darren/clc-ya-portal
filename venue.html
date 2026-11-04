@@ -201,6 +201,13 @@
     .dark .matrix-table tr.room-divider td {
       border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
     }
+
+    @media (max-width: 374px) {
+      #btnTimeNight, #btnTimeAfternoon, #btnLocChurch, #btnLocAnnex {
+        padding-left: 0.25rem !important;
+        padding-right: 0.25rem !important;
+      }
+    }
   </style>
 
   <script>
@@ -255,8 +262,6 @@
           </button>
         </div>
 
-        <!-- 空間選擇與頁面操作：同一排，操作在「副堂」最右側 -->
-        <div class="flex items-center gap-2 ml-auto shrink-0">
         <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
           <button id="btnLocChurch" onclick="switchLocation('church')" class="px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition">
             ⛪ 本堂
@@ -265,12 +270,13 @@
             🏠 副堂
           </button>
         </div>
-        <div class="flex items-center gap-2 relative z-30 shrink-0">
-          <a id="venueSignupShortcut" href="signup.html" title="登記場地" aria-label="登記場地" class="px-3.5 py-1.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm font-bold shadow-sm transition active:scale-95">
+
+        <div class="flex items-center gap-1 sm:gap-2 ml-auto relative z-30">
+          <a id="venueSignupShortcut" href="signup.html" title="登記場地" aria-label="登記場地" class="px-2 py-1 sm:px-3.5 sm:py-1.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white flex items-center justify-center text-sm font-bold shadow-sm transition active:scale-95">
             <span class="mr-1">✏️</span>登記
           </a>
           <div class="relative hidden" id="pageAdminMenuContainer">
-            <button id="pageAdminMenuBtn" onclick="togglePageAdminMenu()" title="管理選單" aria-label="管理選單" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95" aria-expanded="false" aria-controls="pageAdminDropdown">
+            <button id="pageAdminMenuBtn" onclick="togglePageAdminMenu()" title="管理選單" aria-label="管理選單" class="px-2 py-1 sm:px-3.5 sm:py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95" aria-expanded="false" aria-controls="pageAdminDropdown">
               ⚙️
             </button>
             <div id="pageAdminDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
