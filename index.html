@@ -57,11 +57,6 @@
       -webkit-tap-highlight-color: transparent;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
-    
-    .single-line-btn {
-      white-space: nowrap !important;
-      word-break: keep-all !important;
-    }
   </style>
 
   <!-- 深淺主題預載防閃爍 -->
@@ -94,62 +89,68 @@
   <header id="clc-header"></header>
 
   <!-- 主視覺核心區 -->
-  <main class="max-w-4xl w-full mx-auto px-6 py-12 lg:py-20 flex-1 flex flex-col justify-center items-center text-center">
+  <main class="max-w-4xl w-full mx-auto px-6 py-10 lg:py-16 flex-1 flex flex-col justify-center items-center text-center">
     
-    <div class="max-w-2xl mx-auto w-full space-y-7 lg:space-y-9">
+    <div class="max-w-2xl mx-auto w-full space-y-6 lg:space-y-8">
       
-      <div class="space-y-4 lg:space-y-5">
+      <div class="space-y-3 lg:space-y-4">
         <p class="text-xs lg:text-sm font-bold tracking-[0.3em] text-[#007E8A] dark:text-[#00A3B4] uppercase">
           CLC Young Adult Ministry
         </p>
-        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
           社青小組長控台
         </h1>
-        <p class="text-base lg:text-xl text-slate-600 dark:text-[#8A92A6] font-normal leading-relaxed max-w-lg mx-auto">
+        <p class="text-sm lg:text-base text-slate-600 dark:text-[#8A92A6] font-normal leading-relaxed max-w-lg mx-auto">
           社青小組控制台，敬拜與場地各項工具。
         </p>
       </div>
 
-      <!-- 核心功能區 -->
-      <div class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 w-full max-w-lg mx-auto">
+      <!-- 核心功能區：四個正方形圓角卡片 (2x2 Grid) -->
+      <div class="pt-2 grid grid-cols-2 gap-3.5 sm:gap-5 w-full max-w-md mx-auto">
         
-        <!-- 按鈕 1：週六小組場地 -->
-        <div class="relative w-full">
-          <button id="venueMenuBtn" onclick="document.getElementById('venueDropdown').classList.toggle('hidden')" class="w-full h-full flex items-center justify-center space-x-1.5 sm:space-x-2 px-3 sm:px-6 py-4 sm:py-5 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98] border border-transparent whitespace-nowrap">
-            <span class="text-lg sm:text-xl shrink-0">📅</span>
-            <span class="text-xs sm:text-base lg:text-lg font-bold tracking-tight sm:tracking-wide">週六小組場地</span>
-            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/80 ml-0.5 sm:ml-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-            </svg>
+        <!-- 按鈕 1：週六小組場地 (正方形圓角) -->
+        <div class="relative w-full aspect-square">
+          <button id="venueMenuBtn" onclick="document.getElementById('venueDropdown').classList.toggle('hidden')" class="w-full h-full flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
+            <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">📅</span>
+            <span class="text-sm sm:text-base font-extrabold tracking-tight flex items-center">
+              週六小組場地
+              <svg class="w-3.5 h-3.5 ml-1 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </span>
           </button>
           
-          <div id="venueDropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl z-50 overflow-hidden text-left">
-            <a href="signup.html" class="block px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-base font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition border-b border-slate-100 dark:border-white/5 flex items-center">
+          <!-- 下拉選單 -->
+          <div id="venueDropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl shadow-2xl z-50 overflow-hidden text-left">
+            <a href="signup.html" class="block px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition border-b border-slate-100 dark:border-white/5 flex items-center">
               <span class="mr-2">📝</span><span>場地登記</span>
             </a>
-            <a href="venue.html" class="block px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-base font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition flex items-center">
+            <a href="venue.html" class="block px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition flex items-center">
               <span class="mr-2">🔍</span><span>查看場地</span>
             </a>
           </div>
         </div>
 
-        <!-- 按鈕 2：小組人數登記 -->
-        <a href="form_embed.html" class="w-full h-full flex items-center justify-center space-x-1.5 sm:space-x-2 px-3 sm:px-6 py-4 sm:py-5 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-xl shadow-[#007E8A]/25 transition-all duration-300 active:scale-[0.98] border border-transparent whitespace-nowrap">
-          <span class="text-lg sm:text-xl shrink-0">📝</span>
-          <span class="text-xs sm:text-base lg:text-lg font-bold tracking-tight sm:tracking-wide">小組人數登記</span>
+        <!-- 按鈕 2：小組人數登記 (正方形圓角) -->
+        <a href="form_embed.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
+          <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">📝</span>
+          <span class="text-sm sm:text-base font-extrabold tracking-tight">小組人數登記</span>
         </a>
 
-        <!-- 按鈕 3：詩歌歌詞下載 (跨兩欄寬度) -->
-        <div class="sm:col-span-2">
-          <a href="hymn-lyrics.html" class="w-full flex items-center justify-center space-x-2 px-4 py-4 sm:py-4.5 rounded-2xl bg-gradient-to-r from-[#007E8A] to-[#0f766e] hover:from-[#006C77] hover:to-[#115e59] text-white shadow-xl shadow-[#007E8A]/20 transition-all duration-300 active:scale-[0.98] border border-teal-400/20">
-            <span class="text-xl">🎵</span>
-            <span class="text-sm sm:text-base lg:text-lg font-bold tracking-wide">詩歌歌詞下載 (A3 / A2拼貼)</span>
-          </a>
+        <!-- 按鈕 3：詩歌歌詞下載 (正方形圓角) -->
+        <a href="hymn-lyrics.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
+          <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">🎵</span>
+          <span class="text-sm sm:text-base font-extrabold tracking-tight">詩歌歌詞下載</span>
+        </a>
+
+        <!-- 按鈕 4：虛線正方形圓角 + 號 (預留位置) -->
+        <div class="w-full aspect-square flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#007E8A] dark:hover:border-teal-500/50 bg-slate-50/50 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 hover:text-[#007E8A] dark:hover:text-teal-400 transition-all duration-300 cursor-default select-none">
+          <span class="text-4xl sm:text-5xl font-light leading-none">+</span>
         </div>
 
       </div>
 
-      <div class="pt-2 flex items-center justify-center space-x-6 text-xs lg:text-sm text-slate-500 dark:text-[#8A92A6]">
+      <div class="pt-3 flex items-center justify-center space-x-6 text-xs text-slate-500 dark:text-[#8A92A6]">
         <span>• 彼此關懷</span>
         <span>• 彼此造就</span>
         <span>• 傳福音</span>
