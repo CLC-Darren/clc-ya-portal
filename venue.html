@@ -1162,7 +1162,7 @@
 
                       return `
                         <td class="col-week ${currentCellClass}" ondblclick="handleCellDoubleClick('${v.name}', '${w.date}', '${v.defaultGroup}')" title="${isAdmin && cellOverrides[overrideKey] ? '提示：雙擊滑鼠可一鍵還原預設' : ''}">
-                          <div class="relative group inline-flex items-center px-1 md:px-2 py-1 rounded ${style}">
+                          <div class="relative group inline-flex flex-col items-center px-1 md:px-2 py-1 rounded ${style}">
                             <div class="min-w-0">
                               <div ${isAdmin ? `contenteditable="true" spellcheck="false" onfocus="this.dataset.initialValue=this.innerText.trim()" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
                                    class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
@@ -1175,7 +1175,7 @@
                               onmousedown="event.preventDefault()" onclick="releaseVenueCell(event,this)"
                               aria-label="釋出${window.clcEscapeHtml(v.name)} ${window.clcEscapeHtml(w.date)} 場地為 n/a"
                               title="釋出此週場地為 n/a（不刪除登記）"
-                              class="ml-1 inline-flex items-center justify-center rounded-md w-6 h-6 min-w-6 text-sm font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 focus-visible:ring-2 focus-visible:ring-rose-500"
+                              class="mt-1 inline-flex items-center justify-center rounded w-[18px] h-[18px] min-w-[18px] text-[11px] leading-none font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 focus-visible:ring-2 focus-visible:ring-rose-500"
                               contenteditable="false">✕</button>` : ''}
                           </div>
                         </td>
