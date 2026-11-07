@@ -832,5 +832,134 @@
       });
     });
   </script>
+  
+<script>
+(function () {
+  document.addEventListener('DOMContentLoaded', () => {
+    const panel = document.getElementById('controlPanel');
+    const blocks = panel ? [...panel.querySelectorAll('div')] : [];
+    const sourceBox = blocks.find(e =>
+      e.className.includes('space-y-1.5') &&
+      e.textContent.includes('第一優先') &&
+      e.textContent.includes('第二優先')
+    );
+
+    if (sourceBox) {
+      sourceBox.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <b>🥇 第一優先：</b>
+          <span>教會 Word 歌詞庫</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <b>🥈 第二優先：</b>
+          <a href="https://taiwanbible.com/web/lyrics/"
+             target="_blank" rel="noopener noreferrer">
+            台灣聖經網
+          </a>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <b>🥉 第三優先：</b>
+          <a href="https://sop.org/songs/"
+             target="_blank" rel="noopener noreferrer">
+            讚美之泉
+          </a>
+        </div>`;
+    }
+  });
+
+  window.searchAndFetchLyrics = async function () {
+    const input = document.getElementById('hymnSearchInput');
+    const status = document.getElementById('fetchStatus');
+    const button = document.getElementById('fetchSongBtn');
+    const buttonText = document.getElementById('fetchBtnText');
+    const title = input.value.trim();
+
+    if (!title) {
+      showStatus('請輸入歌名。', 'rose');
+      return;
+    }
+    if (button.disabled) return;
+
+    const names = [
+      '教會 Word 歌詞庫',
+      '台灣聖經網',
+      '讚美之泉'
+    ];
+
+    button.disabled = true;
+    buttonText.textContent = '查詢中...';
+
+    try {
+      for (let i = 0; i < 3; i++) {
+        status.classList.remove('hidden');
+        status.textContent =
+          `⏳ ${i + 1}/3 正在搜尋：${names[i]}`;
+
+        const controller = new AbortController();
+        const timer = setTimeout(
+          () => controller.abort(),
+          i === 0 ? 9000 : 35000
+        );
+
+        try {
+          const url = `/api/hymn-search?source=${i + 1}&title=${encodeURIComponent(title)}`;
+          const res = await fetch(url, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' }
+          });
+
+          const type = res.headers.get('content-type') || '';
+
+          if (!type.includes('application/json')) {
+            throw new Error(
+              '搜尋後端尚未部署：請檢查 _worker.js'
+            );
+          }
+
+          if (!res.ok) {
+            throw new Error(`搜尋服務 HTTP ${res.status}`);
+          }
+
+          const data = await res.json();
+
+          if (
+            data.found &&
+            typeof data.lyrics === 'string' &&
+            data.lyrics.trim()
+          ) {
+            parseRawLyricsIntoSong(title, data.lyrics);
+            renderAll();
+
+            showStatus(
+              `✅ 找到歌詞：${data.source}；請確認歌詞與段落。`,
+              'emerald'
+            );
+
+            input.value = '';
+            return;
+          }
+        } catch (e) {
+          if (e.message.includes('搜尋後端尚未部署')) {
+            throw e;
+          }
+          console.warn(`歌詞來源 ${i + 1} 無法使用`, e);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      showStatus(
+        '三個來源都沒有找到完整歌詞。原有編輯內容已保留，可自行貼上。',
+        'amber'
+      );
+    } catch (e) {
+      showStatus(`⚠️ ${e.message}`, 'rose');
+    } finally {
+      button.disabled = false;
+      buttonText.textContent = '抓取';
+    }
+  };
+})();
+</script>
 </body>
 </html>
