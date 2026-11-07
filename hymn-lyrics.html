@@ -4,7 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>CLC YA | 詩歌歌詞下載</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+  <!-- PWA 與 Favicon 設定 (與 index 完全一致) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CLC YA | 社青小組長控台">
+  <meta name="theme-color" content="#007E8A">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -16,13 +24,19 @@
   <!-- html2pdf.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
+  <!-- Google Fonts: 確保頂部 Logo 與 Header 具備與 index 相同的 Plus Jakarta Sans 幾何現代字型 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"Microsoft JhengHei"', '"微軟正黑體"', '"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+            sheet: ['"Microsoft JhengHei"', '"微軟正黑體"', 'sans-serif'],
           },
           colors: {
             brand: {
@@ -41,13 +55,18 @@
 
   <style>
     html { font-size: 15px; }
+    /* 頂部與全站控制項沿用 index 的 Plus Jakarta Sans 字型，防止 Logo 變形 */
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
-      font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif;
+      font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
     }
 
-    /* 容器與紙張樣式 */
+    #clc-header {
+      font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif !important;
+    }
+
+    /* 容器與紙張樣式 (歌詞區域專用微軟正黑體) */
     .sheet-page {
       background: #ffffff;
       color: #000000;
@@ -58,9 +77,19 @@
       break-after: page;
       box-sizing: border-box;
       font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif;
+      text-align: center; /* 歌詞全部至中 */
     }
 
-    /* A3 直向 (297mm x 420mm，邊距 12.7mm) */
+    /* 1. A4 直向 (210mm x 297mm，邊距 12.7mm) */
+    .sheet-a4-portrait {
+      width: 210mm;
+      min-height: 297mm;
+      max-height: 297mm;
+      padding: 12.7mm;
+      overflow: hidden;
+    }
+
+    /* 2. A3 直向 (297mm x 420mm，邊距 12.7mm) */
     .sheet-a3-portrait {
       width: 297mm;
       min-height: 420mm;
@@ -69,7 +98,7 @@
       overflow: hidden;
     }
 
-    /* A3 橫向 (420mm x 297mm，邊距 上12.7mm 左右下4.1mm 用於A2拼貼) */
+    /* 3. A3 橫向 (420mm x 297mm，邊距 上12.7mm 左右下4.1mm 用於A2拼貼) */
     .sheet-a3-landscape-split {
       width: 420mm;
       min-height: 297mm;
@@ -155,7 +184,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between">
 
-  <!-- 全站共用 Header -->
+  <!-- 全站共用 Header (與 index 完全一致) -->
   <header id="clc-header"></header>
 
   <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1 flex flex-col lg:flex-row gap-5">
@@ -172,15 +201,15 @@
           <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">3 階優先順序</span>
         </div>
 
-        <!-- 優先檢索順序指引 -->
+        <!-- 優先檢索順序指引 (調換：1. christianstudy -> 2. changelifechannel -> 3. 全網) -->
         <div class="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-white/[0.03] p-2.5 rounded-xl border border-slate-200/60 dark:border-white/5">
           <div class="flex items-center justify-between">
-            <span class="font-bold text-rose-500">🥇 第一優先：</span>
-            <a href="https://youtube.com/@changelifechannel" target="_blank" class="text-teal-600 dark:text-teal-400 hover:underline truncate max-w-[210px]">YouTube @changelifechannel</a>
+            <span class="font-bold text-teal-600 dark:text-teal-400">🥇 第一優先：</span>
+            <a href="https://www.christianstudy.com/" target="_blank" class="text-teal-600 dark:text-teal-400 hover:underline truncate max-w-[210px]">christianstudy.com</a>
           </div>
           <div class="flex items-center justify-between">
-            <span class="font-bold text-amber-500">🥈 第二優先：</span>
-            <a href="https://www.christianstudy.com/" target="_blank" class="text-teal-600 dark:text-teal-400 hover:underline truncate max-w-[210px]">christianstudy.com</a>
+            <span class="font-bold text-rose-500">🥈 第二優先：</span>
+            <a href="https://youtube.com/@changelifechannel" target="_blank" class="text-rose-500 hover:underline truncate max-w-[210px]">YouTube @changelifechannel</a>
           </div>
           <div class="flex items-center justify-between">
             <span class="font-bold text-sky-500">🥉 最終備援：</span>
@@ -209,15 +238,20 @@
       <div class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-4">
         
         <div>
-          <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">版面規格 (依參考檔案最佳化)</h3>
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <button id="btnModeA3" onclick="setLayoutFormat('A3')" class="px-3 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition">
-              <span class="text-sm font-black">A3 直向單張</span>
-              <span class="text-[10px] opacity-80">預設最大字體 56pt</span>
+          <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">版面規格選擇 (排版全部置中)</h3>
+          <!-- 3 種版面規格：A4 直向、A3 直向、A2 雙拼 -->
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <button id="btnModeA4" onclick="setLayoutFormat('A4')" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
+              <span class="text-xs sm:text-sm font-black">A4 直向</span>
+              <span class="text-[9px] opacity-80">便攜單張 (38pt)</span>
             </button>
-            <button id="btnModeA2" onclick="setLayoutFormat('A2')" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
-              <span class="text-sm font-black">A2 雙張拼貼版</span>
-              <span class="text-[10px] opacity-80">兩張 A3 橫向 (86pt)</span>
+            <button id="btnModeA3" onclick="setLayoutFormat('A3')" class="px-2 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition">
+              <span class="text-xs sm:text-sm font-black">A3 直向</span>
+              <span class="text-[9px] opacity-80">小組大字 (56pt)</span>
+            </button>
+            <button id="btnModeA2" onclick="setLayoutFormat('A2')" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
+              <span class="text-xs sm:text-sm font-black">A2 雙拼</span>
+              <span class="text-[9px] opacity-80">2張A3橫 (86pt)</span>
             </button>
           </div>
         </div>
@@ -230,7 +264,7 @@
           </div>
 
           <div>
-            <textarea id="songLyricsTextarea" rows="8" oninput="handleTextareaChange(this.value)" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-200 dark:border-brand-border rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#007E8A] leading-relaxed font-mono"></textarea>
+            <textarea id="songLyricsTextarea" rows="8" oninput="handleTextareaChange(this.value)" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-200 dark:border-brand-border rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#007E8A] leading-relaxed font-mono text-center"></textarea>
           </div>
 
           <!-- 字體大小手動調整 -->
@@ -239,7 +273,7 @@
               <span>歌詞字體大小 (版面已自動填滿)</span>
               <span id="fontSizeDisplay">56 pt</span>
             </div>
-            <input type="range" id="fontSizeSlider" min="30" max="100" value="56" oninput="adjustFontSize(this.value)" class="w-full accent-[#007E8A]">
+            <input type="range" id="fontSizeSlider" min="20" max="100" value="56" oninput="adjustFontSize(this.value)" class="w-full accent-[#007E8A]">
           </div>
         </div>
 
@@ -257,19 +291,20 @@
 
     </div>
 
-    <!-- 右側：A3 / A2 預覽區 -->
+    <!-- 右側：A4 / A3 / A2 預覽區 -->
     <div class="flex-1 flex flex-col items-center min-w-0">
       
       <!-- 縮放與提示工具列 (no-print) -->
       <div class="w-full flex items-center justify-between mb-3 px-2 no-print">
         <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
           <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span>即時版面預覽（直接點選文字即可修改）</span>
+          <span>即時版面預覽（文字已全置中，直接點選文字即可修改）</span>
         </div>
         <div class="flex items-center space-x-2 text-xs">
           <span>縮放:</span>
           <select id="previewScaleSelect" onchange="changePreviewScale(this.value)" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1 font-bold">
             <option value="auto">適應寬度</option>
+            <option value="0.55">55%</option>
             <option value="0.45">45%</option>
             <option value="0.35">35%</option>
             <option value="0.25">25%</option>
@@ -280,7 +315,7 @@
       <!-- 預覽容器 (Viewport) -->
       <div id="previewViewport" class="w-full overflow-x-auto overflow-y-visible flex justify-center py-4 bg-slate-200/50 dark:bg-black/40 rounded-2xl border border-slate-300/50 dark:border-brand-border min-h-[600px]">
         <div id="previewCanvas" class="preview-scaler">
-          <!-- 動態注入 A3 直向 / A2 雙張橫向拼貼 -->
+          <!-- 動態注入 A4 直向 / A3 直向 / A2 雙張橫向拼貼 -->
         </div>
       </div>
 
@@ -323,9 +358,10 @@
       ]
     };
 
-    let currentFormat = 'A3'; // 'A3' (直向) 或 'A2' (兩張 A3 橫向拼貼)
-    let currentFontSizeA3 = 56; // pt
-    let currentFontSizeA2 = 86; // pt
+    let currentFormat = 'A3'; // 'A4' (直向) 或 'A3' (直向) 或 'A2' (兩張 A3 橫向拼貼)
+    let currentFontSizeA4 = 38; // pt (A4 直向版面最大值)
+    let currentFontSizeA3 = 56; // pt (A3 直向版面最大值)
+    let currentFontSizeA2 = 86; // pt (A2 雙拼版面最大值)
 
     // =========================================================================
     // 多代理 Fetch 工具（自動容錯與多節點切換）
@@ -363,89 +399,7 @@
     }
 
     // =========================================================================
-    // 步驟 1：第一優先檢索 YouTube Channel: @changelifechannel
-    // =========================================================================
-    async function fetchFromChangeLifeChannel(songTitle) {
-      try {
-        const channelHandle = "changelifechannel";
-        const query = `${songTitle} ${channelHandle}`;
-        
-        // 透過 Invidious 公開節點搜尋
-        const invidiousNodes = [
-          `https://invidious.jing.rocks/api/v1/search?q=${encodeURIComponent(query)}&type=video`,
-          `https://inv.vern.cc/api/v1/search?q=${encodeURIComponent(query)}&type=video`,
-          `https://vid.puffyan.us/api/v1/search?q=${encodeURIComponent(query)}&type=video`
-        ];
-
-        let videoList = [];
-        for (const ep of invidiousNodes) {
-          try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 4000);
-            const res = await fetch(ep, { signal: controller.signal });
-            clearTimeout(timeoutId);
-            if (res.ok) {
-              const items = await res.json();
-              if (Array.isArray(items) && items.length > 0) {
-                videoList = items;
-                break;
-              }
-            }
-          } catch(e) {}
-        }
-
-        // 若 Invidious 節點忙碌，使用代理爬取 YouTube 頻道搜尋頁
-        if (!videoList.length) {
-          const ytSearchUrl = `https://www.youtube.com/@${channelHandle}/search?query=${encodeURIComponent(songTitle)}`;
-          const html = await fetchWithFallbackProxies(ytSearchUrl);
-          if (html) {
-            const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-            if (match && match[1]) {
-              videoList = [{ videoId: match[1], title: songTitle }];
-            }
-          }
-        }
-
-        if (videoList.length > 0) {
-          const targetVideo = videoList[0];
-          const vId = targetVideo.videoId;
-
-          // 取得影片說明欄內容
-          let desc = targetVideo.description || "";
-          if (!desc) {
-            const detailUrl = `https://invidious.jing.rocks/api/v1/videos/${vId}`;
-            const res = await fetch(detailUrl).catch(() => null);
-            if (res && res.ok) {
-              const dData = await res.json();
-              desc = dData.description || "";
-            }
-          }
-
-          if (!desc) {
-            const pageHtml = await fetchWithFallbackProxies(`https://www.youtube.com/watch?v=${vId}`);
-            if (pageHtml) {
-              const dMatch = pageHtml.match(/"shortDescription":"(.*?)","isCrawlable"/);
-              if (dMatch) {
-                try { desc = JSON.parse(`"${dMatch[1]}"`); } catch(e) { desc = dMatch[1]; }
-              }
-            }
-          }
-
-          if (desc && desc.length > 40) {
-            const extracted = extractLyricsFromText(desc, songTitle);
-            if (extracted && extracted.length > 30) {
-              return { lyrics: extracted, source: 'YouTube (@changelifechannel)' };
-            }
-          }
-        }
-      } catch (err) {
-        console.warn('YouTube 頻道搜尋異常：', err);
-      }
-      return null;
-    }
-
-    // =========================================================================
-    // 步驟 2：第二優先檢索 christianstudy.com
+    // 第一優先：檢索 christianstudy.com
     // =========================================================================
     async function fetchFromChristianStudy(songTitle) {
       try {
@@ -488,7 +442,86 @@
     }
 
     // =========================================================================
-    // 步驟 3：第三優先全網通用搜尋 (LRCLIB 開放庫 / 敬拜資料庫 / 搜尋引擎)
+    // 第二優先：檢索 YouTube Channel: @changelifechannel
+    // =========================================================================
+    async function fetchFromChangeLifeChannel(songTitle) {
+      try {
+        const channelHandle = "changelifechannel";
+        const query = `${songTitle} ${channelHandle}`;
+        
+        const invidiousNodes = [
+          `https://invidious.jing.rocks/api/v1/search?q=${encodeURIComponent(query)}&type=video`,
+          `https://inv.vern.cc/api/v1/search?q=${encodeURIComponent(query)}&type=video`,
+          `https://vid.puffyan.us/api/v1/search?q=${encodeURIComponent(query)}&type=video`
+        ];
+
+        let videoList = [];
+        for (const ep of invidiousNodes) {
+          try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4000);
+            const res = await fetch(ep, { signal: controller.signal });
+            clearTimeout(timeoutId);
+            if (res.ok) {
+              const items = await res.json();
+              if (Array.isArray(items) && items.length > 0) {
+                videoList = items;
+                break;
+              }
+            }
+          } catch(e) {}
+        }
+
+        if (!videoList.length) {
+          const ytSearchUrl = `https://www.youtube.com/@${channelHandle}/search?query=${encodeURIComponent(songTitle)}`;
+          const html = await fetchWithFallbackProxies(ytSearchUrl);
+          if (html) {
+            const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+            if (match && match[1]) {
+              videoList = [{ videoId: match[1], title: songTitle }];
+            }
+          }
+        }
+
+        if (videoList.length > 0) {
+          const targetVideo = videoList[0];
+          const vId = targetVideo.videoId;
+
+          let desc = targetVideo.description || "";
+          if (!desc) {
+            const detailUrl = `https://invidious.jing.rocks/api/v1/videos/${vId}`;
+            const res = await fetch(detailUrl).catch(() => null);
+            if (res && res.ok) {
+              const dData = await res.json();
+              desc = dData.description || "";
+            }
+          }
+
+          if (!desc) {
+            const pageHtml = await fetchWithFallbackProxies(`https://www.youtube.com/watch?v=${vId}`);
+            if (pageHtml) {
+              const dMatch = pageHtml.match(/"shortDescription":"(.*?)","isCrawlable"/);
+              if (dMatch) {
+                try { desc = JSON.parse(`"${dMatch[1]}"`); } catch(e) { desc = dMatch[1]; }
+              }
+            }
+          }
+
+          if (desc && desc.length > 40) {
+            const extracted = extractLyricsFromText(desc, songTitle);
+            if (extracted && extracted.length > 30) {
+              return { lyrics: extracted, source: 'YouTube (@changelifechannel)' };
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('YouTube 頻道搜尋異常：', err);
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 第三備援：全網通用搜尋 (LRCLIB 開放庫 / 敬拜資料庫 / 搜尋引擎)
     // =========================================================================
     async function fetchFromWebGeneral(songTitle) {
       try {
@@ -533,7 +566,8 @@
         if (ddgHtml) {
           const doc = new DOMParser().parseFromString(ddgHtml, 'text/html');
           const snippets = Array.from(doc.querySelectorAll('.result__snippet')).map(e => e.innerText);
-          const combined = snippets.join('\n');
+          const combined = snippets.join('
+');
           if (combined && combined.length > 50) {
             const extracted = extractLyricsFromText(combined, songTitle);
             if (extracted && extracted.length > 35) {
@@ -550,7 +584,10 @@
     // 文字清洗與歌詞擷取
     function extractLyricsFromText(text, title) {
       if (!text) return "";
-      const lines = text.replace(/\r\n/g, '\n').split('\n')
+      const lines = text.replace(/
+/g, '
+').split('
+')
         .map(l => l.trim())
         .filter(l => l.length > 0 && !l.includes('http') && !l.includes('www.') && !l.includes('訂閱') && !l.includes('版權'));
       
@@ -562,11 +599,12 @@
           break;
         }
       }
-      return lines.slice(startIdx, startIdx + 30).join('\n');
+      return lines.slice(startIdx, startIdx + 30).join('
+');
     }
 
     // =========================================================================
-    // 智慧檢索總流程控制
+    // 智慧檢索總流程控制 (調換後的優先順序)
     // =========================================================================
     async function searchAndFetchLyrics() {
       const input = document.getElementById('hymnSearchInput');
@@ -582,17 +620,17 @@
       statusEl.classList.remove('hidden');
       btnText.innerText = '查詢中...';
 
-      // 階段 1：第一優先 - YouTube 頻道 @changelifechannel
-      statusEl.className = 'text-xs rounded-xl p-2.5 bg-rose-500/10 text-rose-500 border border-rose-500/20';
-      statusEl.innerHTML = `⏳ [1/3] 正在檢索第一優先：YouTube 頻道 (@changelifechannel)...`;
+      // 階段 1：第一優先 - christianstudy.com
+      statusEl.className = 'text-xs rounded-xl p-2.5 bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20';
+      statusEl.innerHTML = `⏳ [1/3] 正在檢索第一優先：christianstudy.com...`;
 
-      let result = await fetchFromChangeLifeChannel(songTitle);
+      let result = await fetchFromChristianStudy(songTitle);
 
-      // 階段 2：第二優先 - christianstudy.com
+      // 階段 2：第二優先 - YouTube 頻道 @changelifechannel
       if (!result) {
-        statusEl.className = 'text-xs rounded-xl p-2.5 bg-amber-500/10 text-amber-500 border border-amber-500/20';
-        statusEl.innerHTML = `⏳ [2/3] YouTube 頻道無相符，正在檢索第二優先：christianstudy.com...`;
-        result = await fetchFromChristianStudy(songTitle);
+        statusEl.className = 'text-xs rounded-xl p-2.5 bg-rose-500/10 text-rose-500 border border-rose-500/20';
+        statusEl.innerHTML = `⏳ [2/3] 華人資訊網無快取，正在檢索第二優先：YouTube (@changelifechannel)...`;
+        result = await fetchFromChangeLifeChannel(songTitle);
       }
 
       // 階段 3：全網通用搜尋
@@ -608,7 +646,13 @@
         parseRawLyricsIntoSong(songTitle, result.lyrics);
       } else {
         showStatus(`⚠️ 搜尋未能自動擷取完整歌詞，已建立【${songTitle}】模板，您可於左側文字框直接貼上！`, 'amber');
-        parseRawLyricsIntoSong(songTitle, `Verse\n在此輸入第一段歌詞\n在祂隱密處何等安穩\n\nChorus\n神是應當稱頌 祂能力已彰顯\n耶穌是全能的神`);
+        parseRawLyricsIntoSong(songTitle, `Verse
+在此輸入第一段歌詞
+在祂隱密處何等安穩
+
+Chorus
+神是應當稱頌 祂能力已彰顯
+耶穌是全能的神`);
       }
 
       input.value = '';
@@ -621,7 +665,10 @@
       if (!cleanTitle.startsWith('【')) cleanTitle = `【${cleanTitle}】`;
       currentSong.title = cleanTitle;
 
-      const lines = text.replace(/\r\n/g, '\n').split('\n').map(l => l.trim());
+      const lines = text.replace(/
+/g, '
+').split('
+').map(l => l.trim());
       const sections = [];
       let curSection = { label: "Verse", lines: [] };
 
@@ -659,26 +706,39 @@
     function addNewCustomSong() {
       const name = prompt('請輸入詩歌歌名：', '新詩歌');
       if (!name) return;
-      parseRawLyricsIntoSong(name, "Verse\n第一行歌詞\n第二行歌詞\n\nChorus\n副歌第一行\n副歌第二行");
+      parseRawLyricsIntoSong(name, "Verse
+第一行歌詞
+第二行歌詞
+
+Chorus
+副歌第一行
+副歌第二行");
       renderAll();
     }
 
     // =========================================================================
-    // 同步文字編輯區
+    // 同步文字編輯區 (全置中)
     // =========================================================================
     function syncTextarea() {
-      let content = currentSong.title + "\n";
+      let content = currentSong.title + "
+";
       currentSong.sections.forEach(sec => {
-        content += sec.label + "\n";
-        sec.lines.forEach(l => { content += l + "\n"; });
-        content += "\n";
+        content += sec.label + "
+";
+        sec.lines.forEach(l => { content += l + "
+"; });
+        content += "
+";
       });
       document.getElementById('songLyricsTextarea').value = content.trim();
       document.getElementById('currentSongTitleBadge').innerText = currentSong.title;
     }
 
     function handleTextareaChange(val) {
-      const lines = val.replace(/\r\n/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
+      const lines = val.replace(/
+/g, '
+').split('
+').map(l => l.trim()).filter(Boolean);
       if (lines.length === 0) return;
 
       currentSong.title = lines[0];
@@ -703,40 +763,42 @@
     }
 
     // =========================================================================
-    // 渲染預覽：A3 直向 vs A2 雙張橫向拼貼
+    // 渲染預覽：A4 直向 vs A3 直向 vs A2 雙張橫向拼貼 (排版全部置中)
     // =========================================================================
     function renderPreview() {
       const canvas = document.getElementById('previewCanvas');
-      if (currentFormat === 'A3') {
+      if (currentFormat === 'A4') {
+        renderA4Portrait(canvas);
+      } else if (currentFormat === 'A3') {
         renderA3Portrait(canvas);
       } else {
         renderA2LandscapeSpread(canvas);
       }
     }
 
-    // 1. A3 直向單張版面 (完全比照 神本為大_A3.docx: Title 72pt, Label 40pt, Lyrics 56pt)
-    function renderA3Portrait(container) {
-      const fs = currentFontSizeA3;
-      const titleFs = Math.round(fs * 1.28);
-      const labelFs = Math.round(fs * 0.71);
+    // 1. A4 直向單張版面 (全部置中，便攜首選，Lyrics 38pt, Title 48pt, Label 28pt)
+    function renderA4Portrait(container) {
+      const fs = currentFontSizeA4;
+      const titleFs = Math.round(fs * 1.26);
+      const labelFs = Math.round(fs * 0.73);
 
       container.innerHTML = `
-        <div id="printArea" class="sheet-page sheet-a3-portrait flex flex-col justify-between">
-          <div>
-            <div class="font-extrabold editable-focus mb-3 tracking-normal" 
-                 style="font-size: ${titleFs}pt; line-height: 1.15;" 
+        <div id="printArea" class="sheet-page sheet-a4-portrait flex flex-col justify-between items-center text-center">
+          <div class="w-full flex flex-col items-center">
+            <div class="font-extrabold editable-focus mb-3 tracking-normal text-center w-full" 
+                 style="font-size: ${titleFs}pt; line-height: 1.18;" 
                  contenteditable="true" 
                  onblur="currentSong.title=this.innerText; syncTextarea();">${currentSong.title}</div>
             
             ${currentSong.sections.map((sec, sIdx) => `
-              <div class="mb-4">
-                <div class="font-extrabold editable-focus mb-1 text-slate-800" 
+              <div class="mb-3 w-full flex flex-col items-center">
+                <div class="font-extrabold editable-focus mb-1 text-slate-800 text-center w-full" 
                      style="font-size: ${labelFs}pt; line-height: 1.2;" 
                      contenteditable="true" 
                      onblur="currentSong.sections[${sIdx}].label=this.innerText; syncTextarea();">${sec.label}</div>
-                <div class="space-y-1">
+                <div class="space-y-1 w-full flex flex-col items-center">
                   ${sec.lines.map((line, lIdx) => `
-                    <div class="font-extrabold editable-focus leading-tight tracking-tight whitespace-nowrap" 
+                    <div class="font-extrabold editable-focus leading-tight tracking-tight whitespace-nowrap text-center w-full" 
                          style="font-size: ${fs}pt; line-height: 1.28;" 
                          contenteditable="true" 
                          onblur="currentSong.sections[${sIdx}].lines[${lIdx}]=this.innerText; syncTextarea();">${line}</div>
@@ -749,7 +811,42 @@
       `;
     }
 
-    // 2. A2 兩張 A3 橫向拼貼 (完全比照 神本為大_A2.docx: Title 100pt, Label 60pt, Lyrics 86pt)
+    // 2. A3 直向單張版面 (完全比照 神本為大_A3.docx: Title 72pt, Label 40pt, Lyrics 56pt，全部置中)
+    function renderA3Portrait(container) {
+      const fs = currentFontSizeA3;
+      const titleFs = Math.round(fs * 1.28);
+      const labelFs = Math.round(fs * 0.71);
+
+      container.innerHTML = `
+        <div id="printArea" class="sheet-page sheet-a3-portrait flex flex-col justify-between items-center text-center">
+          <div class="w-full flex flex-col items-center">
+            <div class="font-extrabold editable-focus mb-3 tracking-normal text-center w-full" 
+                 style="font-size: ${titleFs}pt; line-height: 1.15;" 
+                 contenteditable="true" 
+                 onblur="currentSong.title=this.innerText; syncTextarea();">${currentSong.title}</div>
+            
+            ${currentSong.sections.map((sec, sIdx) => `
+              <div class="mb-4 w-full flex flex-col items-center">
+                <div class="font-extrabold editable-focus mb-1 text-slate-800 text-center w-full" 
+                     style="font-size: ${labelFs}pt; line-height: 1.2;" 
+                     contenteditable="true" 
+                     onblur="currentSong.sections[${sIdx}].label=this.innerText; syncTextarea();">${sec.label}</div>
+                <div class="space-y-1 w-full flex flex-col items-center">
+                  ${sec.lines.map((line, lIdx) => `
+                    <div class="font-extrabold editable-focus leading-tight tracking-tight whitespace-nowrap text-center w-full" 
+                         style="font-size: ${fs}pt; line-height: 1.28;" 
+                         contenteditable="true" 
+                         onblur="currentSong.sections[${sIdx}].lines[${lIdx}]=this.innerText; syncTextarea();">${line}</div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // 3. A2 兩張 A3 橫向拼貼 (完全比照 神本為大_A2.docx: Title 100pt, Label 60pt, Lyrics 86pt，全部置中)
     function renderA2LandscapeSpread(container) {
       const fs = currentFontSizeA2;
       const titleFs = Math.round(fs * 1.16);
@@ -759,45 +856,45 @@
       const part2Sections = currentSong.sections.slice(1);
 
       container.innerHTML = `
-        <div id="printArea" class="space-y-6">
+        <div id="printArea" class="space-y-6 text-center">
           
           <!-- 第 1 張 A3 橫向 (A2 拼貼上半部/左半) -->
-          <div class="sheet-page sheet-a3-landscape-split flex flex-col justify-between">
-            <div>
-              <div class="font-extrabold editable-focus mb-3" 
+          <div class="sheet-page sheet-a3-landscape-split flex flex-col justify-between items-center text-center">
+            <div class="w-full flex flex-col items-center">
+              <div class="font-extrabold editable-focus mb-3 text-center w-full" 
                    style="font-size: ${titleFs}pt; line-height: 1.15;" 
                    contenteditable="true" 
                    onblur="currentSong.title=this.innerText; syncTextarea();">${currentSong.title}</div>
               
-              <div class="font-extrabold editable-focus mb-2 text-slate-800" 
+              <div class="font-extrabold editable-focus mb-2 text-slate-800 text-center w-full" 
                    style="font-size: ${labelFs}pt; line-height: 1.2;" 
                    contenteditable="true">${part1.label}</div>
               
-              <div class="space-y-1">
+              <div class="space-y-1 w-full flex flex-col items-center">
                 ${part1.lines.map((line, lIdx) => `
-                  <div class="font-extrabold editable-focus leading-tight whitespace-nowrap" 
+                  <div class="font-extrabold editable-focus leading-tight whitespace-nowrap text-center w-full" 
                        style="font-size: ${fs}pt; line-height: 1.25;" 
                        contenteditable="true">${line}</div>
                 `).join('')}
               </div>
             </div>
-            <div class="border-t border-dashed border-gray-300 pt-1 text-[10px] text-gray-400 flex justify-between no-print">
+            <div class="border-t border-dashed border-gray-300 pt-1 text-[10px] text-gray-400 flex justify-between w-full no-print">
               <span>【A2 雙張拼貼 - 第 1 張 A3 橫向】下方貼齊線 ➔</span>
               <span>A3 Landscape - Sheet 1 of 2</span>
             </div>
           </div>
 
           <!-- 第 2 張 A3 橫向 (A2 拼貼下半部/右半) -->
-          <div class="sheet-page sheet-a3-landscape-split flex flex-col justify-between">
-            <div>
+          <div class="sheet-page sheet-a3-landscape-split flex flex-col justify-between items-center text-center">
+            <div class="w-full flex flex-col items-center">
               ${part2Sections.map((sec, sIdx) => `
-                <div class="mb-4">
-                  <div class="font-extrabold editable-focus mb-2 text-slate-800" 
+                <div class="mb-4 w-full flex flex-col items-center">
+                  <div class="font-extrabold editable-focus mb-2 text-slate-800 text-center w-full" 
                        style="font-size: ${labelFs}pt; line-height: 1.2;" 
                        contenteditable="true">${sec.label}</div>
-                  <div class="space-y-1">
+                  <div class="space-y-1 w-full flex flex-col items-center">
                     ${sec.lines.map((line, lIdx) => `
-                      <div class="font-extrabold editable-focus leading-tight whitespace-nowrap" 
+                      <div class="font-extrabold editable-focus leading-tight whitespace-nowrap text-center w-full" 
                            style="font-size: ${fs}pt; line-height: 1.25;" 
                            contenteditable="true">${line}</div>
                     `).join('')}
@@ -805,7 +902,7 @@
                 </div>
               `).join('')}
             </div>
-            <div class="border-t border-dashed border-gray-300 pt-1 text-[10px] text-gray-400 flex justify-between no-print">
+            <div class="border-t border-dashed border-gray-300 pt-1 text-[10px] text-gray-400 flex justify-between w-full no-print">
               <span>⬅ 上方接續線【A2 雙張拼貼 - 第 2 張 A3 橫向】</span>
               <span>A3 Landscape - Sheet 2 of 2</span>
             </div>
@@ -817,29 +914,35 @@
 
     function setLayoutFormat(format) {
       currentFormat = format;
+      const btnA4 = document.getElementById('btnModeA4');
       const btnA3 = document.getElementById('btnModeA3');
       const btnA2 = document.getElementById('btnModeA2');
       const slider = document.getElementById('fontSizeSlider');
       const display = document.getElementById('fontSizeDisplay');
 
-      if (format === 'A3') {
-        btnA3.className = "px-3 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition";
-        btnA2.className = "px-3 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition";
-        slider.value = currentFontSizeA3;
-        display.innerText = `${currentFontSizeA3} pt`;
-      } else {
-        btnA2.className = "px-3 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition";
-        btnA3.className = "px-3 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition";
-        slider.value = currentFontSizeA2;
-        display.innerText = `${currentFontSizeA2} pt`;
-      }
+      const activeClass = "px-2 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition";
+      const inactiveClass = "px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition";
+
+      btnA4.className = (format === 'A4') ? activeClass : inactiveClass;
+      btnA3.className = (format === 'A3') ? activeClass : inactiveClass;
+      btnA2.className = (format === 'A2') ? activeClass : inactiveClass;
+
+      let currentVal = currentFontSizeA3;
+      if (format === 'A4') currentVal = currentFontSizeA4;
+      else if (format === 'A2') currentVal = currentFontSizeA2;
+
+      slider.value = currentVal;
+      display.innerText = `${currentVal} pt`;
+
       renderPreview();
       autoFitPreview();
     }
 
     function adjustFontSize(val) {
-      if (currentFormat === 'A3') currentFontSizeA3 = Number(val);
+      if (currentFormat === 'A4') currentFontSizeA4 = Number(val);
+      else if (currentFormat === 'A3') currentFontSizeA3 = Number(val);
       else currentFontSizeA2 = Number(val);
+
       document.getElementById('fontSizeDisplay').innerText = `${val} pt`;
       renderPreview();
     }
@@ -856,15 +959,18 @@
       if (!container || !scaler) return;
 
       const containerWidth = container.clientWidth - 40;
-      const baseWidth = currentFormat === 'A3' ? 1122 : 1587;
+      let baseWidth = 1122; // A3 直向基準寬度
+      if (currentFormat === 'A4') baseWidth = 794; // A4 直向: 210mm ≈ 794px
+      else if (currentFormat === 'A2') baseWidth = 1587; // A3 橫向: 420mm ≈ 1587px
+
       let ratio = containerWidth / baseWidth;
-      if (ratio > 0.55) ratio = 0.55;
+      if (ratio > 0.65) ratio = 0.65;
       if (ratio < 0.2) ratio = 0.2;
       scaler.style.transform = `scale(${ratio.toFixed(2)})`;
     }
 
     // =========================================================================
-    // 列印與 PDF 匯出
+    // 列印與 PDF 匯出 (對應 A4 直向 / A3 直向 / A3 橫向)
     // =========================================================================
     function triggerPrint() {
       let printStyle = document.getElementById('dynamicPrintPageStyle');
@@ -873,7 +979,9 @@
         printStyle.id = 'dynamicPrintPageStyle';
         document.head.appendChild(printStyle);
       }
-      if (currentFormat === 'A3') {
+      if (currentFormat === 'A4') {
+        printStyle.textContent = `@page { size: A4 portrait; margin: 0; }`;
+      } else if (currentFormat === 'A3') {
         printStyle.textContent = `@page { size: A3 portrait; margin: 0; }`;
       } else {
         printStyle.textContent = `@page { size: A3 landscape; margin: 0; }`;
@@ -889,7 +997,9 @@
       btn.innerText = '⏳ 正在產生 PDF...';
       btn.disabled = true;
 
-      const isA3Portrait = (currentFormat === 'A3');
+      const isA4 = (currentFormat === 'A4');
+      const isA3 = (currentFormat === 'A3');
+
       const opt = {
         margin: 0,
         filename: `${currentSong.title.replace(/[【】]/g,'')}_${currentFormat}.pdf`,
@@ -897,8 +1007,8 @@
         html2canvas: { scale: 2, useCORS: true },
         jsPDF: {
           unit: 'mm',
-          format: 'a3',
-          orientation: isA3Portrait ? 'portrait' : 'landscape'
+          format: isA4 ? 'a4' : 'a3',
+          orientation: (isA4 || isA3) ? 'portrait' : 'landscape'
         }
       };
 
