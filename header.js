@@ -30,6 +30,8 @@ window.isAdmin = false;
 window.currentAdminEmail = "";
 window.currentAdminRole = "";
 window.isSuperuser = false;
+window.isViewer = false;
+window.canViewAdmin = false;
 window.configStartDay = 20;
 
 // 在獨立 PWA 視窗內避免視窗標題顯示「網頁 title - App name」兩次。
@@ -210,11 +212,15 @@ function renderHeaderComponent() {
 
 }
 
-function applyAdminState(active, email, notify = true) {
-  window.isAdmin = active;
+function applyAdminState(active, email, notify = true, viewer = false) {
+  // active = 已授權可進入後台；viewer = 唯讀檢視者（可看後台、不可編輯）
+  const viewerOnly = !!(active && viewer);
+  window.isAdmin = !!active && !viewerOnly;
+  window.isViewer = viewerOnly;
+  window.canViewAdmin = !!active;
   window.currentAdminEmail = email;
-  const superuser = active && window.ADMIN_WHITELIST.includes(String(email || '').toLowerCase());
-  window.currentAdminRole = active ? (superuser ? 'superuser' : 'admin') : '';
+  const superuser = window.isAdmin && window.ADMIN_WHITELIST.includes(String(email || '').toLowerCase());
+  window.currentAdminRole = active ? (viewerOnly ? 'viewer' : (superuser ? 'superuser' : 'admin')) : '';
   window.isSuperuser = superuser;
   const icon = document.getElementById('adminBtnIcon');
   const dot = document.getElementById('adminActiveDot');
@@ -223,9 +229,9 @@ function applyAdminState(active, email, notify = true) {
   if (icon && dot) {
     if (active) {
       localStorage.setItem('clc_ya_admin_email', email);
-      icon.innerText = "👑";
+      icon.innerText = viewerOnly ? "👁️" : "👑";
       dot.classList.remove('hidden');
-      if (emailDisp) emailDisp.innerText = email + (superuser ? ' · Superuser' : ' · Admin');
+      if (emailDisp) emailDisp.innerText = email + (viewerOnly ? ' · Viewer（唯讀）' : (superuser ? ' · Superuser' : ' · Admin'));
     } else {
       localStorage.removeItem('clc_ya_admin_email');
       icon.innerText = "🔐";
@@ -237,7 +243,7 @@ function applyAdminState(active, email, notify = true) {
 
   if (notify) {
     window.dispatchEvent(new CustomEvent('clc-admin-changed', {
-      detail: { isAdmin: active, email: email }
+      detail: { isAdmin: window.isAdmin, isViewer: window.isViewer, canView: !!active, email: email }
     }));
   }
 }
@@ -249,8 +255,21 @@ window.clcIsAuthorizedAdmin = async function(user) {
   if (window.ADMIN_WHITELIST.includes(email)) return true;
   try {
     const snap = await window.db.collection('admin_users').doc(email).get();
-    return snap.exists && snap.data().role === 'admin' && snap.data().active !== false && (!snap.data().email || snap.data().email === email);
+    return snap.exists && (snap.data().role === 'admin' || snap.data().role === 'viewer') && snap.data().active !== false && (!snap.data().email || snap.data().email === email);
   } catch(err) { console.warn('管理員權限讀取失敗',err); return false; }
+};
+// 回傳 'admin'（可編輯）、'viewer'（唯讀）或 null（無權限）。
+window.clcGetAdminRole = async function(user) {
+  if (!user || !user.email || !user.emailVerified) return null;
+  const email = user.email.toLowerCase().trim();
+  if (window.ADMIN_WHITELIST.includes(email)) return 'admin';
+  try {
+    const snap = await window.db.collection('admin_users').doc(email).get();
+    if (!snap.exists) return null;
+    const d = snap.data();
+    if (d.active === false || (d.email && d.email !== email)) return null;
+    return (d.role === 'admin' || d.role === 'viewer') ? d.role : null;
+  } catch(err) { console.warn('管理員權限讀取失敗', err); return null; }
 };
 let clcAdminPermissionUnsubscribe = null;
 window.auth.onAuthStateChanged(user => {
@@ -273,8 +292,8 @@ window.auth.onAuthStateChanged(user => {
   clcAdminPermissionUnsubscribe = window.db.collection('admin_users').doc(email).onSnapshot(snap => {
     if (window.auth.currentUser?.uid !== user.uid) return;
     const data = snap.exists ? snap.data() : null;
-    const allowed = !!(data && data.role === 'admin' && data.active !== false && (!data.email || data.email === email));
-    applyAdminState(allowed, allowed ? email : '');
+    const allowed = !!(data && (data.role === 'admin' || data.role === 'viewer') && data.active !== false && (!data.email || data.email === email));
+    applyAdminState(allowed, allowed ? email : '', true, allowed && data.role === 'viewer');
   }, err => {
     console.warn('無法驗證管理員權限：', err);
     if (window.auth.currentUser?.uid === user.uid) applyAdminState(false, '');
@@ -282,7 +301,7 @@ window.auth.onAuthStateChanged(user => {
 });
 
 function toggleAdminDropdown() {
-  if (window.isAdmin) {
+  if (window.isAdmin || window.isViewer) {
     const dropdown = document.getElementById('adminDropdown');
     if (dropdown) dropdown.classList.toggle('hidden');
   } else {
@@ -296,10 +315,11 @@ async function triggerAdminLogin() {
     const result = await window.auth.signInWithPopup(provider);
     const email = result.user.email.toLowerCase();
 
-    if (await window.clcIsAuthorizedAdmin(result.user)) {
-      applyAdminState(true, email);
+    const loginRole = await window.clcGetAdminRole(result.user);
+    if (loginRole) {
+      applyAdminState(true, email, true, loginRole === 'viewer');
       await result.user.getIdToken(true);
-      alert(`歡迎回來，管理員 ${result.user.displayName || email}！`);
+      alert(loginRole === 'viewer' ? `歡迎，${result.user.displayName || email}！目前為唯讀檢視權限。` : `歡迎回來，管理員 ${result.user.displayName || email}！`);
     } else {
       await window.auth.signOut();
       applyAdminState(false, "");
@@ -355,6 +375,7 @@ function closeGlobalSettings() {
 }
 
 async function saveGlobalSettings() {
+  if (!window.isAdmin) { alert('唯讀權限無法修改設定。'); return; }
   const input = document.getElementById('startDayInput');
   const val = parseInt(input.value, 10);
   if (isNaN(val) || val < 1 || val > 31) {
@@ -399,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.triggerHolidaySettings = function() {
   const dropdown = document.getElementById('adminDropdown');
   if (dropdown) dropdown.classList.add('hidden');
-  if (!window.isAdmin) {
+  if (!window.isAdmin && !window.isViewer) {
     alert('請先使用管理員帳號登入。');
     return;
   }
@@ -505,13 +526,13 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
 
         <!-- 底部 -->
         <div class="px-5 py-3 border-t border-slate-200 dark:border-brand-border flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-white/5">
-          <label class="flex items-center space-x-2 font-bold cursor-pointer text-slate-800 dark:text-slate-200 text-[11px]">
+          <label id="selectAllLabel" class="flex items-center space-x-2 font-bold cursor-pointer text-slate-800 dark:text-slate-200 text-[11px]">
             <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAllStatus(this)" class="w-4 h-4 text-[#007E8A] rounded focus:ring-0">
             <span>全選未核准</span>
           </label>
           <div class="flex items-center space-x-2">
             <button onclick="closeGroupRegistrationStatusModal()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold transition">關閉</button>
-            <button onclick="batchApproveGlobalSelected()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold transition shadow-md">批次核准已選</button>
+            <button id="batchApproveBtn" onclick="batchApproveGlobalSelected()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-bold transition shadow-md">批次核准已選</button>
           </div>
         </div>
 
@@ -530,6 +551,8 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
   currentStatusMonth = targetMonthOverride || (now.getDate() >= 20 ? nextMonthStr : curMonthStr);
 
   renderStatusMonthTabs(curMonthStr, nextMonthStr);
+  // 唯讀檢視者：隱藏核准相關操作
+  ['selectAllLabel','batchApproveBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = window.isAdmin ? '' : 'none'; });
   modal.classList.remove('hidden');
   await loadStatusDataForMonth(currentStatusMonth);
 };
@@ -690,7 +713,7 @@ function renderStatusList(keyword = "") {
       card.className = `p-3 rounded-xl border ${isApproved ? 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10' : 'bg-amber-500/10 border-amber-500/30'} flex items-start justify-between gap-2.5 transition`;
       card.innerHTML = `
         <div class="flex items-start space-x-2.5 w-full">
-          <input type="checkbox" value="${r.fullGroupId}" ${isApproved ? 'disabled' : ''} class="global-review-checkbox mt-0.5 w-4 h-4 text-[#007E8A] rounded focus:ring-0 shrink-0">
+          <input type="checkbox" value="${r.fullGroupId}" ${(isApproved || !window.isAdmin) ? 'disabled' : ''} class="global-review-checkbox mt-0.5 w-4 h-4 text-[#007E8A] rounded focus:ring-0 shrink-0">
           <div class="flex-1 min-w-0">
             <div class="flex items-center space-x-2 flex-wrap gap-y-1">
               <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${r.fullGroupId}</span>
@@ -711,7 +734,7 @@ function renderStatusList(keyword = "") {
             <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded font-bold ${isApproved ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-500 border border-rose-500/20'}">
               ${isApproved ? '已核准' : '調動待審'}
             </span>
-            <button type="button" class="mt-2 text-[10px] font-bold text-rose-500 underline" data-delete-booking="${r.doc.id}">刪除登記</button>
+            ${window.isAdmin ? `<button type="button" class="mt-2 text-[10px] font-bold text-rose-500 underline" data-delete-booking="${r.doc.id}">刪除登記</button>` : ''}
           </div>
         </div>
       `;
@@ -796,6 +819,7 @@ window.toggleSelectAllStatus = function(masterCheckbox) {
 };
 
 window.batchApproveGlobalSelected = async function() {
+  if (!window.isAdmin) { alert('唯讀權限無法核准。'); return; }
   const selected = Array.from(document.querySelectorAll('.global-review-checkbox:checked')).map(cb => cb.value);
   if (selected.length === 0) {
     alert("請先勾選需核准的小組！");

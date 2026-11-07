@@ -444,7 +444,7 @@
 
       <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
         <button onclick="toggleWeeksHolidayModal(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
-        <button onclick="saveWeeksHolidayConfig()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">確認儲存並同步</button>
+        <button id="saveWeeksBtn" onclick="saveWeeksHolidayConfig()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">確認儲存並同步</button>
       </div>
     </div>
   </div>
@@ -472,7 +472,7 @@
   
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=clc-20261103-adminnav-pwa-final1"></script>
+  <script src="header.js?v=20261107-viewer-role"></script>
 
   <script>
     const BROTHER_GROUPS = [
@@ -695,7 +695,7 @@
     let hasProcessedOpenHoliday = false;
     let holidayWeeksReady = false;
     function maybeOpenHolidayFromLink() {
-      if (!isAdmin || !holidayWeeksReady || hasProcessedOpenHoliday) return;
+      if ((!isAdmin && !window.isViewer) || !holidayWeeksReady || hasProcessedOpenHoliday) return;
       if (new URLSearchParams(window.location.search).get('openHoliday') !== '1') return;
       if (typeof window.openWeeksHolidayModal !== 'function') return;
       hasProcessedOpenHoliday = true;
@@ -716,12 +716,12 @@
       renderVenueAnnouncement();
       
       // 已授權管理員從選單登記；一般使用者仍保留頁面右上角登記捷徑。
-      document.getElementById('venueSignupShortcut')?.classList.toggle('hidden', isAdmin);
+      document.getElementById('venueSignupShortcut')?.classList.toggle('hidden', (e.detail.canView ?? isAdmin));
       // ★ 同步右上角管理選單顯示狀態
       const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
       if (pageAdminMenuContainer) {
-        pageAdminMenuContainer.classList.toggle('hidden', !isAdmin);
-        if (!isAdmin) closePageAdminMenu();
+        pageAdminMenuContainer.classList.toggle('hidden', !(e.detail.canView ?? isAdmin));
+        if (!(e.detail.canView ?? isAdmin)) closePageAdminMenu();
       }
       
       // Firebase 週次資料與管理員權限均完成後才開啟跨頁休會設定。
@@ -732,7 +732,7 @@
 
     // 初始載入若已在 admin-changed 之前驗證完，確保介面同步
     window.addEventListener('DOMContentLoaded', () => {
-      if (window.isAdmin) {
+      if (window.isAdmin || window.isViewer) {
         document.getElementById('venueSignupShortcut')?.classList.add('hidden');
         const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
         if (pageAdminMenuContainer) pageAdminMenuContainer.classList.remove('hidden');
@@ -1200,6 +1200,11 @@
       const events = GOOGLE_CALENDAR_EVENTS[activeMonth] || ["此月份無大型衝突活動，週六下午與晚上聚會正常"];
       calBox.innerHTML = events.map(ev => `<div class="py-0.5">• ${ev}</div>`).join('');
 
+      // 唯讀檢視者：只能查看，不能修改或儲存
+      const holidayReadOnly = !window.isAdmin;
+      container.querySelectorAll('input').forEach(el => el.disabled = holidayReadOnly);
+      const fetchBtnEl = document.getElementById('fetchWebBtn'); if (fetchBtnEl) fetchBtnEl.disabled = holidayReadOnly;
+      const saveWeeksBtnEl = document.getElementById('saveWeeksBtn'); if (saveWeeksBtnEl) saveWeeksBtnEl.style.display = holidayReadOnly ? 'none' : '';
       toggleWeeksHolidayModal(true);
     };
 
@@ -1294,6 +1299,7 @@
     }
 
     async function saveWeeksHolidayConfig() {
+      if (!window.isAdmin) { alert('唯讀權限無法修改。'); return; }
       const currentWeeks = JSON.parse(JSON.stringify(getActiveMonthWeeks()));
       currentWeeks.forEach((w, i) => {
         const isPaused = document.getElementById(`pauseWeekCheck_${i}`).checked;

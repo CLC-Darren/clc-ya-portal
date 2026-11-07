@@ -23,26 +23,35 @@ service cloud.firestore {
       return isOriginalAdmin() || isNewAdmin();
     }
 
+    // 唯讀檢視者：可讀取後台資料，但沒有任何寫入權限。
+    function isViewer() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.token.email)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.role == 'viewer' &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.active == true;
+    }
+
     // 新增：管理員名單與個別審核 Email 設定。
     match /admin_users/{email} {
       // 未列入管理員名單的使用者可讀取自己那份授權文件，以完成登入判斷；
       // 整份名單僅授權管理員可讀。
-      allow get: if isAdmin() ||
+      allow get: if isAdmin() || isViewer() ||
         (request.auth != null &&
          request.auth.token.email_verified == true &&
          request.auth.token.email == email);
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isViewer();
 
       // 管理員可新增帳號、啟停帳號、修改 notifyReview；不允許修改成其他角色。
       // 原本兩位管理員不可停用。
       allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly(['role', 'active', 'notifyReview', 'updatedAt']) &&
         request.resource.data.keys().hasAll(['role', 'active', 'notifyReview']) &&
-        request.resource.data.role == 'admin' &&
+        request.resource.data.role in ['admin', 'viewer'] &&
         request.resource.data.active is bool &&
         request.resource.data.notifyReview is bool &&
         ( !(email in ['darren710404@gmail.com', 'darren.lin@twclc.org']) ||
-          request.resource.data.active == true );
+          (request.resource.data.active == true && request.resource.data.role == 'admin') );
 
       allow delete: if isAdmin() &&
         !(email in ['darren710404@gmail.com', 'darren.lin@twclc.org']);

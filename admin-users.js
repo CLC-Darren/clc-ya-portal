@@ -6,13 +6,14 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const baseAdmins = (window.ADMIN_WHITELIST || []).map(x => String(x).trim().toLowerCase());
   let busy = false;
+  let canEdit = false; // 只有 admin 可編輯；viewer 為唯讀
   let reviewLinkOpened = false;
 
   // 寄信改由 Firestore queue + Google Apps Script 處理。
   // 不直接從瀏覽器呼叫 GAS Web App，避免跨域、權限及公開寄信端點問題。
   async function queueTestEmail(recipient, statusElement) {
     const signedIn = window.auth && window.auth.currentUser;
-    if (!signedIn || !await allowed()) throw new Error('請先登入管理員。');
+    if (!signedIn || !canEdit) throw new Error('唯讀權限無法寄送測試信。');
     const requestedBy = String(signedIn.email || '').trim(); // 與 Firebase Auth token 原值一致以通過 Rules 驗證
     const ref = await window.db.collection('mail_jobs').add({
       type: 'test',
@@ -78,22 +79,23 @@
 
   function showRows(records, loaded) {
     const rows = baseRows(records, loaded);
+    const editable = loaded && canEdit;
     $('usersCount').textContent = `${rows.length} 位管理員`;
     $('usersList').innerHTML = rows.map(u => {
       const active = u.bootstrap || u.active === true;
-      const notice = !u.known ? '無法讀取' : (!active ? '帳號停用・不寄信' : (u.notifyReview ? '接收 Email' : '不接收 Email'));
+      const notice = !u.known ? '無法讀取' : (u.role === 'viewer' ? '檢視者・不寄信' : !active ? '帳號停用・不寄信' : (u.notifyReview ? '接收 Email' : '不接收 Email'));
       return `<div class="rounded-xl border border-slate-700 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="min-w-0">
           <div class="font-semibold break-all">${esc(u.email)}</div>
-          <div class="text-xs text-slate-400 mt-1">${u.bootstrap ? '🔒 Superuser · 永久保留（不可刪除、不可降權）' : (active?'管理員 · 已啟用':'管理員 · 已停用')}</div>
+          <div class="text-xs text-slate-400 mt-1">${u.bootstrap ? '🔒 Superuser · 永久保留（不可刪除、不可降權）' : ((u.role==='viewer'?'檢視者（唯讀）':'管理員')+(active?' · 已啟用':' · 已停用'))}</div>
         </div>
         <div class="flex flex-wrap items-center gap-2 sm:justify-end">
-          <label class="flex items-center gap-1.5 text-xs ${loaded?'':'opacity-60'}">
-            <input type="checkbox" data-notify="${esc(u.email)}" ${u.known && u.notifyReview?'checked':''} ${loaded?'':'disabled'} aria-label="${esc(u.email)} 接收每日 09:00 審核摘要">接收審核 Email
+          <label class="flex items-center gap-1.5 text-xs ${editable && u.role!=='viewer'?'':'opacity-60'}">
+            <input type="checkbox" data-notify="${esc(u.email)}" ${u.known && u.notifyReview && u.role!=='viewer'?'checked':''} ${editable && u.role!=='viewer'?'':'disabled'} aria-label="${esc(u.email)} 接收每日 09:00 審核摘要">接收審核 Email
           </label>
           <span class="text-[11px] ${u.known?(u.notifyReview?'text-emerald-400':'text-slate-400'):'text-amber-400'}">${notice}</span>
-          <button type="button" class="rounded-md px-2.5 py-1.5 border border-teal-700 text-xs text-teal-300 hover:bg-teal-500/10 disabled:opacity-40" data-test-recipient="${esc(u.email)}" ${loaded && active?'':'disabled'} title="寄送測試信給 ${esc(u.email)}">✉️ 測試寄信</button>
-          ${u.bootstrap?'':`<button type="button" class="rounded-md px-2.5 py-1.5 border border-slate-600 text-xs ${active?'text-rose-400':'text-emerald-400'}" data-toggle="${esc(u.email)}" ${loaded?'':'disabled'}>${active?'停用':'啟用'}</button><button type="button" class="rounded-md px-2.5 py-1.5 border border-rose-700/70 text-xs text-rose-400 hover:bg-rose-500/10" data-delete="${esc(u.email)}" ${loaded?'':'disabled'} title="永久移除 ${esc(u.email)} 的管理員權限">刪除</button>`}
+          <button type="button" class="rounded-md px-2.5 py-1.5 border border-teal-700 text-xs text-teal-300 hover:bg-teal-500/10 disabled:opacity-40" data-test-recipient="${esc(u.email)}" ${editable && active && u.role!=='viewer'?'':'disabled'} title="寄送測試信給 ${esc(u.email)}">✉️ 測試寄信</button>
+          ${u.bootstrap?'':`<button type="button" class="rounded-md px-2.5 py-1.5 border border-slate-600 text-xs text-teal-300" data-role="${esc(u.email)}" ${editable?'':'disabled'}>${u.role==='viewer'?'改為管理員':'改為檢視者'}</button><button type="button" class="rounded-md px-2.5 py-1.5 border border-slate-600 text-xs ${active?'text-rose-400':'text-emerald-400'}" data-toggle="${esc(u.email)}" ${editable?'':'disabled'}>${active?'停用':'啟用'}</button><button type="button" class="rounded-md px-2.5 py-1.5 border border-rose-700/70 text-xs text-rose-400 hover:bg-rose-500/10" data-delete="${esc(u.email)}" ${editable?'':'disabled'} title="永久移除 ${esc(u.email)} 的管理員權限">刪除</button>`}
         </div>
       </div>`;
     }).join('');
@@ -157,6 +159,23 @@
         await render();
       }finally{busy=false;}
     }));
+    // 變更權限等級（管理員 <-> 檢視者）；檢視者一律不接收審核信（信中連結具核准權限）。
+    $('usersList').querySelectorAll('[data-role]').forEach(el=>el.addEventListener('click',async()=>{
+      if(busy||!canEdit)return;
+      const row=rows.find(r=>r.email===el.dataset.role);
+      if(!row||row.bootstrap)return;
+      const next=row.role==='viewer'?'admin':'viewer';
+      if(!confirm(`確定將「${row.email}」改為${next==='viewer'?'檢視者（唯讀）':'管理員（可編輯）'}？`))return;
+      busy=true;el.disabled=true;
+      try{
+        const data={role:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+        if(next==='viewer') data.notifyReview=false;
+        await window.db.collection('admin_users').doc(row.email).update(data);
+        await render();
+        $('usersListStatus').textContent='權限等級已更新，對方需重新整理以同步畫面。';
+      }catch(e){alert('權限等級更新失敗：'+e.message);await render();}
+      finally{busy=false;}
+    }));
     $('usersList').querySelectorAll('[data-toggle]').forEach(el=>el.addEventListener('click',async()=>{
       if(busy)return;
       const row=rows.find(r=>r.email===el.dataset.toggle);
@@ -176,7 +195,9 @@
   }
 
   async function render() {
-    if(!await allowed()) {
+    const roleNow = (window.auth && window.auth.currentUser) ? await window.clcGetAdminRole(window.auth.currentUser) : null;
+    canEdit = roleNow === 'admin';
+    if(!roleNow) {
       $('access').classList.remove('hidden');
       $('access').textContent='請先從右上角使用已授權的 Google 管理員帳號登入。';
       $('mainPanel').classList.add('hidden');
@@ -184,6 +205,8 @@
     }
     $('access').classList.add('hidden');
     $('mainPanel').classList.remove('hidden');
+    $('addForm').classList.toggle('hidden', !canEdit);
+    $('viewerNote').classList.toggle('hidden', canEdit);
     // 即使 Firestore 權限尚未開放，也要先顯示原本的管理員。
     showRows(null,false);
     $('usersListStatus').textContent='正在讀取 Firestore 管理員及收信設定…';
@@ -206,7 +229,7 @@
   document.addEventListener('DOMContentLoaded',()=>{
     $('addForm').addEventListener('submit',async event=>{
       event.preventDefault();
-      if(busy || !await allowed())return;
+      if(busy || !canEdit)return;
       const input=$('newEmail');
       const email=input.value.trim().toLowerCase();
       if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)){alert('請輸入有效的 Google 帳號 Email。');return;}
@@ -216,13 +239,15 @@
         const ref=window.db.collection('admin_users').doc(email);
         const old=await ref.get();
         if(old.exists){alert('管理員已存在，請在下方名單啟用或調整寄信設定。');return;}
-        await ref.set({role:'admin',active:true,notifyReview:$('newNotify').checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        const newRole=$('newRole').value==='viewer'?'viewer':'admin';
+        await ref.set({role:newRole,active:true,notifyReview:newRole==='admin'&&$('newNotify').checked,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
         input.value='';
         await render();
         alert('管理員已新增：'+email+'\n對方可使用此 Google 帳號登入。請確認 Firestore 規則也允許動態管理員編輯現有資料。');
       }catch(e){alert('新增失敗：'+e.message+'\n請先更新 Firestore Security Rules。');await render();}
       finally{busy=false;}
     });
+    $('newRole').addEventListener('change',()=>{const v=$('newRole').value==='viewer';$('newNotify').disabled=v;if(v)$('newNotify').checked=false;});
     window.addEventListener('clc-admin-changed',render);
     render();
   });
