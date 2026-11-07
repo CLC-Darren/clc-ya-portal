@@ -64,7 +64,9 @@
 
     #clc-header {
       font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif !important;
+      font-size: 16px; /* 首頁 Header 使用 16px/19px 的字級基準 */
     }
+    @media (min-width: 1024px) { #clc-header { font-size: 19px; } }
 
     /* 容器與紙張樣式 (歌詞區域專用微軟正黑體) */
     .sheet-page {
@@ -137,7 +139,9 @@
         margin: 0 !important;
         padding: 0 !important;
       }
-      #clc-header, #controlPanel, footer, .no-print {
+      #clc-header, #controlPanel, footer, .no-print,
+      #globalSettingsModal, #globalStatusModal, #globalRegistrationStatusModal,
+      body > .fixed {
         display: none !important;
       }
       #previewViewport {
@@ -156,6 +160,7 @@
         page-break-after: always !important;
         break-after: page !important;
       }
+      .sheet-page:last-child { page-break-after: auto !important; break-after: auto !important; }
     }
   </style>
 
@@ -364,300 +369,77 @@
     let currentFontSizeA2 = 86; // pt (A2 雙拼版面最大值)
 
     // =========================================================================
-    // 多代理 Fetch 工具（自動容錯與多節點切換）
+    // 三階段歌詞查詢：改用本站 Cloudflare Pages Function，避免第三方 CORS 代理失效。
+    // 來源順序與原畫面一致：ChristianStudy → ChangeLife YouTube → LRCLIB。
     // =========================================================================
-    async function fetchWithFallbackProxies(targetUrl) {
-      const proxies = [
-        url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
-        url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
-        url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
-      ];
-
-      for (let i = 0; i < proxies.length; i++) {
-        try {
-          const proxyUrl = proxies[i](targetUrl);
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 6500);
-
-          const res = await fetch(proxyUrl, { signal: controller.signal });
-          clearTimeout(timeoutId);
-
-          if (!res.ok) continue;
-
-          if (i === 0) {
-            const data = await res.json();
-            if (data && data.contents) return data.contents;
-          } else {
-            const text = await res.text();
-            if (text && text.length > 40) return text;
-          }
-        } catch (e) {
-          continue;
-        }
-      }
-      return null;
-    }
-
-    // =========================================================================
-    // 第一優先：檢索 christianstudy.com
-    // =========================================================================
-    async function fetchFromChristianStudy(songTitle) {
+    async function fetchSongSource(songTitle, source) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), source === 1 ? 45000 : 20000);
       try {
-        const searchUrl = `https://www.christianstudy.com/cgi-bin/search.cgi?q=${encodeURIComponent(songTitle)}`;
-        const html = await fetchWithFallbackProxies(searchUrl);
-        if (!html) return null;
-
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        const links = Array.from(doc.querySelectorAll('a')).filter(a => {
-          const t = a.innerText || "";
-          const h = a.getAttribute('href') || "";
-          return (t.includes(songTitle) || h.includes('lyrics') || h.includes('data'));
-        });
-
-        if (links.length > 0) {
-          let detailUrl = links[0].getAttribute('href');
-          if (!detailUrl.startsWith('http')) {
-            detailUrl = new URL(detailUrl, 'https://www.christianstudy.com').href;
-          }
-
-          const detailHtml = await fetchWithFallbackProxies(detailUrl);
-          if (detailHtml) {
-            const detailDoc = new DOMParser().parseFromString(detailHtml, 'text/html');
-            detailDoc.querySelectorAll('script, style, nav, header, footer').forEach(e => e.remove());
-            const pre = detailDoc.querySelector('pre') || detailDoc.querySelector('.lyrics') || detailDoc.querySelector('blockquote');
-            if (pre && pre.innerText.trim().length > 30) {
-              return { lyrics: pre.innerText.trim(), source: 'christianstudy.com' };
-            }
-            const bodyText = detailDoc.body.innerText;
-            const extracted = extractLyricsFromText(bodyText, songTitle);
-            if (extracted && extracted.length > 30) {
-              return { lyrics: extracted, source: 'christianstudy.com' };
-            }
-          }
+        const url = `/api/hymn-search?source=${source}&title=${encodeURIComponent(songTitle)}`;
+        const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+        if (res.status === 404 || res.headers.get('content-type')?.includes('text/html')) {
+          throw new Error('找不到歌詞搜尋後端，請一併上傳 _worker.js 至 GitHub 專案根目錄。');
         }
-      } catch (err) {
-        console.warn('christianstudy.com 搜尋異常：', err);
+        if (!res.ok) throw new Error(`來源查詢暫時失敗 (HTTP ${res.status})`);
+        const data = await res.json();
+        return data.found && typeof data.lyrics === 'string' && data.lyrics.trim().length > 20 ? data : null;
+      } finally {
+        clearTimeout(timeoutId);
       }
-      return null;
     }
 
-    // =========================================================================
-    // 第二優先：檢索 YouTube Channel: @changelifechannel
-    // =========================================================================
-    async function fetchFromChangeLifeChannel(songTitle) {
-      try {
-        const channelHandle = "changelifechannel";
-        const query = `${songTitle} ${channelHandle}`;
-        
-        const invidiousNodes = [
-          `https://invidious.jing.rocks/api/v1/search?q=${encodeURIComponent(query)}&type=video`,
-          `https://inv.vern.cc/api/v1/search?q=${encodeURIComponent(query)}&type=video`,
-          `https://vid.puffyan.us/api/v1/search?q=${encodeURIComponent(query)}&type=video`
-        ];
+    async function fetchFromChristianStudy(songTitle) { return fetchSongSource(songTitle, 1); }
+    async function fetchFromChangeLifeChannel(songTitle) { return fetchSongSource(songTitle, 2); }
+    async function fetchFromWebGeneral(songTitle) { return fetchSongSource(songTitle, 3); }
 
-        let videoList = [];
-        for (const ep of invidiousNodes) {
-          try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 4000);
-            const res = await fetch(ep, { signal: controller.signal });
-            clearTimeout(timeoutId);
-            if (res.ok) {
-              const items = await res.json();
-              if (Array.isArray(items) && items.length > 0) {
-                videoList = items;
-                break;
-              }
-            }
-          } catch(e) {}
-        }
-
-        if (!videoList.length) {
-          const ytSearchUrl = `https://www.youtube.com/@${channelHandle}/search?query=${encodeURIComponent(songTitle)}`;
-          const html = await fetchWithFallbackProxies(ytSearchUrl);
-          if (html) {
-            const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-            if (match && match[1]) {
-              videoList = [{ videoId: match[1], title: songTitle }];
-            }
-          }
-        }
-
-        if (videoList.length > 0) {
-          const targetVideo = videoList[0];
-          const vId = targetVideo.videoId;
-
-          let desc = targetVideo.description || "";
-          if (!desc) {
-            const detailUrl = `https://invidious.jing.rocks/api/v1/videos/${vId}`;
-            const res = await fetch(detailUrl).catch(() => null);
-            if (res && res.ok) {
-              const dData = await res.json();
-              desc = dData.description || "";
-            }
-          }
-
-          if (!desc) {
-            const pageHtml = await fetchWithFallbackProxies(`https://www.youtube.com/watch?v=${vId}`);
-            if (pageHtml) {
-              const dMatch = pageHtml.match(/"shortDescription":"(.*?)","isCrawlable"/);
-              if (dMatch) {
-                try { desc = JSON.parse(`"${dMatch[1]}"`); } catch(e) { desc = dMatch[1]; }
-              }
-            }
-          }
-
-          if (desc && desc.length > 40) {
-            const extracted = extractLyricsFromText(desc, songTitle);
-            if (extracted && extracted.length > 30) {
-              return { lyrics: extracted, source: 'YouTube (@changelifechannel)' };
-            }
-          }
-        }
-      } catch (err) {
-        console.warn('YouTube 頻道搜尋異常：', err);
-      }
-      return null;
-    }
-
-    // =========================================================================
-    // 第三備援：全網通用搜尋 (LRCLIB 開放庫 / 敬拜資料庫 / 搜尋引擎)
-    // =========================================================================
-    async function fetchFromWebGeneral(songTitle) {
-      try {
-        // 途徑 A: LRCLIB 公開歌詞 API
-        try {
-          const lrclibUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(songTitle)}`;
-          const lRes = await fetch(lrclibUrl, { signal: AbortSignal.timeout(4000) });
-          if (lRes.ok) {
-            const lData = await lRes.json();
-            if (Array.isArray(lData) && lData.length > 0) {
-              const matched = lData.find(item => item.plainLyrics && item.plainLyrics.length > 30);
-              if (matched) {
-                return { lyrics: matched.plainLyrics, source: '全網歌詞資料庫 (LRCLIB)' };
-              }
-            }
-          }
-        } catch(e) {}
-
-        // 途徑 B: 敬拜詩歌專屬網站
-        const hymnSites = [
-          `https://cnbbooks.com/search?keyword=${encodeURIComponent(songTitle)}`,
-          `https://www.churchinmarlboro.org/hymns/search.php?keyword=${encodeURIComponent(songTitle)}`
-        ];
-
-        for (const site of hymnSites) {
-          const html = await fetchWithFallbackProxies(site);
-          if (html && html.includes(songTitle)) {
-            const doc = new DOMParser().parseFromString(html, 'text/html');
-            const pTags = Array.from(doc.querySelectorAll('p, pre, .content, .lyrics-body'));
-            for (const p of pTags) {
-              const txt = p.innerText.trim();
-              if (txt.length > 40 && (txt.includes('神') || txt.includes('主') || txt.includes('你') || txt.includes('愛') || txt.includes('讚美'))) {
-                return { lyrics: txt, source: '網路敬拜詩歌資料庫' };
-              }
-            }
-          }
-        }
-
-        // 途徑 C: DuckDuckGo 搜尋引擎摘要備援
-        const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(songTitle + ' 歌詞 敬拜詩歌')}`;
-        const ddgHtml = await fetchWithFallbackProxies(ddgUrl);
-        if (ddgHtml) {
-          const doc = new DOMParser().parseFromString(ddgHtml, 'text/html');
-          const snippets = Array.from(doc.querySelectorAll('.result__snippet')).map(e => e.innerText);
-          const combined = snippets.join('
-');
-          if (combined && combined.length > 50) {
-            const extracted = extractLyricsFromText(combined, songTitle);
-            if (extracted && extracted.length > 35) {
-              return { lyrics: extracted, source: '全網搜尋引擎備援' };
-            }
-          }
-        }
-      } catch (err) {
-        console.warn('全網搜尋異常：', err);
-      }
-      return null;
-    }
-
-    // 文字清洗與歌詞擷取
-    function extractLyricsFromText(text, title) {
-      if (!text) return "";
-      const lines = text.replace(/
-/g, '
-').split('
-')
-        .map(l => l.trim())
-        .filter(l => l.length > 0 && !l.includes('http') && !l.includes('www.') && !l.includes('訂閱') && !l.includes('版權'));
-      
-      let startIdx = 0;
-      for (let i = 0; i < lines.length; i++) {
-        const lower = lines[i].toLowerCase();
-        if (lines[i].includes(title) || lower.includes('verse') || lower.includes('chorus') || lines[i].includes('主歌') || lines[i].includes('副歌')) {
-          startIdx = i;
-          break;
-        }
-      }
-      return lines.slice(startIdx, startIdx + 30).join('
-');
-    }
-
-    // =========================================================================
-    // 智慧檢索總流程控制 (調換後的優先順序)
-    // =========================================================================
     async function searchAndFetchLyrics() {
       const input = document.getElementById('hymnSearchInput');
       const songTitle = input.value.trim();
       const statusEl = document.getElementById('fetchStatus');
+      const btn = document.getElementById('fetchSongBtn');
       const btnText = document.getElementById('fetchBtnText');
-
-      if (!songTitle) {
-        showStatus('請先輸入詩歌名稱！', 'rose');
-        return;
-      }
-
-      statusEl.classList.remove('hidden');
+      if (!songTitle) { showStatus('請先輸入詩歌名稱！', 'rose'); return; }
+      if (btn.disabled) return;
+      btn.disabled = true;
       btnText.innerText = '查詢中...';
-
-      // 階段 1：第一優先 - christianstudy.com
-      statusEl.className = 'text-xs rounded-xl p-2.5 bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20';
-      statusEl.innerHTML = `⏳ [1/3] 正在檢索第一優先：christianstudy.com...`;
-
-      let result = await fetchFromChristianStudy(songTitle);
-
-      // 階段 2：第二優先 - YouTube 頻道 @changelifechannel
-      if (!result) {
-        statusEl.className = 'text-xs rounded-xl p-2.5 bg-rose-500/10 text-rose-500 border border-rose-500/20';
-        statusEl.innerHTML = `⏳ [2/3] 華人資訊網無快取，正在檢索第二優先：YouTube (@changelifechannel)...`;
-        result = await fetchFromChangeLifeChannel(songTitle);
+      try {
+        let result = null;
+        const steps = [
+          ['christianstudy.com', fetchFromChristianStudy],
+          ['YouTube (@changelifechannel)', fetchFromChangeLifeChannel],
+          ['全網歌詞資料庫', fetchFromWebGeneral]
+        ];
+        for (let i = 0; i < steps.length && !result; i++) {
+          statusEl.classList.remove('hidden');
+          statusEl.className = 'text-xs rounded-xl p-2.5 border border-teal-500/20 bg-teal-500/10 text-teal-600 dark:text-teal-400';
+          statusEl.textContent = `⏳ [${i + 1}/3] 正在檢索：${steps[i][0]}...`;
+          try {
+            result = await steps[i][1](songTitle);
+          } catch (err) {
+            // 未部署 Function 應立即提示，不要假裝「全部來源都無歌詞」。
+            if (/找不到歌詞搜尋後端/.test(err.message || '')) throw err;
+            console.warn(`來源 ${i + 1} 查詢失敗：`, err);
+          }
+        }
+        if (result) {
+          parseRawLyricsIntoSong(songTitle, result.lyrics);
+          renderAll();
+          showStatus(`✅ 成功抓取！來源：${result.source}。請確認歌詞版本與使用授權。`, 'emerald');
+          input.value = '';
+        } else {
+          // 不再用其他歌曲的範例文字冒充抓取結果。
+          showStatus(`⚠️ 三個來源都未找到可辨識的完整歌詞。請核對歌名，或在左側文字框自行貼上【${songTitle}】歌詞。`, 'amber');
+          parseRawLyricsIntoSong(songTitle, 'Verse\n請在此貼上正確歌詞');
+          renderAll();
+        }
+      } catch (err) {
+        console.error('歌詞搜尋功能：', err);
+        showStatus(`⚠️ ${err.message || '搜尋失敗'}。原有歌詞不受影響。`, 'rose');
+      } finally {
+        btn.disabled = false;
+        btnText.innerText = '抓取';
       }
-
-      // 階段 3：全網通用搜尋
-      if (!result) {
-        statusEl.className = 'text-xs rounded-xl p-2.5 bg-sky-500/10 text-sky-500 border border-sky-500/20';
-        statusEl.innerHTML = `⏳ [3/3] 指定網站無快取，正在全網搜尋敬拜歌詞資料庫...`;
-        result = await fetchFromWebGeneral(songTitle);
-      }
-
-      // 結果處理
-      if (result && result.lyrics && result.lyrics.length > 20) {
-        showStatus(`✅ 成功抓取！來源：${result.source}`, 'emerald');
-        parseRawLyricsIntoSong(songTitle, result.lyrics);
-      } else {
-        showStatus(`⚠️ 搜尋未能自動擷取完整歌詞，已建立【${songTitle}】模板，您可於左側文字框直接貼上！`, 'amber');
-        parseRawLyricsIntoSong(songTitle, `Verse
-在此輸入第一段歌詞
-在祂隱密處何等安穩
-
-Chorus
-神是應當稱頌 祂能力已彰顯
-耶穌是全能的神`);
-      }
-
-      input.value = '';
-      btnText.innerText = '抓取';
-      renderAll();
     }
 
     function parseRawLyricsIntoSong(title, text) {
@@ -665,10 +447,7 @@ Chorus
       if (!cleanTitle.startsWith('【')) cleanTitle = `【${cleanTitle}】`;
       currentSong.title = cleanTitle;
 
-      const lines = text.replace(/
-/g, '
-').split('
-').map(l => l.trim());
+      const lines = text.replace(/\r\n?/g, '\n').split('\n').map(l => l.trim());
       const sections = [];
       let curSection = { label: "Verse", lines: [] };
 
@@ -706,13 +485,7 @@ Chorus
     function addNewCustomSong() {
       const name = prompt('請輸入詩歌歌名：', '新詩歌');
       if (!name) return;
-      parseRawLyricsIntoSong(name, "Verse
-第一行歌詞
-第二行歌詞
-
-Chorus
-副歌第一行
-副歌第二行");
+      parseRawLyricsIntoSong(name, "Verse\n第一行歌詞\n第二行歌詞\n\nChorus\n副歌第一行\n副歌第二行");
       renderAll();
     }
 
@@ -720,25 +493,18 @@ Chorus
     // 同步文字編輯區 (全置中)
     // =========================================================================
     function syncTextarea() {
-      let content = currentSong.title + "
-";
+      let content = currentSong.title + "\n";
       currentSong.sections.forEach(sec => {
-        content += sec.label + "
-";
-        sec.lines.forEach(l => { content += l + "
-"; });
-        content += "
-";
+        content += sec.label + "\n";
+        sec.lines.forEach(l => { content += l + "\n"; });
+        content += "\n";
       });
       document.getElementById('songLyricsTextarea').value = content.trim();
       document.getElementById('currentSongTitleBadge').innerText = currentSong.title;
     }
 
     function handleTextareaChange(val) {
-      const lines = val.replace(/
-/g, '
-').split('
-').map(l => l.trim()).filter(Boolean);
+      const lines = val.replace(/\r\n?/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
       if (lines.length === 0) return;
 
       currentSong.title = lines[0];
@@ -760,6 +526,10 @@ Chorus
       currentSong.sections = sections;
       document.getElementById('currentSongTitleBadge').innerText = currentSong.title;
       renderPreview();
+    }
+
+    function escapeSongText(text) {
+      return String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
     // =========================================================================
@@ -788,20 +558,20 @@ Chorus
             <div class="font-extrabold editable-focus mb-3 tracking-normal text-center w-full" 
                  style="font-size: ${titleFs}pt; line-height: 1.18;" 
                  contenteditable="true" 
-                 onblur="currentSong.title=this.innerText; syncTextarea();">${currentSong.title}</div>
+                 onblur="currentSong.title=this.innerText; syncTextarea();">${escapeSongText(currentSong.title)}</div>
             
             ${currentSong.sections.map((sec, sIdx) => `
               <div class="mb-3 w-full flex flex-col items-center">
                 <div class="font-extrabold editable-focus mb-1 text-slate-800 text-center w-full" 
                      style="font-size: ${labelFs}pt; line-height: 1.2;" 
                      contenteditable="true" 
-                     onblur="currentSong.sections[${sIdx}].label=this.innerText; syncTextarea();">${sec.label}</div>
+                     onblur="currentSong.sections[${sIdx}].label=this.innerText; syncTextarea();">${escapeSongText(sec.label)}</div>
                 <div class="space-y-1 w-full flex flex-col items-center">
                   ${sec.lines.map((line, lIdx) => `
                     <div class="font-extrabold editable-focus leading-tight tracking-tight whitespace-nowrap text-center w-full" 
                          style="font-size: ${fs}pt; line-height: 1.28;" 
                          contenteditable="true" 
-                         onblur="currentSong.sections[${sIdx}].lines[${lIdx}]=this.innerText; syncTextarea();">${line}</div>
+                         onblur="currentSong.sections[${sIdx}].lines[${lIdx}]=this.innerText; syncTextarea();">${escapeSongText(line)}</div>
                   `).join('')}
                 </div>
               </div>
@@ -823,20 +593,20 @@ Chorus
             <div class="font-extrabold editable-focus mb-3 tracking-normal text-center w-full" 
                  style="font-size: ${titleFs}pt; line-height: 1.15;" 
                  contenteditable="true" 
-                 onblur="currentSong.title=this.innerText; syncTextarea();">${currentSong.title}</div>
+                 onblur="currentSong.title=this.innerText; syncTextarea();">${escapeSongText(currentSong.title)}</div>
             
             ${currentSong.sections.map((sec, sIdx) => `
               <div class="mb-4 w-full flex flex-col items-center">
                 <div class="font-extrabold editable-focus mb-1 text-slate-800 text-center w-full" 
                      style="font-size: ${labelFs}pt; line-height: 1.2;" 
                      contenteditable="true" 
-                     onblur="currentSong.sections[${sIdx}].label=this.innerText; syncTextarea();">${sec.label}</div>
+                     onblur="currentSong.sections[${sIdx}].label=this.innerText; syncTextarea();">${escapeSongText(sec.label)}</div>
                 <div class="space-y-1 w-full flex flex-col items-center">
                   ${sec.lines.map((line, lIdx) => `
                     <div class="font-extrabold editable-focus leading-tight tracking-tight whitespace-nowrap text-center w-full" 
                          style="font-size: ${fs}pt; line-height: 1.28;" 
                          contenteditable="true" 
-                         onblur="currentSong.sections[${sIdx}].lines[${lIdx}]=this.innerText; syncTextarea();">${line}</div>
+                         onblur="currentSong.sections[${sIdx}].lines[${lIdx}]=this.innerText; syncTextarea();">${escapeSongText(line)}</div>
                   `).join('')}
                 </div>
               </div>
@@ -864,17 +634,17 @@ Chorus
               <div class="font-extrabold editable-focus mb-3 text-center w-full" 
                    style="font-size: ${titleFs}pt; line-height: 1.15;" 
                    contenteditable="true" 
-                   onblur="currentSong.title=this.innerText; syncTextarea();">${currentSong.title}</div>
+                   onblur="currentSong.title=this.innerText; syncTextarea();">${escapeSongText(currentSong.title)}</div>
               
               <div class="font-extrabold editable-focus mb-2 text-slate-800 text-center w-full" 
                    style="font-size: ${labelFs}pt; line-height: 1.2;" 
-                   contenteditable="true">${part1.label}</div>
+                   contenteditable="true" onblur="currentSong.sections[0].label=this.innerText; syncTextarea();">${escapeSongText(part1.label)}</div>
               
               <div class="space-y-1 w-full flex flex-col items-center">
                 ${part1.lines.map((line, lIdx) => `
                   <div class="font-extrabold editable-focus leading-tight whitespace-nowrap text-center w-full" 
                        style="font-size: ${fs}pt; line-height: 1.25;" 
-                       contenteditable="true">${line}</div>
+                       contenteditable="true" onblur="currentSong.sections[0].lines[${lIdx}]=this.innerText; syncTextarea();">${escapeSongText(line)}</div>
                 `).join('')}
               </div>
             </div>
@@ -891,12 +661,12 @@ Chorus
                 <div class="mb-4 w-full flex flex-col items-center">
                   <div class="font-extrabold editable-focus mb-2 text-slate-800 text-center w-full" 
                        style="font-size: ${labelFs}pt; line-height: 1.2;" 
-                       contenteditable="true">${sec.label}</div>
+                       contenteditable="true" onblur="currentSong.sections[${sIdx + 1}].label=this.innerText; syncTextarea();">${escapeSongText(sec.label)}</div>
                   <div class="space-y-1 w-full flex flex-col items-center">
                     ${sec.lines.map((line, lIdx) => `
                       <div class="font-extrabold editable-focus leading-tight whitespace-nowrap text-center w-full" 
                            style="font-size: ${fs}pt; line-height: 1.25;" 
-                           contenteditable="true">${line}</div>
+                           contenteditable="true" onblur="currentSong.sections[${sIdx + 1}].lines[${lIdx}]=this.innerText; syncTextarea();">${escapeSongText(line)}</div>
                     `).join('')}
                   </div>
                 </div>
@@ -989,38 +759,62 @@ Chorus
       window.print();
     }
 
-    function exportToPdfFile() {
+    async function exportToPdfFile() {
       const element = document.getElementById('printArea');
       const btn = document.getElementById('btnDownloadPdf');
       if (!element) return;
-
+      if (typeof html2pdf !== 'function') {
+        alert('PDF 套件尚未載入，請改用「一鍵列印」並選擇另存為 PDF。');
+        return;
+      }
+      const originalText = btn.innerText;
       btn.innerText = '⏳ 正在產生 PDF...';
       btn.disabled = true;
-
-      const isA4 = (currentFormat === 'A4');
-      const isA3 = (currentFormat === 'A3');
-
+      const pageEls = currentFormat === 'A2' ? Array.from(element.querySelectorAll('.sheet-page')) : [element];
+      const size = currentFormat === 'A4' ? [210, 297] : currentFormat === 'A3' ? [297, 420] : [420, 297];
+      const orientation = currentFormat === 'A2' ? 'landscape' : 'portrait';
       const opt = {
         margin: 0,
-        filename: `${currentSong.title.replace(/[【】]/g,'')}_${currentFormat}.pdf`,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: {
-          unit: 'mm',
-          format: isA4 ? 'a4' : 'a3',
-          orientation: (isA4 || isA3) ? 'portrait' : 'landscape'
-        }
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: size, orientation },
+        pagebreak: { mode: [] }
       };
-
-      html2pdf().set(opt).from(element).save().then(() => {
-        btn.innerText = '📥 直接下載 PDF';
+      try {
+        // 只取實際紙張，不把兩張紙之間的預覽空隙一起輸出。
+        const pdfPages = [];
+        for (const original of pageEls) {
+          const clone = original.cloneNode(true);
+          clone.removeAttribute('id');
+          clone.style.margin = '0';
+          clone.style.boxShadow = 'none';
+          clone.style.breakAfter = 'auto';
+          clone.style.pageBreakAfter = 'auto';
+          clone.querySelectorAll('.no-print').forEach(el => el.remove());
+          pdfPages.push(clone);
+        }
+        let pdf = null;
+        for (let i = 0; i < pdfPages.length; i++) {
+          const worker = html2pdf().set(opt).from(pdfPages[i]);
+          if (i === 0) {
+            pdf = await worker.toPdf().get('pdf');
+            // CSS 的 subpixel rounding 偶爾會產生溢出的空白尾頁。
+            while (pdf.getNumberOfPages() > 1) pdf.deletePage(pdf.getNumberOfPages());
+          } else {
+            const canvas = await worker.toCanvas().get('canvas');
+            const img = canvas.toDataURL('image/jpeg', 0.98);
+            pdf.addPage(size, orientation.charAt(0));
+            pdf.addImage(img, 'JPEG', 0, 0, size[0], size[1]);
+          }
+        }
+        pdf.save(`${currentSong.title.replace(/[【】\/:*?"<>|]/g, '')}_${currentFormat}.pdf`);
+      } catch (err) {
+        console.error('PDF 匯出錯誤：', err);
+        alert('匯出失敗，請點選「一鍵列印」並於印表機選單選擇「另存為 PDF」。');
+      } finally {
+        btn.innerText = originalText;
         btn.disabled = false;
-      }).catch(err => {
-        console.error(err);
-        alert('匯出失敗，請直接點選「🖨️ 一鍵列印」並於印表機選單選擇「另存為 PDF」。');
-        btn.innerText = '📥 直接下載 PDF';
-        btn.disabled = false;
-      });
+      }
     }
 
     function renderAll() {
