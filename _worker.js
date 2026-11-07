@@ -291,8 +291,22 @@ function prepareIndex(index) {
 }
 
 async function suggestSongs(q, env, request) {
-  const index = await assetJson('/lyrics-db/index.json', env, request);
-  if (index?.schema_version !== 1 || !Array.isArray(index.songs)) return [];
+  let index = await assetJson('/lyrics-db/index.json', env, request);
+  if (index?.schema_version !== 1 || !Array.isArray(index.songs)) {
+    // 舊匯入流程只產生 catalog.json 時仍可依歌名 / 英文文字提供建議；
+    // 拼音與同音比對要等新版 Actions 產生 index.json / pinyin-map.json 才會啟用。
+    const catalog = await readCatalog(env, request);
+    if (!catalog) return [];
+    const grouped = new Map();
+    for (const song of catalog.songs) {
+      if (song.active === false || !good(song.lyrics)) continue;
+      const k = norm(song.title);
+      if (!grouped.has(k) || (song.preferred === true && grouped.get(k).preferred !== true)) grouped.set(k, song);
+    }
+    index = {schema_version: 1, songs: [...grouped.values()].map(song => ({
+      i: song.id, n: [song.title, ...(song.aliases || [])], c: song.category || '', p: []
+    }))};
+  }
   const ctx = await pinyinContext(env, request);
   const query = buildQuery(q, ctx);
   if (!query.text && !query.exact.length) return [];
@@ -383,6 +397,7 @@ async function library(title, env, request) {
 
   return song ? {
     found: true,
+    title: song.title,
     lyrics: song.lyrics,
     source: '教會 Word 歌詞庫'
   } : null;
@@ -518,6 +533,19 @@ export default {
 
     if (isBlockedPath(url.pathname)) {
       return new Response('Not found', { status: 404 });
+    }
+
+    if (url.pathname === '/api/hymn-health') {
+      const catalog = await readCatalog(env, request);
+      const idx = await assetJson('/lyrics-db/index.json', env, request);
+      const py = await assetJson('/lyrics-db/pinyin-map.json', env, request);
+      return response({
+        ok: !!catalog,
+        catalogCount: catalog?.songs?.length || 0,
+        suggestionsReady: Array.isArray(idx?.songs),
+        pinyinReady: !!py?.map,
+        message: catalog ? '教會歌詞庫已載入' : '歌詞庫尚未部署：請先執行 import-lyrics Actions'
+      }, catalog ? 200 : 503);
     }
 
     if (url.pathname === '/api/hymn-suggest') {

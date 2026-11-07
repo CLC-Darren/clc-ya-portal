@@ -715,7 +715,7 @@ function renderStatusList(keyword = "") {
       const r = item.data;
       const isApproved = r.doc.approved === true;
       const card = document.createElement('div');
-      card.className = `p-3 rounded-xl border ${isApproved ? 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10' : 'bg-amber-500/10 border-amber-500/30'} flex items-start justify-between gap-2.5 transition`;
+      card.className = `p-3 rounded-xl border ${isApproved ? 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10' : 'bg-amber-500/10 border-amber-500/30'} flex flex-col items-stretch gap-2.5 transition`;
       card.innerHTML = `
         <div class="flex items-start space-x-2.5 w-full">
           <input type="checkbox" value="${window.clcEscapeHtml(r.fullGroupId)}" ${(isApproved || !window.isAdmin) ? 'disabled' : ''} class="global-review-checkbox mt-0.5 w-4 h-4 text-[#007E8A] rounded focus:ring-0 shrink-0">
@@ -739,10 +739,13 @@ function renderStatusList(keyword = "") {
             <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded font-bold ${isApproved ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-500 border border-rose-500/20'}">
               ${isApproved ? '已核准' : '調動待審'}
             </span>
+            ${window.isAdmin ? `<button type="button" class="mt-2 text-[11px] font-bold text-[#007E8A] dark:text-teal-300 underline" data-edit-weeks="${window.clcEscapeHtml(r.doc.id)}">編輯週次</button>` : ''}
             ${window.isAdmin ? `<button type="button" class="mt-2 text-[10px] font-bold text-rose-500 underline" data-delete-booking="${window.clcEscapeHtml(r.doc.id)}">刪除登記</button>` : ''}
           </div>
         </div>
       `;
+      const editBtn = card.querySelector('[data-edit-weeks]');
+      if (editBtn) editBtn.addEventListener('click', () => window.openBookingWeekEditor(r.doc.id, r.fullGroupId, card));
       const deleteBtn = card.querySelector('[data-delete-booking]');
       if(deleteBtn) deleteBtn.addEventListener('click',()=>window.deleteBookingToUnregistered(r.doc.id,r.fullGroupId));
       container.appendChild(card);
@@ -761,6 +764,119 @@ function renderStatusList(keyword = "") {
     }
   });
 }
+
+// 管理員可直接編輯已核准／自動核准的休會週次，不需先「取消核准」或刪除登記。
+// 只更新正式 venue_bookings.weeks；其他資訊（包括小組名冊、場地與備註）維持不變。
+window.openBookingWeekEditor = function(docId, groupId, card) {
+  if (!window.isAdmin || !window.auth?.currentUser) {
+    alert('只有管理員可以編輯週次。');
+    return;
+  }
+  const old = card.querySelector('[data-week-editor]');
+  if (old) { old.remove(); return; }
+  const record = cachedStatusData.registered.find(x => x.doc.id === docId);
+  if (!record) { alert('找不到這筆登記，請重新開啟名冊。'); return; }
+  const originalWeeks = record.doc.weeks || {};
+  const [yy, mm] = currentStatusMonth.split('-').map(Number);
+  const dates = [];
+  for (let d = 1; d <= new Date(yy, mm, 0).getDate(); d++) {
+    if (new Date(yy, mm - 1, d).getDay() === 6) {
+      dates.push(`${String(mm).padStart(2, '0')}/${String(d).padStart(2, '0')}`);
+    }
+  }
+  for (const d of Object.keys(originalWeeks)) {
+    if (!dates.includes(d)) dates.push(d);
+  }
+  dates.sort((a,b) => {
+    const d = s => Number(s.split('/')[0])*100 + Number(s.split('/')[1]);
+    return d(a)-d(b);
+  });
+  const esc = window.clcEscapeHtml;
+  const editor = document.createElement('form');
+  editor.dataset.weekEditor = '1';
+  editor.className = 'w-full rounded-xl border border-teal-500/30 bg-teal-500/5 p-3 mt-1 space-y-2';
+  editor.innerHTML = `
+    <div class="font-bold text-xs text-slate-800 dark:text-slate-100">編輯 ${esc(groupId)} 週次</div>
+    <div class="text-[11px] text-slate-500 dark:text-slate-400">可修改已自動核准的休會；儲存後會直接更新正式登記及場地總表。</div>
+    ${dates.map(d => {
+      const value = String(originalWeeks[d] || '正常聚會');
+      const mode = value === '小組休會' || value === '休會' ? 'pause'
+        : value === '正常聚會' || value === '正常' ? 'normal'
+        : value === '未申請' || value === '不申請' ? 'none' : 'custom';
+      return `<div class="flex flex-wrap items-center gap-2" data-week-row data-date="${esc(d)}">
+        <label class="w-20 text-[11px] font-bold text-slate-600 dark:text-slate-300">${esc(d)}(六)</label>
+        <select data-week-mode class="rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-[#161924] px-2 py-1.5 text-xs flex-1 min-w-32">
+          <option value="normal" ${mode==='normal'?'selected':''}>正常聚會</option>
+          <option value="pause" ${mode==='pause'?'selected':''}>小組休會（釋出場地）</option>
+          <option value="none" ${mode==='none'?'selected':''}>未申請</option>
+          <option value="custom" ${mode==='custom'?'selected':''}>其他異動（自訂）</option>
+        </select>
+        <input data-week-custom type="text" maxlength="250" value="${esc(mode==='custom'?value:'')}"
+          class="${mode==='custom'?'':'hidden'} w-full sm:flex-1 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-[#161924] px-2 py-1.5 text-xs"
+          placeholder="異動內容" aria-label="${esc(d)} 自訂異動內容">
+      </div>`;
+    }).join('')}
+    <div class="flex gap-2 justify-end pt-1">
+      <button type="button" data-cancel class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-600">取消</button>
+      <button type="submit" data-save class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#007E8A] text-white">儲存週次</button>
+    </div>`;
+  card.appendChild(editor);
+  editor.querySelector('[data-cancel]').addEventListener('click', () => editor.remove());
+  editor.querySelectorAll('[data-week-row]').forEach(row => {
+    const mode = row.querySelector('[data-week-mode]');
+    const custom = row.querySelector('[data-week-custom]');
+    mode.addEventListener('change', () => custom.classList.toggle('hidden', mode.value !== 'custom'));
+  });
+  editor.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!window.isAdmin || !window.auth?.currentUser) return;
+    const updated = {...originalWeeks};
+    for (const row of editor.querySelectorAll('[data-week-row]')) {
+      const date = row.dataset.date;
+      const mode = row.querySelector('[data-week-mode]').value;
+      const custom = row.querySelector('[data-week-custom]').value.trim();
+      if (mode === 'custom' && !custom) {
+        alert(`請填寫 ${date} 的異動內容。`);
+        row.querySelector('[data-week-custom]').focus();
+        return;
+      }
+      updated[date] = mode==='pause' ? '小組休會'
+        : mode==='normal' ? '正常聚會'
+        : mode==='none' ? '未申請' : custom;
+    }
+    const save = editor.querySelector('[data-save]');
+    save.disabled = true;
+    save.textContent = '儲存中…';
+    try {
+      const ref = window.db.collection('venue_bookings').doc(docId);
+      const snapshot = await ref.get();
+      if (!snapshot.exists) throw Error('登記紀錄已被刪除，請重新整理。');
+      if (JSON.stringify(snapshot.data().weeks || {}) !== JSON.stringify(originalWeeks)) {
+        alert('這筆登記已由其他人更新，請重新載入後再編輯。');
+        await loadStatusDataForMonth(currentStatusMonth);
+        return;
+      }
+      const all = Object.values(updated);
+      const hasChanges = all.some(x => x !== '正常聚會' && x !== '未申請') || !!String(snapshot.data().note || '').trim();
+      await ref.update({
+        weeks: updated,
+        hasChanges,
+        approved: true, // 管理員親自編輯即視為核准，包含原先的自動核准休會。
+        approvedVia: 'admin-manual-edit',
+        approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await loadStatusDataForMonth(currentStatusMonth);
+      if (typeof window.fetchMatrixData === 'function') await window.fetchMatrixData();
+    } catch (err) {
+      console.error('管理員修改週次失敗', err);
+      alert('修改失敗：' + (err.message || '請確認管理員權限與網路連線'));
+    } finally {
+      save.disabled = false;
+      save.textContent = '儲存週次';
+    }
+  });
+};
 
 function filterStatusDisplay(filterType) {
   currentStatusFilter = filterType;

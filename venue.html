@@ -856,6 +856,8 @@
 
     async function handleWysiwygBlur(el, venueName, weekDate, defaultGroup) {
       if (!isAdmin) return;
+      // 未修改文字時不要建立覆寫；否則自動休會的 n/a 會被誤寫成永久手動釋出。
+      if ((el.innerText || '').trim() === (el.dataset.initialValue || '').trim()) return;
       let rawText = el.innerText || "";
       let cleanText = rawText
         .replace(/#\s*調動/g, '')
@@ -869,9 +871,17 @@
       const normClean = cleanText.replace(/小組$/, '');
       const normDefault = (defaultGroup || '').replace(/小組$/, '');
 
-      if (!cleanText || normClean === normDefault || cleanText === '恢復' || cleanText === 'reset' || cleanText === 'n/a') {
+      // n/a 是「明確釋出此場地」，不可刪除覆寫；否則常態小組會立即回到畫面。
+      const pausedBooking = cloudBookings.find(b => defaultGroup &&
+        String(b.groupId || '').includes(defaultGroup) &&
+        /休會|暫停/.test(String(b.weeks?.[weekDate] || '')));
+      if (/^n\s*\/?\s*a$/i.test(cleanText)) {
+        cellOverrides[overrideKey] = 'n/a';
+      } else if (!cleanText || cleanText === '恢復' || cleanText === 'reset' ||
+        (normClean === normDefault && !pausedBooking)) {
         delete cellOverrides[overrideKey];
       } else {
+        // 若原登記是「自動核准休會」，管理員仍可指定場地顯示文字。
         cellOverrides[overrideKey] = cleanText;
       }
 
@@ -883,6 +893,37 @@
         renderContent();
       } catch (err) {
         console.error("即時儲存失敗:", err);
+      }
+    }
+
+    // 管理員釋出指定週次的單一場地；保留小組名冊及 venue_bookings 正式登記。
+    // 使用明確的 n/a 覆寫，重新整理後不會回復為常態預設。
+    async function releaseVenueCell(e, button) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!isAdmin || !window.auth?.currentUser) return;
+      const venueName = button.dataset.venue;
+      const weekDate = button.dataset.week;
+      if (!venueName || !weekDate) return;
+      if (!confirm(`確定要釋出【${venueName}】${weekDate} 的場地嗎？\n此格將顯示 n/a；不會刪除小組或正式登記。`)) return;
+      const key = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
+      const previous = Object.prototype.hasOwnProperty.call(cellOverrides, key)
+        ? cellOverrides[key] : undefined;
+      button.disabled = true;
+      cellOverrides[key] = 'n/a';
+      try {
+        await window.db.collection('system_config').doc(`overrides_${activeMonth}`).set({
+          data: cellOverrides,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        renderContent();
+      } catch (err) {
+        if (previous === undefined) delete cellOverrides[key];
+        else cellOverrides[key] = previous;
+        button.disabled = false;
+        console.error('釋出場地失敗', err);
+        alert('釋出失敗，請確認管理員權限與網路連線。');
+        renderContent();
       }
     }
 
@@ -1085,9 +1126,13 @@
                       let badge = "";
                       let style = (cellText === "n/a") ? "cell-na" : "cell-normal";
 
-                      if (cellOverrides[overrideKey]) {
+                      if (Object.prototype.hasOwnProperty.call(cellOverrides, overrideKey)) {
                         cellText = cellOverrides[overrideKey];
-                        if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
+                        if (String(cellText).toLowerCase() === 'n/a') {
+                          cellText = 'n/a';
+                          style = 'cell-na';
+                          badge = '<div class="text-[8px] md:text-[10px] text-emerald-600 dark:text-emerald-400 leading-none mt-0.5 md:mt-1 pointer-events-none">手動釋出</div>';
+                        } else if (cellText.includes("裝修") || cellText.includes("暫停") || cellText.includes("休會")) {
                           style = "cell-paused";
                           badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none">🛑 暫停</div>';
                         } else {
@@ -1117,12 +1162,21 @@
 
                       return `
                         <td class="col-week ${currentCellClass}" ondblclick="handleCellDoubleClick('${v.name}', '${w.date}', '${v.defaultGroup}')" title="${isAdmin && cellOverrides[overrideKey] ? '提示：雙擊滑鼠可一鍵還原預設' : ''}">
-                          <div class="inline-block px-1 md:px-2 py-1 rounded ${style}">
-                            <div ${isAdmin ? `contenteditable="true" spellcheck="false" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
-                                 class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
-                              ${formatGroupName(cellText)}
+                          <div class="relative group inline-flex items-center px-1 md:px-2 py-1 rounded ${style}">
+                            <div class="min-w-0">
+                              <div ${isAdmin ? `contenteditable="true" spellcheck="false" onfocus="this.dataset.initialValue=this.innerText.trim()" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
+                                   class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
+                                ${formatGroupName(cellText)}
+                              </div>
+                              ${badge}
                             </div>
-                            ${badge}
+                            ${isAdmin && cellText !== 'n/a' ? `<button type="button"
+                              data-venue="${window.clcEscapeHtml(v.name)}" data-week="${window.clcEscapeHtml(w.date)}"
+                              onmousedown="event.preventDefault()" onclick="releaseVenueCell(event,this)"
+                              aria-label="釋出${window.clcEscapeHtml(v.name)} ${window.clcEscapeHtml(w.date)} 場地為 n/a"
+                              title="釋出此週場地為 n/a（不刪除登記）"
+                              class="ml-1 inline-flex items-center justify-center rounded-md w-6 h-6 min-w-6 text-sm font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 focus-visible:ring-2 focus-visible:ring-rose-500"
+                              contenteditable="false">✕</button>` : ''}
                           </div>
                         </td>
                       `;
@@ -1428,6 +1482,8 @@
       }
       renderContent();
     }
+    // 讓共用 Header 的管理員週次編輯在儲存後能立即刷新場地總表。
+    window.fetchMatrixData = fetchMatrixData;
 
     let currentGlobalNote = "";
 

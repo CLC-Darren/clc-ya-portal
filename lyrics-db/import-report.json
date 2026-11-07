@@ -1,0 +1,15 @@
+{
+ "archive": "CLC 歌詞 20261107.zip",
+ "imported_files": 311,
+ "distinct_titles": 277,
+ "unreadable": [
+  {
+   "file": "歌詞-A3/英文詩歌/Worthy is the lamb.doc.docx",
+   "reason": "No extractable lyrics"
+  },
+  {
+   "file": "歌詞-A3/慢歌/一生愛你.docx",
+   "reason": "No extractable lyrics"
+  }
+ ]
+}
