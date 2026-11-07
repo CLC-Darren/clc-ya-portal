@@ -1,15 +1,22 @@
 
 /*
   CLC YA 詩歌搜尋後端
-  1. 教會 Word 歌詞庫
+  1. 教會 Word 歌詞庫（含模糊 / 同音 / 台灣口音搜尋）
   2. 台灣聖經網
   3. 讚美之泉
 */
 
-const norm = s => String(s || '')
-  .normalize('NFKC')
-  .toLowerCase()
-  .replace(/[\s\u200b\ufeff【】〖〗《》「」『』()（）\[\].,，。！？?！:：、·•\-–]/g, '');
+// 與 import_word_lyrics.py 的 VARIANTS 必須一致。
+const VARIANTS = {
+  '祢': '你', '袮': '你', '妳': '你',
+  '祂': '他', '她': '他', '牠': '他',
+  '臺': '台', '裏': '裡', '着': '著', '爲': '為'
+};
+const VARIANT_RE = new RegExp('[' + Object.keys(VARIANTS).join('') + ']', 'g');
+const applyVariants = s => s.replace(VARIANT_RE, c => VARIANTS[c]);
+
+const norm = s => applyVariants(String(s || '').normalize('NFKC').toLowerCase())
+  .replace(/[^\p{L}\p{N}]+/gu, '');
 
 const response = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -25,6 +32,20 @@ const good = s =>
   s.trim().length >= 25 &&
   s.trim().split(/\r?\n/)
     .filter(x => x.trim().length >= 3).length >= 2;
+
+// 歌詞庫、ZIP、腳本與設定檔只給 Worker 內部讀取，不可由瀏覽器直接下載。
+const BLOCKED_PATHS = [
+  /^\/lyrics-db(\/|$)/i,
+  /\.(zip|py|yml|yaml)$/i,
+  /^\/(functions|\.github)(\/|$)/i,
+  /^\/firestore\.rules$/i
+];
+
+const isBlockedPath = pathname => {
+  let p = pathname;
+  try { p = decodeURIComponent(pathname); } catch (_) {}
+  return BLOCKED_PATHS.some(re => re.test(p));
+};
 
 const unescapeHtml = html =>
   String(html).replace(
@@ -94,7 +115,228 @@ async function getHtml(url, timeout = 8500) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 靜態資料快取：同一個 Worker 實例內 5 分鐘不重複讀取歌詞庫 / 索引。
+// ---------------------------------------------------------------------------
+const assetCache = {};
+
+async function assetJson(path, env, request, ttl = 300000) {
+  const hit = assetCache[path];
+  if (hit && Date.now() - hit.t < (hit.v ? ttl : 60000)) return hit.v;
+  let value = null;
+  try {
+    if (env?.ASSETS?.fetch) {
+      const r = await env.ASSETS.fetch(new Request(new URL(path, request.url).href));
+      if (r.ok) value = await r.json();
+    }
+  } catch (_) {}
+  assetCache[path] = { t: Date.now(), v: value };
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// 模糊搜尋：完全相同 > 開頭 > 包含 > 同音 > 台灣口音近似音 > 部分字相同 / 相似度
+// ---------------------------------------------------------------------------
+const CJK_RE = /[㐀-鿿]/;
+
+// 台灣口音近似音：zh/ch/sh→z/c/s、l→n、fu→hu、-ing→-in、-eng→-en。
+const fuzzySyllable = s => s
+  .replace(/^zh/, 'z').replace(/^ch/, 'c').replace(/^sh/, 's')
+  .replace(/^l/, 'n').replace(/^fu/, 'hu')
+  .replace(/ing$/, 'in').replace(/eng$/, 'en');
+
+async function pinyinContext(env, request) {
+  const data = await assetJson('/lyrics-db/pinyin-map.json', env, request, 3600000);
+  const map = data?.schema_version === 1 && data.map ? data.map : {};
+  let valid = assetCache.__validSyllables;
+  if (!valid || assetCache.__validFor !== data) {
+    valid = new Set();
+    for (const v of Object.values(map)) for (const r of v.split(',')) valid.add(r);
+    assetCache.__validSyllables = valid;
+    assetCache.__validFor = data;
+  }
+  return { map, valid };
+}
+
+// 將輸入的拼音（可連寫，如 shenbenweida）切成音節。
+function segmentPinyin(token, valid) {
+  const memo = new Map();
+  const go = i => {
+    if (i === token.length) return [];
+    if (memo.has(i)) return memo.get(i);
+    for (let len = Math.min(6, token.length - i); len >= 1; len--) {
+      const part = token.slice(i, i + len);
+      if (valid.has(part)) {
+        const rest = go(i + len);
+        if (rest) { const out = [part, ...rest]; memo.set(i, out); return out; }
+      }
+    }
+    memo.set(i, null);
+    return null;
+  };
+  return go(0);
+}
+
+function buildQuery(q, ctx) {
+  const raw = applyVariants(String(q).normalize('NFKC').toLowerCase());
+  const sets = [];
+  for (const m of raw.matchAll(/[㐀-鿿]|[a-z]+|[0-9]+/g)) {
+    const t = m[0];
+    if (CJK_RE.test(t)) {
+      sets.push(ctx.map[t] ? ctx.map[t].split(',') : [t]);
+    } else if (/^[a-z]+$/.test(t)) {
+      const seg = ctx.valid.size ? segmentPinyin(t, ctx.valid) : null;
+      if (seg) seg.forEach(s => sets.push([s])); else sets.push([t]);
+    } else {
+      sets.push([t]);
+    }
+  }
+  return {
+    text: norm(q),
+    exact: sets,
+    fuzzy: sets.map(a => [...new Set(a.map(fuzzySyllable))])
+  };
+}
+
+const matchAt = (S, T, off) => S.every((alts, j) => alts.includes(T[off + j]));
+
+function syllableMatch(S, T) {
+  if (!S.length || !T.length) return null;
+  if (S.length <= T.length && matchAt(S, T, 0)) {
+    return S.length === T.length ? 'whole' : 'prefix';
+  }
+  for (let off = 1; off + S.length <= T.length; off++) {
+    if (matchAt(S, T, off)) return 'sub';
+  }
+  if (S.length >= 2) {
+    let j = 0;
+    for (const t of T) if (j < S.length && S[j].includes(t)) j++;
+    if (j === S.length) return 'subseq';
+  }
+  return null;
+}
+
+function bigrams(items) {
+  const out = new Map();
+  for (let i = 0; i < items.length - 1; i++) {
+    const k = items[i] + '\u0001' + items[i + 1];
+    out.set(k, (out.get(k) || 0) + 1);
+  }
+  return out;
+}
+
+function dice(a, b) {
+  let total = 0, overlap = 0;
+  for (const v of a.values()) total += v;
+  for (const v of b.values()) total += v;
+  if (!total) return 0;
+  for (const [k, v] of a) if (b.has(k)) overlap += Math.min(v, b.get(k));
+  return (2 * overlap) / total;
+}
+
+const isSubsequence = (needle, hay) => {
+  let j = 0;
+  for (const c of hay) if (j < needle.length && c === needle[j]) j++;
+  return j === needle.length;
+};
+
+function scoreName(query, name) {
+  const q = query.text, t = name.text;
+  let best = 0;
+  const take = n => { if (n > best) best = n; };
+  const gap = Math.min(Math.abs(t.length - q.length), 50);
+
+  if (q && t) {
+    if (t === q) take(1000);
+    else if (t.startsWith(q)) take(900 - gap);
+    else if (t.includes(q)) take(800 - gap);
+    else if (q.length >= 3 && t.length >= 3 && q.includes(t)) take(650 - Math.min(q.length - t.length, 50));
+    if (q.length >= 2 && [...q].length === q.length && isSubsequence([...q], [...t])) take(600 - gap);
+  }
+
+  const ex = syllableMatch(query.exact, name.exact);
+  if (ex) take({ whole: 850, prefix: 760, sub: 700, subseq: 560 }[ex] - gap);
+  const fz = syllableMatch(query.fuzzy, name.fuzzy);
+  if (fz) take({ whole: 640, prefix: 580, sub: 540, subseq: 420 }[fz] - gap);
+
+  if (best >= 400 || q.length < 2) return best;
+
+  // 部分相同：字詞重疊或相似度達門檻才列出。
+  const qChars = [...new Set([...q])];
+  const tChars = new Set([...t]);
+  if (qChars.length >= 3) {
+    const coverage = qChars.filter(c => tChars.has(c)).length / qChars.length;
+    if (coverage >= 0.67) take(200 + 100 * coverage);
+  }
+  const textDice = dice(bigrams([...q]), bigrams([...t]));
+  if (textDice >= 0.4) take(250 + 250 * textDice);
+  if (query.fuzzy.length >= 2 && name.fuzzy.length >= 2) {
+    const sylDice = dice(bigrams(query.fuzzy.map(a => a[0])), bigrams(name.fuzzy));
+    if (sylDice >= 0.5) take(200 + 200 * sylDice);
+  }
+  return best;
+}
+
+function prepareIndex(index) {
+  if (index.__prepared) return index.__prepared;
+  index.__prepared = index.songs.map(song => ({
+    id: song.i,
+    category: song.c || '',
+    names: song.n.map((n, k) => {
+      const exact = String(song.p?.[k] || '').split(' ').filter(Boolean);
+      return { title: n, text: norm(n), exact, fuzzy: exact.map(fuzzySyllable) };
+    })
+  }));
+  return index.__prepared;
+}
+
+async function suggestSongs(q, env, request) {
+  const index = await assetJson('/lyrics-db/index.json', env, request);
+  if (index?.schema_version !== 1 || !Array.isArray(index.songs)) return [];
+  const ctx = await pinyinContext(env, request);
+  const query = buildQuery(q, ctx);
+  if (!query.text && !query.exact.length) return [];
+
+  const results = [];
+  for (const song of prepareIndex(index)) {
+    let best = 0, hit = 0;
+    song.names.forEach((name, k) => {
+      const s = scoreName(query, name) - (k === 0 ? 0 : 5);
+      if (s > best) { best = s; hit = k; }
+    });
+    if (best >= 150) {
+      results.push({
+        id: song.id,
+        title: song.names[0].title,
+        matchedName: song.names[hit].title,
+        category: song.category,
+        score: Math.round(best)
+      });
+    }
+  }
+  results.sort((a, b) => b.score - a.score || a.title.length - b.title.length);
+  return results.slice(0, 12).map(r => ({ ...r, exact: r.score >= 1000 }));
+}
+
+// ---------------------------------------------------------------------------
 // 第一順位：教會歌詞庫
+// ---------------------------------------------------------------------------
+async function readCatalog(env, request) {
+  const db = await assetJson('/lyrics-db/catalog.json', env, request);
+  return db?.schema_version === 1 && Array.isArray(db.songs) ? db : null;
+}
+
+async function libraryById(id, env, request) {
+  const db = await readCatalog(env, request);
+  const song = db?.songs.find(x => x.id === id && x.active !== false && good(x.lyrics));
+  return song ? {
+    found: true,
+    lyrics: song.lyrics,
+    title: song.title,
+    source: '教會 Word 歌詞庫'
+  } : null;
+}
+
 async function library(title, env, request) {
   const query = norm(title);
 
@@ -119,53 +361,31 @@ async function library(title, env, request) {
     } catch (_) {}
   }
 
-  // 目前直接讀取 GitHub 部署的靜態歌詞庫
-  try {
-    const url = new URL(
-      '/lyrics-db/catalog.json',
-      request.url
-    );
+  const db = await readCatalog(env, request);
+  if (!db) return null;
 
-    const file = await env.ASSETS.fetch(
-      new Request(url.href)
-    );
+  const rows = db.songs.filter(x =>
+    x.active !== false &&
+    [
+      x.title,
+      ...(Array.isArray(x.aliases) ? x.aliases : [])
+    ].some(n => norm(n) === query)
+  );
 
-    if (!file.ok) return null;
+  rows.sort((a, b) =>
+    Number(b.preferred === true) -
+    Number(a.preferred === true) ||
+    (b.import_priority || 0) -
+    (a.import_priority || 0)
+  );
 
-    const db = await file.json();
+  const song = rows.find(x => good(x.lyrics));
 
-    if (
-      db.schema_version !== 1 ||
-      !Array.isArray(db.songs)
-    ) {
-      return null;
-    }
-
-    const rows = db.songs.filter(x =>
-      x.active !== false &&
-      [
-        x.title,
-        ...(Array.isArray(x.aliases) ? x.aliases : [])
-      ].some(n => norm(n) === query)
-    );
-
-    rows.sort((a, b) =>
-      Number(b.preferred === true) -
-      Number(a.preferred === true) ||
-      (b.import_priority || 0) -
-      (a.import_priority || 0)
-    );
-
-    const song = rows.find(x => good(x.lyrics));
-
-    return song ? {
-      found: true,
-      lyrics: song.lyrics,
-      source: '教會 Word 歌詞庫'
-    } : null;
-  } catch (_) {
-    return null;
-  }
+  return song ? {
+    found: true,
+    lyrics: song.lyrics,
+    source: '教會 Word 歌詞庫'
+  } : null;
 }
 
 // 第二順位：台灣聖經網
@@ -255,12 +475,15 @@ async function taiwan(title) {
   return null;
 }
 
-// 第三順位：讚美之泉
+// 第三順位：讚美之泉（歌曲總表頁面很大，10 分鐘內共用同一份）
+let sopPage = { t: 0, html: null };
+
 async function sop(title) {
-  const html = await getHtml(
-    'https://sop.org/songs/',
-    15000
-  );
+  if (!sopPage.html || Date.now() - sopPage.t > 600000) {
+    const fresh = await getHtml('https://sop.org/songs/', 15000);
+    if (fresh) sopPage = { t: Date.now(), html: fresh };
+  }
+  const html = sopPage.html;
 
   if (!html) return null;
 
@@ -293,6 +516,24 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (isBlockedPath(url.pathname)) {
+      return new Response('Not found', { status: 404 });
+    }
+
+    if (url.pathname === '/api/hymn-suggest') {
+      if (request.method !== 'GET') {
+        return response({ items: [], error: 'Method not allowed' }, 405);
+      }
+      const q = (url.searchParams.get('q') || '').trim();
+      if (!q || q.length > 60) return response({ items: [] });
+      try {
+        return response({ items: await suggestSongs(q, env, request) });
+      } catch (e) {
+        console.error('Lyrics suggest error', String(e));
+        return response({ items: [], error: '搜尋索引暫時無法讀取' });
+      }
+    }
+
     if (url.pathname !== '/api/hymn-search') {
       return env.ASSETS.fetch(request);
     }
@@ -308,10 +549,12 @@ export default {
       url.searchParams.get('title') || ''
     ).trim();
 
+    const id = (url.searchParams.get('id') || '').trim();
     const source = url.searchParams.get('source');
+    const byId = source === '1' && /^[a-f0-9]{24}$/.test(id);
 
     if (
-      !title ||
+      (!title && !byId) ||
       title.length > 100 ||
       !['1', '2', '3'].includes(source)
     ) {
@@ -322,11 +565,13 @@ export default {
     }
 
     try {
-      const found = source === '1'
-        ? await library(title, env, request)
-        : source === '2'
-          ? await taiwan(title)
-          : await sop(title);
+      const found = byId
+        ? await libraryById(id, env, request)
+        : source === '1'
+          ? await library(title, env, request)
+          : source === '2'
+            ? await taiwan(title)
+            : await sop(title);
 
       return response(found || { found: false });
     } catch (e) {

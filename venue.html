@@ -1075,7 +1075,7 @@
 
                       if (w.isPaused) {
                         if (idx === 0) {
-                          return `<td rowspan="${displayVenues.length}" class="bg-rose-50/50 dark:bg-[#161924] border-l border-slate-200 dark:border-brand-border align-middle ${currentCellClass}"><div class="cell-paused">${w.reason}</div></td>`;
+                          return `<td rowspan="${displayVenues.length}" class="bg-rose-50/50 dark:bg-[#161924] border-l border-slate-200 dark:border-brand-border align-middle ${currentCellClass}"><div class="cell-paused">${window.clcEscapeHtml(w.reason)}</div></td>`;
                         }
                         return '';
                       }
@@ -1273,12 +1273,12 @@
             checkEl.checked = true;
             reasonEl.value = matched.text;
             reasonBox.classList.remove('hidden');
-            tagEl.innerHTML = `<span class="text-rose-500 font-bold">🛑 官網已公告：${matched.text}</span>`;
+            tagEl.innerHTML = `<span class="text-rose-500 font-bold">🛑 官網已公告：${window.clcEscapeHtml(matched.text)}</span>`;
             pauseCount++;
           } else {
             checkEl.checked = false;
             reasonBox.classList.add('hidden');
-            tagEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ 官網教材：${matched.text}</span>`;
+            tagEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ 官網教材：${window.clcEscapeHtml(matched.text)}</span>`;
           }
         } else {
           tagEl.innerHTML = `<span class="text-slate-400 font-normal">正常聚會</span>`;

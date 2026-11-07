@@ -1,0 +1,26 @@
+CLC YA 更新包 — 只含有變動的檔案，路徑即專案內的位置，直接覆蓋即可。
+
+.github/workflows/import-lyrics.yml   歌詞匯入流程（移除會失敗的「改寫 _worker.js」步驟）
+import_word_lyrics.py                 匯入腳本（標題清理、別名、拼音索引）
+_worker.js                            模糊搜尋 API、歌詞庫存取保護
+hymn-lyrics.html                      即時建議清單、移除重複程式碼、不再印出重複標題
+header.js                             審核名冊 XSS 修補
+index.html                            修正 class 寫法
+venue.html                            修補 3 處未跳脫輸出
+functions/index.js                    移除已不使用的 SMTP 測試信函式（以 index (1).js 為基礎）
+firestore.rules                       參考用規則，未接入 firebase.json，請先比對再部署
+
+【上傳順序】
+1. 把以上檔案覆蓋到 GitHub repo（.github/workflows 資料夾要放在專案根目錄）。
+2. 推上去後會自動執行「匯入教會 Word 歌詞」（import_word_lyrics.py 有變動就會觸發）；
+   也可到 GitHub → Actions → 匯入教會 Word 歌詞 → Run workflow 手動執行。
+3. 等流程變綠色，repo 會出現 lyrics-db/catalog.json、index.json、pinyin-map.json、import-report.json。
+4. Cloudflare Pages 自動部署完成後，到歌詞頁輸入歌名測試。
+5. functions/index.js：在專案內執行 firebase deploy --only functions。
+   Firebase 會詢問是否刪除 sendTestReviewEmail，回答 Yes（前端已不使用）。
+
+【注意】
+- 歌詞 ZIP、lyrics-db 資料夾、*.py、*.yml 現在由 _worker.js 擋下，瀏覽器無法直接下載；
+  但 GitHub 公開 repo 本身仍看得到。若不想公開歌詞，請把 repo 改成 Private（Cloudflare Pages 支援私人 repo）。
+- import-report.json 會列出無法讀取的檔案（目前是「一生愛你.docx」與「Worthy is the lamb.doc.docx」，內容是圖片），
+  這兩首需要自行貼上歌詞。

@@ -206,25 +206,28 @@
           <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">3 階優先順序</span>
         </div>
 
-        <!-- 優先檢索順序指引 (調換：1. christianstudy -> 2. changelifechannel -> 3. 全網) -->
+        <!-- 優先檢索順序指引 -->
         <div class="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-white/[0.03] p-2.5 rounded-xl border border-slate-200/60 dark:border-white/5">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-teal-600 dark:text-teal-400">🥇 第一優先：</span>
-            <a href="https://www.christianstudy.com/" target="_blank" class="text-teal-600 dark:text-teal-400 hover:underline truncate max-w-[210px]">christianstudy.com</a>
+          <div class="flex items-center justify-between gap-2">
+            <b class="text-teal-600 dark:text-teal-400">🥇 第一優先：</b>
+            <span>教會 Word 歌詞庫（可打錯字、同音字）</span>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-rose-500">🥈 第二優先：</span>
-            <a href="https://youtube.com/@changelifechannel" target="_blank" class="text-rose-500 hover:underline truncate max-w-[210px]">YouTube @changelifechannel</a>
+          <div class="flex items-center justify-between gap-2">
+            <b class="text-rose-500">🥈 第二優先：</b>
+            <a href="https://taiwanbible.com/web/lyrics/" target="_blank" rel="noopener noreferrer" class="text-rose-500 hover:underline">台灣聖經網</a>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-sky-500">🥉 最終備援：</span>
-            <span class="text-slate-600 dark:text-slate-300">全網敬拜資料庫與通用搜尋</span>
+          <div class="flex items-center justify-between gap-2">
+            <b class="text-sky-500">🥉 第三優先：</b>
+            <a href="https://sop.org/songs/" target="_blank" rel="noopener noreferrer" class="text-sky-500 hover:underline">讚美之泉</a>
           </div>
         </div>
 
         <div class="flex space-x-2 pt-1">
-          <input type="text" id="hymnSearchInput" placeholder="輸入詩歌歌名 (例: 神本為大、恩典之路)" 
-                 class="flex-1 bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
+          <div class="relative flex-1 min-w-0">
+            <input type="text" id="hymnSearchInput" autocomplete="off" placeholder="輸入歌名（可打錯字／同音字，例：神本偉大）"
+                   class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
+            <div id="hymnSuggest" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl text-left"></div>
+          </div>
           <button id="fetchSongBtn" onclick="searchAndFetchLyrics()" class="px-4 py-2 bg-[#007E8A] hover:bg-[#006C77] text-white rounded-xl text-xs sm:text-sm font-bold shadow transition active:scale-95 flex items-center shrink-0">
             <span id="fetchBtnText">抓取</span>
           </button>
@@ -369,69 +372,145 @@
     let currentFontSizeA2 = 86; // pt (A2 雙拼版面最大值)
 
     // =========================================================================
-    // 三階段歌詞查詢：改用本站 Cloudflare Pages Function，避免第三方 CORS 代理失效。
-    // 來源順序與原畫面一致：ChristianStudy → ChangeLife YouTube → LRCLIB。
+    // 歌詞搜尋
+    // 輸入時即時顯示教會歌詞庫的相近歌名（完全相同 / 開頭 / 包含 / 同音 / 台灣口音 / 部分字相同）。
+    // 按「抓取」：歌名完全相同直接載入；否則依序查台灣聖經網 → 讚美之泉；
+    // 都找不到時，列出歌詞庫中相近的歌名供點選。
     // =========================================================================
-    async function fetchSongSource(songTitle, source) {
+    const SOURCE_NAMES = ['教會 Word 歌詞庫', '台灣聖經網', '讚美之泉'];
+    let suggestTimer = null, suggestSeq = 0, suggestItems = [], suggestActive = -1;
+
+    async function apiJson(url, timeoutMs) {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), source === 1 ? 45000 : 20000);
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const url = `/api/hymn-search?source=${source}&title=${encodeURIComponent(songTitle)}`;
         const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
-        if (res.status === 404 || res.headers.get('content-type')?.includes('text/html')) {
+        if (res.status === 404 || !(res.headers.get('content-type') || '').includes('application/json')) {
           throw new Error('找不到歌詞搜尋後端，請一併上傳 _worker.js 至 GitHub 專案根目錄。');
         }
         if (!res.ok) throw new Error(`來源查詢暫時失敗 (HTTP ${res.status})`);
-        const data = await res.json();
-        return data.found && typeof data.lyrics === 'string' && data.lyrics.trim().length > 20 ? data : null;
+        return await res.json();
       } finally {
-        clearTimeout(timeoutId);
+        clearTimeout(timer);
       }
     }
 
-    async function fetchFromChristianStudy(songTitle) { return fetchSongSource(songTitle, 1); }
-    async function fetchFromChangeLifeChannel(songTitle) { return fetchSongSource(songTitle, 2); }
-    async function fetchFromWebGeneral(songTitle) { return fetchSongSource(songTitle, 3); }
+    async function fetchSuggestions(q) {
+      const data = await apiJson(`/api/hymn-suggest?q=${encodeURIComponent(q)}`, 8000);
+      return Array.isArray(data.items) ? data.items : [];
+    }
+
+    function showProgress(msg) {
+      const el = document.getElementById('fetchStatus');
+      el.classList.remove('hidden');
+      el.className = 'text-xs rounded-xl p-2.5 border border-teal-500/20 bg-teal-500/10 text-teal-600 dark:text-teal-400';
+      el.textContent = msg;
+    }
+
+    function hideSuggestions() {
+      const box = document.getElementById('hymnSuggest');
+      if (!box) return;
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      suggestItems = [];
+      suggestActive = -1;
+    }
+
+    function renderSuggestions(items) {
+      const box = document.getElementById('hymnSuggest');
+      suggestItems = items;
+      suggestActive = -1;
+      if (!items.length) { hideSuggestions(); return; }
+      box.innerHTML = items.map((it, i) => `
+        <button type="button" data-idx="${i}" class="suggest-item w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-teal-500/10 border-b border-slate-100 dark:border-white/5 last:border-0">
+          <span class="min-w-0">
+            <span class="block text-sm font-bold text-slate-900 dark:text-white truncate">${escapeSongText(it.title)}</span>
+            ${it.matchedName && it.matchedName !== it.title ? `<span class="block text-[10px] text-slate-400 truncate">相符別名：${escapeSongText(it.matchedName)}</span>` : ''}
+          </span>
+          ${it.category ? `<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escapeSongText(it.category)}</span>` : ''}
+        </button>`).join('');
+      box.classList.remove('hidden');
+    }
+
+    function setSuggestActive(index) {
+      suggestActive = index;
+      document.querySelectorAll('#hymnSuggest .suggest-item').forEach((el, k) => {
+        el.classList.toggle('bg-teal-500/15', k === index);
+        if (k === index) el.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    async function loadLibrarySong(item) {
+      const input = document.getElementById('hymnSearchInput');
+      showProgress(`⏳ 正在載入：${item.title}...`);
+      try {
+        const data = await apiJson(`/api/hymn-search?source=1&id=${encodeURIComponent(item.id)}`, 15000);
+        if (!data.found || typeof data.lyrics !== 'string' || !data.lyrics.trim()) {
+          throw new Error('歌詞庫找不到這首歌的歌詞');
+        }
+        parseRawLyricsIntoSong(item.title, data.lyrics);
+        renderAll();
+        showStatus(`✅ 已載入【${item.title}】，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
+        input.value = '';
+      } catch (err) {
+        showStatus(`⚠️ ${err.message || '載入失敗'}。原有歌詞不受影響。`, 'rose');
+      }
+    }
+
+    async function pickSuggestion(index) {
+      const item = suggestItems[index];
+      if (!item) return;
+      hideSuggestions();
+      await loadLibrarySong(item);
+    }
 
     async function searchAndFetchLyrics() {
       const input = document.getElementById('hymnSearchInput');
       const songTitle = input.value.trim();
-      const statusEl = document.getElementById('fetchStatus');
       const btn = document.getElementById('fetchSongBtn');
       const btnText = document.getElementById('fetchBtnText');
       if (!songTitle) { showStatus('請先輸入詩歌名稱！', 'rose'); return; }
       if (btn.disabled) return;
       btn.disabled = true;
       btnText.innerText = '查詢中...';
+      hideSuggestions();
       try {
-        let result = null;
-        const steps = [
-          ['christianstudy.com', fetchFromChristianStudy],
-          ['YouTube (@changelifechannel)', fetchFromChangeLifeChannel],
-          ['全網歌詞資料庫', fetchFromWebGeneral]
-        ];
-        for (let i = 0; i < steps.length && !result; i++) {
-          statusEl.classList.remove('hidden');
-          statusEl.className = 'text-xs rounded-xl p-2.5 border border-teal-500/20 bg-teal-500/10 text-teal-600 dark:text-teal-400';
-          statusEl.textContent = `⏳ [${i + 1}/3] 正在檢索：${steps[i][0]}...`;
+        let items = [];
+        showProgress(`⏳ [1/3] 正在檢索：${SOURCE_NAMES[0]}...`);
+        try {
+          items = await fetchSuggestions(songTitle);
+        } catch (err) {
+          // 未部署 _worker.js 應立即提示，不要假裝「全部來源都無歌詞」。
+          if (/找不到歌詞搜尋後端/.test(err.message || '')) throw err;
+          console.warn('教會歌詞庫查詢失敗：', err);
+        }
+        if (items[0] && items[0].exact) {
+          await loadLibrarySong(items[0]);
+          return;
+        }
+
+        for (let i = 1; i < 3; i++) {
+          showProgress(`⏳ [${i + 1}/3] 正在檢索：${SOURCE_NAMES[i]}...`);
           try {
-            result = await steps[i][1](songTitle);
+            const data = await apiJson(`/api/hymn-search?source=${i + 1}&title=${encodeURIComponent(songTitle)}`, 35000);
+            if (data.found && typeof data.lyrics === 'string' && data.lyrics.trim().length > 20) {
+              parseRawLyricsIntoSong(songTitle, data.lyrics);
+              renderAll();
+              showStatus(`✅ 成功抓取！來源：${data.source}。請確認歌詞版本與使用授權。`, 'emerald');
+              input.value = '';
+              return;
+            }
           } catch (err) {
-            // 未部署 Function 應立即提示，不要假裝「全部來源都無歌詞」。
             if (/找不到歌詞搜尋後端/.test(err.message || '')) throw err;
             console.warn(`來源 ${i + 1} 查詢失敗：`, err);
           }
         }
-        if (result) {
-          parseRawLyricsIntoSong(songTitle, result.lyrics);
-          renderAll();
-          showStatus(`✅ 成功抓取！來源：${result.source}。請確認歌詞版本與使用授權。`, 'emerald');
-          input.value = '';
+
+        if (items.length) {
+          showStatus('⚠️ 沒有歌名完全相同的歌詞。下方是教會歌詞庫中相近的歌名，請點選：', 'amber');
+          renderSuggestions(items);
         } else {
-          // 不再用其他歌曲的範例文字冒充抓取結果。
-          showStatus(`⚠️ 三個來源都未找到可辨識的完整歌詞。請核對歌名，或在左側文字框自行貼上【${songTitle}】歌詞。`, 'amber');
-          parseRawLyricsIntoSong(songTitle, 'Verse\n請在此貼上正確歌詞');
-          renderAll();
+          showStatus(`⚠️ 三個來源都未找到可辨識的完整歌詞。原有編輯內容已保留，可核對歌名，或在左側文字框自行貼上【${songTitle}】歌詞。`, 'amber');
         }
       } catch (err) {
         console.error('歌詞搜尋功能：', err);
@@ -442,12 +521,54 @@
       }
     }
 
+    document.addEventListener('DOMContentLoaded', () => {
+      const input = document.getElementById('hymnSearchInput');
+      const box = document.getElementById('hymnSuggest');
+
+      input.addEventListener('input', () => {
+        clearTimeout(suggestTimer);
+        const q = input.value.trim();
+        if (!q) { hideSuggestions(); return; }
+        const seq = ++suggestSeq;
+        suggestTimer = setTimeout(async () => {
+          try {
+            const items = await fetchSuggestions(q);
+            if (seq === suggestSeq) renderSuggestions(items);
+          } catch (_) {
+            if (seq === suggestSeq) hideSuggestions();
+          }
+        }, 200);
+      });
+
+      input.addEventListener('keydown', e => {
+        const n = suggestItems.length;
+        if (e.key === 'ArrowDown' && n) { e.preventDefault(); setSuggestActive((suggestActive + 1) % n); }
+        else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setSuggestActive((suggestActive - 1 + n) % n); }
+        else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (suggestActive >= 0) pickSuggestion(suggestActive); else searchAndFetchLyrics();
+        }
+        else if (e.key === 'Escape') hideSuggestions();
+      });
+
+      box.addEventListener('click', e => {
+        const el = e.target.closest('.suggest-item');
+        if (el) pickSuggestion(Number(el.dataset.idx));
+      });
+
+      document.addEventListener('click', e => {
+        if (!box.contains(e.target) && e.target !== input) hideSuggestions();
+      });
+    });
+
     function parseRawLyricsIntoSong(title, text) {
       let cleanTitle = title.trim();
       if (!cleanTitle.startsWith('【')) cleanTitle = `【${cleanTitle}】`;
       currentSong.title = cleanTitle;
 
       const lines = text.replace(/\r\n?/g, '\n').split('\n').map(l => l.trim());
+      // 歌詞檔第一行常是【歌名】，標題已另外顯示，不要當成歌詞印出。
+      while (lines.length && (!lines[0] || /^[【《〈<\[].*[】》〉>\]]$/.test(lines[0]))) lines.shift();
       const sections = [];
       let curSection = { label: "Verse", lines: [] };
 
@@ -827,139 +948,8 @@
       renderAll();
       setTimeout(autoFitPreview, 100);
 
-      document.getElementById('hymnSearchInput').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') searchAndFetchLyrics();
-      });
     });
   </script>
   
-<script>
-(function () {
-  document.addEventListener('DOMContentLoaded', () => {
-    const panel = document.getElementById('controlPanel');
-    const blocks = panel ? [...panel.querySelectorAll('div')] : [];
-    const sourceBox = blocks.find(e =>
-      e.className.includes('space-y-1.5') &&
-      e.textContent.includes('第一優先') &&
-      e.textContent.includes('第二優先')
-    );
-
-    if (sourceBox) {
-      sourceBox.innerHTML = `
-        <div class="flex items-center justify-between gap-2">
-          <b>🥇 第一優先：</b>
-          <span>教會 Word 歌詞庫</span>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <b>🥈 第二優先：</b>
-          <a href="https://taiwanbible.com/web/lyrics/"
-             target="_blank" rel="noopener noreferrer">
-            台灣聖經網
-          </a>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <b>🥉 第三優先：</b>
-          <a href="https://sop.org/songs/"
-             target="_blank" rel="noopener noreferrer">
-            讚美之泉
-          </a>
-        </div>`;
-    }
-  });
-
-  window.searchAndFetchLyrics = async function () {
-    const input = document.getElementById('hymnSearchInput');
-    const status = document.getElementById('fetchStatus');
-    const button = document.getElementById('fetchSongBtn');
-    const buttonText = document.getElementById('fetchBtnText');
-    const title = input.value.trim();
-
-    if (!title) {
-      showStatus('請輸入歌名。', 'rose');
-      return;
-    }
-    if (button.disabled) return;
-
-    const names = [
-      '教會 Word 歌詞庫',
-      '台灣聖經網',
-      '讚美之泉'
-    ];
-
-    button.disabled = true;
-    buttonText.textContent = '查詢中...';
-
-    try {
-      for (let i = 0; i < 3; i++) {
-        status.classList.remove('hidden');
-        status.textContent =
-          `⏳ ${i + 1}/3 正在搜尋：${names[i]}`;
-
-        const controller = new AbortController();
-        const timer = setTimeout(
-          () => controller.abort(),
-          i === 0 ? 9000 : 35000
-        );
-
-        try {
-          const url = `/api/hymn-search?source=${i + 1}&title=${encodeURIComponent(title)}`;
-          const res = await fetch(url, {
-            signal: controller.signal,
-            headers: { Accept: 'application/json' }
-          });
-
-          const type = res.headers.get('content-type') || '';
-
-          if (!type.includes('application/json')) {
-            throw new Error(
-              '搜尋後端尚未部署：請檢查 _worker.js'
-            );
-          }
-
-          if (!res.ok) {
-            throw new Error(`搜尋服務 HTTP ${res.status}`);
-          }
-
-          const data = await res.json();
-
-          if (
-            data.found &&
-            typeof data.lyrics === 'string' &&
-            data.lyrics.trim()
-          ) {
-            parseRawLyricsIntoSong(title, data.lyrics);
-            renderAll();
-
-            showStatus(
-              `✅ 找到歌詞：${data.source}；請確認歌詞與段落。`,
-              'emerald'
-            );
-
-            input.value = '';
-            return;
-          }
-        } catch (e) {
-          if (e.message.includes('搜尋後端尚未部署')) {
-            throw e;
-          }
-          console.warn(`歌詞來源 ${i + 1} 無法使用`, e);
-        } finally {
-          clearTimeout(timer);
-        }
-      }
-
-      showStatus(
-        '三個來源都沒有找到完整歌詞。原有編輯內容已保留，可自行貼上。',
-        'amber'
-      );
-    } catch (e) {
-      showStatus(`⚠️ ${e.message}`, 'rose');
-    } finally {
-      button.disabled = false;
-      buttonText.textContent = '抓取';
-    }
-  };
-})();
-</script>
 </body>
 </html>

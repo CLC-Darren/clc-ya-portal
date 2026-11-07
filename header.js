@@ -8,6 +8,11 @@ window.ADMIN_WHITELIST = [
   "darren.lin@twclc.org"
 ];
 
+// 將使用者輸入的文字放進 innerHTML 前必須先跳脫，避免被植入惡意程式碼。
+window.clcEscapeHtml = function(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+};
+
 window.firebaseConfig = {
   apiKey: "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
   authDomain: "clc-ya-portal.firebaseapp.com",
@@ -713,10 +718,10 @@ function renderStatusList(keyword = "") {
       card.className = `p-3 rounded-xl border ${isApproved ? 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10' : 'bg-amber-500/10 border-amber-500/30'} flex items-start justify-between gap-2.5 transition`;
       card.innerHTML = `
         <div class="flex items-start space-x-2.5 w-full">
-          <input type="checkbox" value="${r.fullGroupId}" ${(isApproved || !window.isAdmin) ? 'disabled' : ''} class="global-review-checkbox mt-0.5 w-4 h-4 text-[#007E8A] rounded focus:ring-0 shrink-0">
+          <input type="checkbox" value="${window.clcEscapeHtml(r.fullGroupId)}" ${(isApproved || !window.isAdmin) ? 'disabled' : ''} class="global-review-checkbox mt-0.5 w-4 h-4 text-[#007E8A] rounded focus:ring-0 shrink-0">
           <div class="flex-1 min-w-0">
             <div class="flex items-center space-x-2 flex-wrap gap-y-1">
-              <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${r.fullGroupId}</span>
+              <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">${window.clcEscapeHtml(r.fullGroupId)}</span>
               ${r.isDuplicate ? `
                 <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                   ⚠️ 重複登記 ${r.subCount} 次
@@ -727,14 +732,14 @@ function renderStatusList(keyword = "") {
               <strong>異動週次：</strong><div class="mt-1 leading-relaxed">${r.weeksSummary}</div>
             </div>` : ''}
             ${r.doc.venueRequest ? `<div class="text-amber-500 font-bold text-[11px]">📍 新增場地申請（${isApproved ? '已核准' : '待審核'}）</div>` : ''}
-            ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${r.doc.note}</div>` : ''}
+            ${r.doc.note ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5"><strong>備註：</strong> ${window.clcEscapeHtml(r.doc.note)}</div>` : ''}
           </div>
           <div class="text-right shrink-0 flex flex-col items-end">
             <div class="text-[9px] text-slate-400">${r.timeStr ? r.timeStr : ''}</div>
             <span class="inline-block mt-1 text-[10px] px-1.5 py-0.2 rounded font-bold ${isApproved ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-500 border border-rose-500/20'}">
               ${isApproved ? '已核准' : '調動待審'}
             </span>
-            ${window.isAdmin ? `<button type="button" class="mt-2 text-[10px] font-bold text-rose-500 underline" data-delete-booking="${r.doc.id}">刪除登記</button>` : ''}
+            ${window.isAdmin ? `<button type="button" class="mt-2 text-[10px] font-bold text-rose-500 underline" data-delete-booking="${window.clcEscapeHtml(r.doc.id)}">刪除登記</button>` : ''}
           </div>
         </div>
       `;
@@ -747,7 +752,7 @@ function renderStatusList(keyword = "") {
       card.className = "p-3 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 flex items-center justify-between gap-2 transition";
       card.innerHTML = `
         <div class="flex items-center space-x-2 min-w-0">
-          <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm truncate">${u}</span>
+          <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm truncate">${window.clcEscapeHtml(u)}</span>
           <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-rose-500/15 text-rose-500 border border-rose-500/30 shrink-0">✕ 尚未登記</span>
         </div>
         <span class="text-[11px] text-slate-400 shrink-0">預設套用官方常態</span>

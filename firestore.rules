@@ -1,0 +1,106 @@
+rules_version = '2';
+// 參考版 Firestore 規則：依照目前程式實際讀寫的集合推導而成。
+// ⚠️ 尚未接到 firebase.json，不會自動部署。請先和你在 Firebase 主控台現有的規則逐條比對，
+//    確認無誤後，再貼到主控台（或自行加入 firebase.json 的 "firestore": {"rules": "firestore.rules"}）。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 共用函式 ----------
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function bootstrapAdmin() {
+      return signedIn() && myEmail() in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+    }
+    function adminDoc() {
+      return get(/databases/$(database)/documents/admin_users/$(myEmail())).data;
+    }
+    function hasAdminDoc() {
+      return exists(/databases/$(database)/documents/admin_users/$(myEmail()));
+    }
+    function isAdmin() {
+      return signedIn() && (bootstrapAdmin() ||
+        (hasAdminDoc() && adminDoc().role == 'admin' && adminDoc().active != false));
+    }
+    function isViewer() {
+      return signedIn() && !bootstrapAdmin() &&
+        hasAdminDoc() && adminDoc().role == 'viewer' && adminDoc().active != false;
+    }
+    function isBootstrapId(id) {
+      return id in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+    }
+
+    // ---------- 管理員名單 ----------
+    match /admin_users/{email} {
+      // 登入時需要讀「自己的」文件來判斷權限；名單列表只有管理員 / 檢視者可讀。
+      allow get: if signedIn() && (myEmail() == email || isAdmin() || isViewer());
+      allow list: if isAdmin() || isViewer();
+
+      // 只有管理員可新增 / 修改；欄位與權限值固定；文件 ID 必須是小寫 Email。
+      allow create, update: if isAdmin()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['role', 'active', 'notifyReview', 'updatedAt', 'email'])
+        && request.resource.data.role in ['admin', 'viewer']
+        && request.resource.data.notifyReview is bool
+        // 初始管理員永遠是啟用中的 admin，只能調整是否收信。
+        && (!isBootstrapId(email) || (request.resource.data.role == 'admin' && request.resource.data.active == true))
+        // 檢視者不能收審核信（信中連結具核准權限）。
+        && (request.resource.data.role != 'viewer' || request.resource.data.notifyReview == false);
+
+      // 初始管理員不可刪除。
+      allow delete: if isAdmin() && !isBootstrapId(email);
+    }
+
+    // ---------- 系統設定（登記日、公約、小組名冊、休會 / 覆寫 / 公告…）----------
+    match /system_config/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- 小組場地登記 ----------
+    match /venue_bookings/{docId} {
+      allow read: if true;
+
+      // 小組長不需登入即可登記，但：
+      //  1. 欄位固定；
+      //  2. 文件 ID 必須是「月份_小組」，且與內容一致；
+      //  3. 只有「正常聚會 / 未申請 / 小組休會」且沒有備註、不是新場地申請時，才可自行設為已核准；
+      //     其餘（調動、借用場地、備註）必須由管理員核准。
+      allow create, update: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['month', 'groupId', 'timeSlot', 'defaultLocation',
+          'defaultVenue', 'weeks', 'note', 'hasChanges', 'approved', 'venueRequest', 'updatedAt',
+          'submissionCount', 'approvedAt', 'approvedVia'])
+        && request.resource.data.month is string
+        && request.resource.data.groupId is string
+        && docId == request.resource.data.month + '_' + request.resource.data.groupId
+        && request.resource.data.weeks is map
+        && (request.resource.data.approved == false || (
+              request.resource.data.venueRequest == false
+              && request.resource.data.note == ''
+              && request.resource.data.weeks.values().hasOnly(['正常聚會', '未申請', '小組休會'])))
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- 測試寄信佇列（由 Google Apps Script 處理）----------
+    match /mail_jobs/{jobId} {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['type', 'recipientEmail', 'requestedBy', 'status', 'createdAt'])
+        && request.resource.data.type == 'test'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestedBy == request.auth.token.email
+        && request.resource.data.recipientEmail is string
+        && request.resource.data.recipientEmail.size() <= 254;
+      // 管理員只能讀自己發出的工作，用來顯示寄送結果。
+      allow get: if isAdmin() && resource.data.requestedBy == request.auth.token.email;
+      allow update, delete, list: if false;
+    }
+
+    // ---------- 每日審核信派送紀錄：只有 Cloud Functions（Admin SDK）可寫 ----------
+    match /system_mail_jobs/{jobId} {
+      allow read, write: if false;
+    }
+  }
+}
