@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>CLC YA | 詩歌歌詞下載 (A3 / A2拼貼)</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase App & Auth SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <!-- html2pdf.js (用於客戶端直接產生 PDF 下載) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              teal: '#007E8A',
+              tealHover: '#006C77',
+              surface: '#11131B',
+              card: '#161924',
+              border: 'rgba(255, 255, 255, 0.1)',
+              muted: '#8A92A6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    html { font-size: 15px; }
+    body {
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* 列印與紙張樣式 (預設 A3 橫向：420mm x 297mm) */
+    .sheet-page {
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+      position: relative;
+      margin: 0 auto 2rem auto;
+      page-break-after: always;
+      break-after: page;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    /* A3 橫向尺寸 */
+    .sheet-a3-landscape {
+      width: 420mm;
+      min-height: 297mm;
+      max-height: 297mm;
+      padding: 18mm 20mm 15mm 20mm;
+    }
+
+    /* 在螢幕預覽時縮小尺寸以符合螢幕 */
+    @media screen {
+      .preview-scaler {
+        transform-origin: top center;
+        transition: transform 0.2s ease;
+      }
+    }
+
+    /* 支援在頁面上直接點選微調文字 */
+    .editable-focus {
+      outline: none;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+    .editable-focus:hover {
+      background-color: rgba(0, 126, 138, 0.08);
+    }
+    .editable-focus:focus {
+      background-color: rgba(245, 158, 11, 0.15);
+      box-shadow: 0 0 0 2px #F59E0B;
+    }
+
+    /* 列印樣式 (一鍵列印) */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #clc-header, #controlPanel, #actionStickyBar, footer, .no-print {
+        display: none !important;
+      }
+      #previewViewport {
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        background: transparent !important;
+      }
+      .preview-scaler {
+        transform: none !important;
+      }
+      .sheet-page {
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      @page {
+        size: A3 landscape;
+        margin: 0;
+      }
+    }
+  </style>
+
+  <script>
+    (function () {
+      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+      function savedTheme() {
+        const value = localStorage.getItem('theme');
+        return value === 'light' || value === 'dark' ? value : null;
+      }
+      function applyTheme() {
+        const chosen = savedTheme();
+        document.documentElement.classList.toggle('dark', chosen ? chosen === 'dark' : systemTheme.matches);
+      }
+      applyTheme();
+      function onSystemThemeChange() {
+        if (!savedTheme()) applyTheme();
+      }
+      if (typeof systemTheme.addEventListener === 'function') {
+        systemTheme.addEventListener('change', onSystemThemeChange);
+      } else if (typeof systemTheme.addListener === 'function') {
+        systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between">
+
+  <!-- 全站共用 Header -->
+  <header id="clc-header"></header>
+
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1 flex flex-col lg:flex-row gap-5">
+
+    <!-- 左側：搜尋、詩歌清單與微調控制面板 (no-print) -->
+    <div id="controlPanel" class="w-full lg:w-[420px] shrink-0 space-y-4 no-print">
+      
+      <!-- 頂部卡片：詩歌爬取與新增 -->
+      <div class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold flex items-center space-x-1.5 text-slate-900 dark:text-white">
+            <span>🔍 搜尋並自動抓取歌詞</span>
+          </h2>
+          <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">優先查詢 christianstudy.com</span>
+        </div>
+
+        <div class="flex space-x-2">
+          <input type="text" id="hymnSearchInput" placeholder="輸入詩歌歌名 (例: 恩典之路、如鷹展翅上騰)" 
+                 class="flex-1 bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
+          <button id="fetchSongBtn" onclick="searchAndFetchLyrics()" class="px-4 py-2 bg-[#007E8A] hover:bg-[#006C77] text-white rounded-xl text-xs sm:text-sm font-bold shadow transition active:scale-95 flex items-center shrink-0">
+            <span id="fetchBtnText">抓取</span>
+          </button>
+        </div>
+
+        <!-- 狀態回報提示 -->
+        <div id="fetchStatus" class="hidden text-xs rounded-xl p-2.5"></div>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs text-slate-500">
+          <span>找不到詩歌？</span>
+          <button onclick="addNewCustomSong()" class="text-[#007E8A] dark:text-teal-300 font-bold hover:underline">+ 手動新增空白曲目</button>
+        </div>
+      </div>
+
+      <!-- 詩歌清單管理與微調 -->
+      <div class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-2.5">
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center space-x-1.5">
+            <span>📑 本次敬拜詩歌清單</span>
+            <span id="songCountBadge" class="text-xs bg-slate-200 dark:bg-white/10 px-2 py-0.5 rounded-full font-bold ml-1">0 首</span>
+          </h3>
+          <button onclick="clearAllSongs()" class="text-xs text-rose-500 hover:underline">全部清空</button>
+        </div>
+
+        <!-- 詩歌收合管理卡片列表 -->
+        <div id="songListManage" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+          <div class="text-xs text-slate-400 text-center py-6">請在上方搜尋詩歌並點擊抓取</div>
+        </div>
+
+        <!-- 版面與規格設定 -->
+        <div class="pt-3 border-t border-slate-100 dark:border-white/5 space-y-3">
+          <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">📄 排版尺寸與規格</h4>
+          
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button id="btnModeA3" onclick="setLayoutFormat('A3')" class="px-3 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition">
+              <span class="text-sm font-black">A3 單張版</span>
+              <span class="text-[10px] opacity-80">標準大字列印 (橫向)</span>
+            </button>
+            <button id="btnModeA2" onclick="setLayoutFormat('A2')" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
+              <span class="text-sm font-black">A2 雙張拼貼版</span>
+              <span class="text-[10px] opacity-80">左A3 + 右A3 橫向拼貼</span>
+            </button>
+          </div>
+
+          <!-- 排版微調控制項 -->
+          <div class="space-y-2.5 pt-2">
+            <div>
+              <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
+                <span>歌詞字級大小</span>
+                <span id="fontSizeDisplay">28 pt</span>
+              </div>
+              <input type="range" id="fontSizeSlider" min="18" max="42" value="28" oninput="adjustFontSize(this.value)" class="w-full accent-[#007E8A]">
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
+                <span>每頁欄數</span>
+                <span id="columnCountDisplay">2 欄</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-xs">
+                <button onclick="setColumns(1)" class="py-1 rounded bg-slate-200 dark:bg-white/10 hover:bg-[#007E8A] hover:text-white font-bold">1 欄</button>
+                <button onclick="setColumns(2)" class="py-1 rounded bg-[#007E8A] text-white font-bold">2 欄</button>
+                <button onclick="setColumns(3)" class="py-1 rounded bg-slate-200 dark:bg-white/10 hover:bg-[#007E8A] hover:text-white font-bold">3 欄</button>
+              </div>
+            </div>
+
+            <div class="pt-1 flex items-center justify-between text-xs">
+              <span class="text-slate-600 dark:text-slate-400">小組名稱標記</span>
+              <input type="text" id="groupHeaderInput" value="CLC 社青小組敬拜詩歌" oninput="updateGroupHeader(this.value)" class="bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded px-2 py-1 text-xs w-48 text-right focus:outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- 動作按鈕群：列印與下載 -->
+        <div class="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
+          <button onclick="window.print()" class="w-full py-3 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-[0.98] flex items-center justify-center space-x-2">
+            <span>🖨️ 一鍵列印 (支援另存PDF)</span>
+          </button>
+          <button onclick="exportToPdfFile()" id="btnDownloadPdf" class="w-full py-2.5 rounded-xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
+            <span>📥 直接下載 PDF 檔案</span>
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- 右側：A3 / A2 預覽與畫面上微調區 -->
+    <div class="flex-1 flex flex-col items-center min-w-0">
+      
+      <!-- 縮放與提示工具列 (no-print) -->
+      <div class="w-full flex items-center justify-between mb-3 px-2 no-print">
+        <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>即時排版預覽 (點擊預覽區文字可直接編輯修改)</span>
+        </div>
+        <div class="flex items-center space-x-2 text-xs">
+          <span>預覽比例:</span>
+          <select id="previewScaleSelect" onchange="changePreviewScale(this.value)" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1 font-bold">
+            <option value="auto">適應寬度</option>
+            <option value="0.45">45%</option>
+            <option value="0.35">35%</option>
+            <option value="0.25">25%</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 預覽容器 (Viewport) -->
+      <div id="previewViewport" class="w-full overflow-x-auto overflow-y-visible flex justify-center py-4 bg-slate-200/50 dark:bg-black/40 rounded-2xl border border-slate-300/50 dark:border-brand-border min-h-[500px]">
+        <div id="previewCanvas" class="preview-scaler">
+          <!-- 動態注入 A3 / A2 頁面 -->
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <footer class="border-t border-slate-200 dark:border-white/10 py-3 text-center text-xs text-slate-500 dark:text-brand-muted no-print">
+    <p>© 2026 CLC Young Adults Ministry. 詩歌版權屬原創作者所有。</p>
+  </footer>
+
+  <!-- 引入 Header 腳本 -->
+  <script src="header.js?v=20261107-viewer-role"></script>
+
+  <script>
+    // =========================================================================
+    // 資料結構與全域狀態
+    // =========================================================================
+    let currentSongs = [
+      {
+        id: 'init-1',
+        title: '恩典之路',
+        artist: '讚美之泉',
+        lyrics: `你是我的主 引導我前行\n在每一個幽谷 你與我同在\n\n你是我的光 照亮我的路\n在每一個黑夜 你賜我平安\n\n[副歌]\n一步又一步 這是恩典之路\n你使我的腳步 走得又穩又堅固\n一步又一步 這是恩典之路\n你的愛如甘霖 滋潤我的心田`
+      }
+    ];
+
+    let currentFormat = 'A3'; // 'A3' (單張) 或 'A2' (2張A3橫向拼貼)
+    let currentFontSize = 28;  // pt
+    let currentColumns = 2;    // 1, 2, 3 欄
+    let currentHeaderTitle = 'CLC 社青小組敬拜詩歌';
+
+    // =========================================================================
+    // 爬蟲與歌詞抓取模組 (優先查詢 christianstudy.com)
+    // =========================================================================
+    async function searchAndFetchLyrics() {
+      const input = document.getElementById('hymnSearchInput');
+      const songTitle = input.value.trim();
+      const statusEl = document.getElementById('fetchStatus');
+      const btnText = document.getElementById('fetchBtnText');
+
+      if (!songTitle) {
+        showStatus('請先輸入詩歌名稱！', 'rose');
+        return;
+      }
+
+      statusEl.className = 'text-xs rounded-xl p-2.5 bg-amber-500/10 text-amber-500 border border-amber-500/20';
+      statusEl.innerHTML = `⏳ 正在連線至 christianstudy.com 搜尋【${songTitle}】...`;
+      statusEl.classList.remove('hidden');
+      btnText.innerText = '查詢中...';
+
+      try {
+        let fetchedLyrics = "";
+        let fetchedArtist = "敬拜讚美";
+
+        // 1. 優先策略：透過 CORS 代理查詢 christianstudy.com
+        const targetSearchUrl = `https://www.christianstudy.com/cgi-bin/search.cgi?q=${encodeURIComponent(songTitle)}`;
+        const corsProxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(targetSearchUrl)}`;
+
+        const res = await fetch(corsProxyUrl);
+        if (res.ok) {
+          const data = await res.json();
+          const htmlText = data.contents;
+          
+          if (htmlText) {
+            // 解析搜尋結果中的詩歌頁面連結 (christianstudy.com 詩歌庫標準路徑包含 /lyrics/ 或 /data/)
+            const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+            const links = Array.from(doc.querySelectorAll('a')).filter(a => {
+              const text = a.innerText || "";
+              const href = a.getAttribute('href') || "";
+              return text.includes(songTitle) || href.includes('lyrics') || href.includes('hymn');
+            });
+
+            if (links.length > 0) {
+              let detailUrl = links[0].getAttribute('href');
+              if (!detailUrl.startsWith('http')) {
+                detailUrl = new URL(detailUrl, 'https://www.christianstudy.com').href;
+              }
+
+              // 獲取詩歌內頁
+              const detailRes = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(detailUrl)}`);
+              if (detailRes.ok) {
+                const detailData = await detailRes.json();
+                const detailDoc = new DOMParser().parseFromString(detailData.contents, 'text/html');
+                
+                // 提取歌詞純文字 (過濾掉 script, style, header, footer)
+                detailDoc.querySelectorAll('script, style, nav, header, footer').forEach(e => e.remove());
+                const pre = detailDoc.querySelector('pre') || detailDoc.querySelector('.lyrics') || detailDoc.querySelector('blockquote');
+                if (pre) {
+                  fetchedLyrics = pre.innerText.trim();
+                } else {
+                  // 取得包含歌名的文字區塊
+                  const bodyText = detailDoc.body.innerText;
+                  const lines = bodyText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+                  const songStartIdx = lines.findIndex(l => l.includes(songTitle));
+                  if (songStartIdx !== -1) {
+                    fetchedLyrics = lines.slice(songStartIdx + 1, songStartIdx + 35).join('\n');
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 2. Fallback 機制：若查無或來源因防爬蟲封鎖，調用第二敬拜歌詞公共 API
+        if (!fetchedLyrics || fetchedLyrics.length < 20) {
+          statusEl.innerHTML = `⚠️ christianstudy.com 無精確快取，正在調用備用敬拜歌詞資料庫...`;
+          const backupRes = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(`https://cnbbooks.com/search?keyword=${encodeURIComponent(songTitle)}`)}`);
+          if (backupRes.ok) {
+            const bData = await backupRes.json();
+            if (bData.contents && bData.contents.includes(songTitle)) {
+              const bDoc = new DOMParser().parseFromString(bData.contents, 'text/html');
+              const pTags = Array.from(bDoc.querySelectorAll('p, div.content'));
+              if (pTags.length) fetchedLyrics = pTags[0].innerText.trim();
+            }
+          }
+        }
+
+        // 若仍無網路歌詞，產生預設骨架讓使用者立即編輯
+        if (!fetchedLyrics || fetchedLyrics.length < 15) {
+          fetchedLyrics = `（已為您建立【${songTitle}】曲目）\n請在此直接點擊貼上或修改歌詞內容...\n\n[副歌]\n在這裡填寫副歌歌詞`;
+          showStatus(`已為您加入【${songTitle}】，請直接點擊預覽區文字微調或貼上完整歌詞。`, 'amber');
+        } else {
+          showStatus(`成功抓取【${songTitle}】歌詞！已加入排版。`, 'emerald');
+        }
+
+        // 加入至清單
+        currentSongs.push({
+          id: 'song-' + Date.now(),
+          title: songTitle,
+          artist: fetchedArtist,
+          lyrics: cleanLyrics(fetchedLyrics)
+        });
+
+        input.value = '';
+        renderAll();
+
+      } catch (err) {
+        console.warn('抓取失敗：', err);
+        currentSongs.push({
+          id: 'song-' + Date.now(),
+          title: songTitle,
+          artist: '敬拜詩歌',
+          lyrics: `請在此點擊編輯【${songTitle}】之歌詞...`
+        });
+        showStatus(`已建立曲目【${songTitle}】。網路檢索受限，可直接在預覽畫面上貼上或編輯。`, 'amber');
+        renderAll();
+      } finally {
+        btnText.innerText = '抓取';
+      }
+    }
+
+    function cleanLyrics(raw) {
+      return raw
+        .replace(/\r\n/g, '\n')
+        .replace(/christianstudy\.com/gi, '')
+        .replace(/版權所有/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    function showStatus(msg, type) {
+      const el = document.getElementById('fetchStatus');
+      el.classList.remove('hidden');
+      if (type === 'emerald') {
+        el.className = 'text-xs rounded-xl p-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25';
+      } else if (type === 'amber') {
+        el.className = 'text-xs rounded-xl p-2.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25';
+      } else {
+        el.className = 'text-xs rounded-xl p-2.5 bg-rose-500/10 text-rose-500 border border-rose-500/25';
+      }
+      el.innerText = msg;
+    }
+
+    function addNewCustomSong() {
+      const title = prompt('請輸入新詩歌歌名：', '新詩歌');
+      if (!title) return;
+      currentSongs.push({
+        id: 'song-' + Date.now(),
+        title: title,
+        artist: '自訂',
+        lyrics: `在這裡輸入【${title}】的歌詞...`
+      });
+      renderAll();
+    }
+
+    function clearAllSongs() {
+      if (confirm('確定清空目前所有詩歌嗎？')) {
+        currentSongs = [];
+        renderAll();
+      }
+    }
+
+    // =========================================================================
+    // 渲染管理清單與預覽畫布
+    // =========================================================================
+    function renderManageList() {
+      const container = document.getElementById('songListManage');
+      const badge = document.getElementById('songCountBadge');
+      badge.innerText = `${currentSongs.length} 首`;
+
+      if (currentSongs.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">目前無詩歌，請在上方輸入歌名搜尋</div>`;
+        return;
+      }
+
+      container.innerHTML = currentSongs.map((song, idx) => `
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#11131B] border border-slate-200 dark:border-white/5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-xs text-slate-800 dark:text-slate-100 flex items-center space-x-1">
+              <span class="text-[#007E8A]">${idx + 1}.</span>
+              <span>${song.title}</span>
+            </span>
+            <div class="flex items-center space-x-1">
+              <button onclick="moveSong(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 disabled:opacity-20 text-[10px] font-bold">▲</button>
+              <button onclick="moveSong(${idx}, 1)" ${idx === currentSongs.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 disabled:opacity-20 text-[10px] font-bold">▼</button>
+              <button onclick="removeSong(${idx})" class="w-6 h-6 rounded text-rose-500 hover:bg-rose-500/10 font-bold text-xs">✕</button>
+            </div>
+          </div>
+          <textarea rows="3" onchange="updateSongLyrics(${idx}, this.value)" class="w-full bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-lg p-2 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-[#007E8A] font-mono">${song.lyrics}</textarea>
+        </div>
+      `).join('');
+    }
+
+    function renderPreview() {
+      const canvas = document.getElementById('previewCanvas');
+      if (currentSongs.length === 0) {
+        canvas.innerHTML = `
+          <div class="sheet-page sheet-a3-landscape flex items-center justify-center text-slate-400 text-2xl font-bold">
+            請新增詩歌以產生歌詞排版
+          </div>
+        `;
+        return;
+      }
+
+      if (currentFormat === 'A3') {
+        renderA3SingleLayout(canvas);
+      } else {
+        renderA2SpreadLayout(canvas);
+      }
+    }
+
+    // 1. A3 單張版面 (標準 A3 橫向)
+    function renderA3SingleLayout(container) {
+      container.innerHTML = `
+        <div class="sheet-page sheet-a3-landscape flex flex-col justify-between" id="printArea">
+          <!-- 頂部 Header -->
+          <div class="flex items-center justify-between border-b-2 border-black pb-3 mb-4">
+            <div>
+              <h1 class="text-3xl font-black tracking-wider editable-focus" contenteditable="true" onblur="currentHeaderTitle=this.innerText">${currentHeaderTitle}</h1>
+              <p class="text-xs text-gray-600 mt-1">CLC Young Adults Ministry · 小組敬拜歌詞專用</p>
+            </div>
+            <div class="text-right text-xs text-gray-500">
+              <span>列印格式: A3 橫向</span>
+            </div>
+          </div>
+
+          <!-- 歌詞主體內容區 (多欄排列) -->
+          <div class="flex-1 overflow-hidden" style="column-count: ${currentColumns}; column-gap: 25mm; column-rule: 1px dashed #d1d5db;">
+            ${currentSongs.map((s, idx) => `
+              <div class="break-inside-avoid-column mb-8">
+                <div class="flex items-baseline space-x-2 border-b border-gray-400 pb-1 mb-2">
+                  <span class="text-lg font-black text-[#007E8A]">${idx + 1}.</span>
+                  <span class="text-2xl font-black editable-focus" contenteditable="true" onblur="updateSongField(${idx}, 'title', this.innerText)">${s.title}</span>
+                  <span class="text-xs text-gray-500 italic editable-focus" contenteditable="true" onblur="updateSongField(${idx}, 'artist', this.innerText)">(${s.artist})</span>
+                </div>
+                <div class="whitespace-pre-line leading-relaxed font-medium editable-focus" 
+                     style="font-size: ${currentFontSize}pt; line-height: 1.45;" 
+                     contenteditable="true" 
+                     onblur="updateSongField(${idx}, 'lyrics', this.innerText)">${s.lyrics}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- 頁尾 -->
+          <div class="border-t border-gray-300 pt-2 text-[10px] text-gray-400 flex justify-between items-center">
+            <span>社青敬拜團 · 唯願敬拜在全地被高舉</span>
+            <span>A3 - Page 1</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // 2. A2 雙張橫向拼貼版面 (由 左A3 + 右A3 兩頁橫向拼貼組合)
+    function renderA2SpreadLayout(container) {
+      const mid = Math.ceil(currentSongs.length / 2);
+      const leftSongs = currentSongs.slice(0, mid);
+      const rightSongs = currentSongs.slice(mid);
+
+      container.innerHTML = `
+        <div id="printArea" class="space-y-6">
+          
+          <!-- 左張 A3 (A2-左側拼貼) -->
+          <div class="sheet-page sheet-a3-landscape flex flex-col justify-between">
+            <div class="flex items-center justify-between border-b-2 border-black pb-3 mb-4">
+              <div>
+                <h1 class="text-3xl font-black tracking-wider editable-focus" contenteditable="true" onblur="currentHeaderTitle=this.innerText">${currentHeaderTitle}</h1>
+                <p class="text-xs text-gray-600 mt-1">CLC Young Adults Ministry (A2 橫向拼貼 - 左側 A3)</p>
+              </div>
+              <div class="text-right text-xs font-bold text-teal-800 bg-teal-50 px-2 py-1 rounded border border-teal-200">
+                [A2 拼貼標記：此面貼於左邊 ◧]
+              </div>
+            </div>
+
+            <div class="flex-1 overflow-hidden" style="column-count: ${currentColumns}; column-gap: 20mm; column-rule: 1px dashed #e5e7eb;">
+              ${leftSongs.map((s, idx) => `
+                <div class="break-inside-avoid-column mb-8">
+                  <div class="flex items-baseline space-x-2 border-b border-gray-400 pb-1 mb-2">
+                    <span class="text-lg font-black text-[#007E8A]">${idx + 1}.</span>
+                    <span class="text-2xl font-black editable-focus" contenteditable="true">${s.title}</span>
+                  </div>
+                  <div class="whitespace-pre-line leading-relaxed font-medium editable-focus" 
+                       style="font-size: ${currentFontSize}pt; line-height: 1.45;" 
+                       contenteditable="true">${s.lyrics}</div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="border-t border-gray-300 pt-2 text-[10px] text-gray-400 flex justify-between items-center">
+              <span>A2 雙拼專用版面 · 貼合接縫線 ➔</span>
+              <span>A2-Left (A3)</span>
+            </div>
+          </div>
+
+          <!-- 右張 A3 (A2-右側拼貼) -->
+          <div class="sheet-page sheet-a3-landscape flex flex-col justify-between">
+            <div class="flex items-center justify-between border-b-2 border-black pb-3 mb-4">
+              <div>
+                <h1 class="text-3xl font-black tracking-wider editable-focus" contenteditable="true">${currentHeaderTitle}</h1>
+                <p class="text-xs text-gray-600 mt-1">CLC Young Adults Ministry (A2 橫向拼貼 - 右側 A3)</p>
+              </div>
+              <div class="text-right text-xs font-bold text-teal-800 bg-teal-50 px-2 py-1 rounded border border-teal-200">
+                [A2 拼貼標記：此面貼於右邊 ◨]
+              </div>
+            </div>
+
+            <div class="flex-1 overflow-hidden" style="column-count: ${currentColumns}; column-gap: 20mm; column-rule: 1px dashed #e5e7eb;">
+              ${rightSongs.map((s, idx) => `
+                <div class="break-inside-avoid-column mb-8">
+                  <div class="flex items-baseline space-x-2 border-b border-gray-400 pb-1 mb-2">
+                    <span class="text-lg font-black text-[#007E8A]">${mid + idx + 1}.</span>
+                    <span class="text-2xl font-black editable-focus" contenteditable="true">${s.title}</span>
+                  </div>
+                  <div class="whitespace-pre-line leading-relaxed font-medium editable-focus" 
+                       style="font-size: ${currentFontSize}pt; line-height: 1.45;" 
+                       contenteditable="true">${s.lyrics}</div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="border-t border-gray-300 pt-2 text-[10px] text-gray-400 flex justify-between items-center">
+              <span>⬅ 貼合接縫線 · 社青敬拜團</span>
+              <span>A2-Right (A3)</span>
+            </div>
+          </div>
+
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      renderManageList();
+      renderPreview();
+    }
+
+    // =========================================================================
+    // 詩歌與微調操作動作
+    // =========================================================================
+    function moveSong(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= currentSongs.length) return;
+      const temp = currentSongs[idx];
+      currentSongs[idx] = currentSongs[target];
+      currentSongs[target] = temp;
+      renderAll();
+    }
+
+    function removeSong(idx) {
+      if (confirm(`確定移除《${currentSongs[idx].title}》嗎？`)) {
+        currentSongs.splice(idx, 1);
+        renderAll();
+      }
+    }
+
+    function updateSongLyrics(idx, val) {
+      if (currentSongs[idx]) {
+        currentSongs[idx].lyrics = val;
+        renderPreview();
+      }
+    }
+
+    function updateSongField(idx, field, val) {
+      if (currentSongs[idx]) {
+        currentSongs[idx][field] = val.trim();
+        renderManageList();
+      }
+    }
+
+    function setLayoutFormat(format) {
+      currentFormat = format;
+      const btnA3 = document.getElementById('btnModeA3');
+      const btnA2 = document.getElementById('btnModeA2');
+
+      if (format === 'A3') {
+        btnA3.className = "px-3 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition";
+        btnA2.className = "px-3 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition";
+      } else {
+        btnA2.className = "px-3 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition";
+        btnA3.className = "px-3 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition";
+      }
+      renderPreview();
+    }
+
+    function adjustFontSize(val) {
+      currentFontSize = val;
+      document.getElementById('fontSizeDisplay').innerText = `${val} pt`;
+      renderPreview();
+    }
+
+    function setColumns(cols) {
+      currentColumns = cols;
+      document.getElementById('columnCountDisplay').innerText = `${cols} 欄`;
+      renderPreview();
+    }
+
+    function updateGroupHeader(val) {
+      currentHeaderTitle = val;
+      renderPreview();
+    }
+
+    function changePreviewScale(scaleVal) {
+      const scaler = document.getElementById('previewCanvas');
+      if (scaleVal === 'auto') {
+        autoFitPreview();
+      } else {
+        scaler.style.transform = `scale(${scaleVal})`;
+      }
+    }
+
+    function autoFitPreview() {
+      const container = document.getElementById('previewViewport');
+      const scaler = document.getElementById('previewCanvas');
+      if (!container || !scaler) return;
+      
+      const containerWidth = container.clientWidth - 40;
+      const a3PxWidth = 1587;
+      let ratio = containerWidth / a3PxWidth;
+      if (ratio > 0.65) ratio = 0.65;
+      if (ratio < 0.2) ratio = 0.2;
+      
+      scaler.style.transform = `scale(${ratio.toFixed(2)})`;
+    }
+
+    // =========================================================================
+    // 匯出 PDF 檔案模組 (html2pdf)
+    // =========================================================================
+    function exportToPdfFile() {
+      const element = document.getElementById('printArea');
+      const btn = document.getElementById('btnDownloadPdf');
+      if (!element) return;
+
+      btn.innerText = '⏳ 產生 PDF 中...';
+      btn.disabled = true;
+
+      const opt = {
+        margin: 0,
+        filename: `${currentHeaderTitle}_${currentFormat}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a3', orientation: 'landscape' }
+      };
+
+      html2pdf().set(opt).from(element).save().then(() => {
+        btn.innerText = '📥 直接下載 PDF 檔案';
+        btn.disabled = false;
+      }).catch(err => {
+        console.error('PDF 匯出失敗', err);
+        alert('匯出失敗，請直接使用「🖨️ 一鍵列印」並選擇「另存為 PDF」。');
+        btn.innerText = '📥 直接下載 PDF 檔案';
+        btn.disabled = false;
+      });
+    }
+
+    window.addEventListener('resize', autoFitPreview);
+    document.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      setTimeout(autoFitPreview, 100);
+
+      document.getElementById('hymnSearchInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') searchAndFetchLyrics();
+      });
+    });
+  </script>
+</body>
+</html>
