@@ -226,8 +226,36 @@
     return result;
   }
 
+  /** 同名可以多版本，但新增同名時必須有不重複的備註；舊靜態無備註視為「原始版」。 */
+  function versionConflict(title, note, rows, excludeId = '') {
+    const t = normKey(title);
+    const n = normKey(note);
+    const matches = (rows || []).filter(r => r.id !== excludeId && normKey(r.title) === t);
+    if (!matches.length) return { matches, error: '' };
+    if (!n) return { matches, error: `「${title}」已有 ${matches.length} 個版本；請填寫「台語版」「CLC版」等不重複的備註。` };
+    if (matches.some(r => normKey(r.note || '原始版') === n)) {
+      return { matches, error: `「${title}」已有相同備註「${note}」的版本，請換一個備註。` };
+    }
+    return { matches, error: '' };
+  }
+
+  const charCount = s => [...String(s || '').replace(/\s/gu, '')].length;
+
+  /** .doc 使用獨立的瀏覽器端 OLE 解析器；.docx 保持原有 JSZip 實作。 */
+  async function readWord(buffer, fileName, JSZipLib, legacyDocReader) {
+    if (/\.docx$/i.test(fileName || '')) return readDocx(buffer, fileName, JSZipLib);
+    if (!/\.doc$/i.test(fileName || '')) throw new Error('只支援 .docx 或 .doc Word 檔。');
+    if (typeof legacyDocReader !== 'function') throw new Error('傳統 Word .doc 解析器尚未載入，請檢查 js/docToText.js 來源或改用 .docx。');
+    const content = legacyDocReader(buffer);
+    if (!content || !content.trim()) throw new Error('此 .doc 無法讀出文字（可能加密、檔案太舊、只有圖片或已損毀），請轉為 .docx 或手動輸入。');
+    const result = fromParagraphs(content.replace(/\r\n?/g, '\n').split('\n'), fileName);
+    if (!good(result.lyrics)) throw new Error('這份 .doc 未取得足夠的有效歌詞，請確認預覽再輸入。');
+    result.warnings.unshift('已由傳統 .doc 格式擷取文字，請特別確認繁體中文字與段落。');
+    return result;
+  }
+
   const api = { normKey, good, isLabelLine, frontendMisreads, canonicalLabel, stripBrackets, parseLyrics, serialize, normalizeLyrics,
-    dedupeSections, analyze, parseAliases, findSimilar, docxParagraphs, fromParagraphs, readDocx };
+    dedupeSections, analyze, parseAliases, findSimilar, versionConflict, charCount, docxParagraphs, fromParagraphs, readDocx, readWord };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HymnCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

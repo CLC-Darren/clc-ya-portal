@@ -165,6 +165,8 @@ const entryOf = e => ({
   title: String(e.t || ''),
   aliases: Array.isArray(e.a) ? e.a.map(String) : [],
   category: String(e.c || ''),
+  note: String(e.m || ''),
+  charCount: Number(e.lc) || 0,
   active: e.on === true,
   baseId: e.b ? String(e.b) : '',
   baseTitle: e.bt ? String(e.bt) : '',
@@ -213,21 +215,15 @@ async function firestoreLyrics(entry, env, request) {
   return song;
 }
 
-// 後台版本會遮蔽哪些靜態歌曲：
-// 1. 後台「覆寫」歌曲（有 baseId）遮蔽同 ID / 同原始歌名的靜態歌曲（停用 = 隱藏靜態歌曲）。
-// 2. 後台「新增」且啟用中的歌曲遮蔽同名靜態歌曲（以後台為準）。
+// 只遮蔽「同一筆 ID 被後台覆寫」的靜態歌曲。
+// 新增同名、不同備註的歌曲要和原始版本並存，讓使用者在搜尋結果選擇。
 function shadowSets(fsIdx) {
-  const ids = new Set(), titles = new Set();
+  const ids = new Set();
   for (const e of fsIdx?.songs || []) {
     ids.add(e.id);
-    if (e.baseId) {
-      ids.add(e.baseId);
-      if (e.baseTitle) titles.add(norm(e.baseTitle));
-    } else if (e.active) {
-      titles.add(norm(e.title));
-    }
+    if (e.baseId) ids.add(e.baseId);
   }
-  return { ids, titles };
+  return { ids };
 }
 
 // 後台歌曲的拼音（與 pinyin-map.json 同一份對照表；多音字取第一個讀音）。
@@ -246,12 +242,13 @@ function mergeIndex(staticIdx, fsIdx, ctx) {
   if (!fsIdx || !fsIdx.songs.length) return staticIdx;
   const c = fsState.merged;
   if (c && c.s === staticIdx && c.f === fsIdx && c.c === ctx.map) return c.v;
-  const { ids, titles } = shadowSets(fsIdx);
-  const songs = (staticIdx?.songs || []).filter(s => !ids.has(s.i) && !titles.has(norm(s.n?.[0])));
+  const { ids } = shadowSets(fsIdx);
+  const songs = (staticIdx?.songs || []).filter(s => !ids.has(s.i));
   for (const e of fsIdx.songs) {
     if (!e.active) continue;
     const names = [e.title, ...e.aliases.filter(a => a && a !== e.title)];
-    songs.push({ i: e.id, n: names, c: e.category, p: names.map(n => nameSyllables(n, ctx)), fs: true });
+    songs.push({ i: e.id, n: names, c: e.category, p: names.map(n => nameSyllables(n, ctx)),
+      m: e.note, lc: e.charCount, fs: true });
   }
   const v = { schema_version: 1, songs };
   fsState.merged = { s: staticIdx, f: fsIdx, c: ctx.map, v };
@@ -309,7 +306,7 @@ async function adminStaticList(env, request) {
   }
   const songs = [...best.entries()].map(([k, s]) => ({
     id: s.id, title: s.title, aliases: Array.isArray(s.aliases) ? s.aliases : [],
-    category: s.category || '', dupes: dupes.get(k) - 1
+    category: s.category || '', note: s.note || '', dupes: dupes.get(k) - 1
   }));
   return { songs, total: songs.length, available: true };
 }
@@ -481,6 +478,8 @@ function prepareIndex(index) {
   index.__prepared = index.songs.map(song => ({
     id: song.i,
     category: song.c || '',
+    note: String(song.m || ''),
+    charCount: Number(song.lc) || 0,
     names: song.n.map((n, k) => {
       const exact = String(song.p?.[k] || '').split(' ').filter(Boolean);
       return { title: n, text: norm(n), exact, fuzzy: exact.map(fuzzySyllable) };
@@ -489,7 +488,7 @@ function prepareIndex(index) {
   return index.__prepared;
 }
 
-async function suggestSongs(q, env, request) {
+async function suggestSongs(q, env, request, sort = 'relevance') {
   let index = await assetJson('/lyrics-db/index.json', env, request);
   const fsIdx = await firestoreIndex(env, request);
   if (index?.schema_version !== 1 || !Array.isArray(index.songs)) {
@@ -526,12 +525,35 @@ async function suggestSongs(q, env, request) {
         title: song.names[0].title,
         matchedName: song.names[hit].title,
         category: song.category,
+        note: song.note,
+        charCount: song.charCount,
         score: Math.round(best)
       });
     }
   }
-  results.sort((a, b) => b.score - a.score || a.title.length - b.title.length);
-  return results.slice(0, 12).map(r => ({ ...r, exact: r.score >= 1000 }));
+  // 字數只在伺服器端讀取靜態歌詞庫，API 只回傳長度，不回傳全庫歌詞。
+  const catalogForLength = await readCatalog(env, request);
+  const chars = new Map((catalogForLength?.songs || []).map(x => [x.id,
+    [...String(x.lyrics || '').replace(/\s/gu, '')].length]));
+  results.forEach(x => { if (!x.charCount) x.charCount = chars.get(x.id) || 0; });
+  const stroke = new Intl.Collator('zh-Hans-u-co-stroke', { sensitivity: 'base' });
+  const comparators = {
+    'length-asc': (a, b) => a.charCount - b.charCount,
+    'length-desc': (a, b) => b.charCount - a.charCount,
+    'stroke-asc': (a, b) => stroke.compare(a.title, b.title),
+    'stroke-desc': (a, b) => stroke.compare(b.title, a.title)
+  };
+  const compare = comparators[sort];
+  results.sort((a, b) => compare ? compare(a, b) || b.score - a.score : b.score - a.score || a.title.length - b.title.length);
+  // 同名版本一律保留在前面，不能被 12 筆截斷後只剩一個。
+  const exact = results.filter(x => x.score >= 995);
+  const rest = results.filter(x => x.score < 995);
+  const display = [...exact, ...rest].slice(0, Math.max(12, exact.length));
+  const titleCounts = new Map();
+  for (const x of display) titleCounts.set(norm(x.title), (titleCounts.get(norm(x.title)) || 0) + 1);
+  return display.map(x => ({ ...x,
+    note: x.note || (titleCounts.get(norm(x.title)) > 1 ? '原始版' : ''),
+    exact: x.score >= 995 }));
 }
 
 // ---------------------------------------------------------------------------
@@ -549,7 +571,7 @@ async function libraryById(id, env, request) {
   if (hit) {
     if (!hit.active) return null;
     const song = await firestoreLyrics(hit, env, request);
-    return song ? { found: true, lyrics: song.lyrics, title: song.title, source: '教會歌詞庫（後台更新版）' } : null;
+    return song ? { found: true, lyrics: song.lyrics, title: song.title, note: hit.note || '', source: '教會歌詞庫（後台更新版）' } : null;
   }
   const db = await readCatalog(env, request);
   const song = db?.songs.find(x => x.id === id && x.active !== false && good(x.lyrics));
@@ -601,7 +623,7 @@ async function library(title, env, request) {
 
   const rows = db.songs.filter(x =>
     x.active !== false &&
-    !shadow.ids.has(x.id) && !shadow.titles.has(norm(x.title)) &&
+    !shadow.ids.has(x.id) &&
     [
       x.title,
       ...(Array.isArray(x.aliases) ? x.aliases : [])
@@ -790,7 +812,8 @@ export default {
       const q = (url.searchParams.get('q') || '').trim();
       if (!q || q.length > 60) return response({ items: [] });
       try {
-        return response({ items: await suggestSongs(q, env, request) });
+        const sort = url.searchParams.get('sort') || 'relevance';
+        return response({ items: await suggestSongs(q, env, request, sort) });
       } catch (e) {
         console.error('Lyrics suggest error', String(e));
         return response({ items: [], error: '搜尋索引暫時無法讀取' });

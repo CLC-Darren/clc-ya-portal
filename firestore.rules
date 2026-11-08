@@ -126,11 +126,13 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && songId.matches('^[a-f0-9]{24}$')
         && request.resource.data.keys().hasOnly(['title', 'aliases', 'category', 'lyrics', 'active',
-             'origin', 'baseId', 'baseTitle', 'version', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+             'note', 'origin', 'baseId', 'baseTitle', 'version', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
         && request.resource.data.aliases is list && request.resource.data.aliases.size() <= 20
         && request.resource.data.category is string && request.resource.data.category.size() <= 20
+        && request.resource.data.get('note', '') is string
+        && request.resource.data.get('note', '').size() <= 80
         && request.resource.data.lyrics is string
         && request.resource.data.lyrics.size() > 0 && request.resource.data.lyrics.size() <= 20000
         && request.resource.data.active is bool
@@ -149,7 +151,9 @@ service cloud.firestore {
         allow read: if isAdmin() || isViewer();
         allow create: if isAdmin()
           && request.resource.data.keys().hasOnly(['title', 'aliases', 'category', 'lyrics', 'active',
-               'action', 'version', 'editedAt', 'editedBy'])
+               'note', 'action', 'version', 'editedAt', 'editedBy'])
+          && request.resource.data.get('note', '') is string
+          && request.resource.data.get('note', '').size() <= 80
           && request.resource.data.editedAt == request.time
           && request.resource.data.editedBy == request.auth.token.email
           && request.resource.data.lyrics is string && request.resource.data.lyrics.size() <= 20000;

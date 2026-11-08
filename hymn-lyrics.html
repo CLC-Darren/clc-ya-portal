@@ -55,6 +55,8 @@
   </script>
 
   <style>
+    /* V3 極小修正：不向一般使用者顯示內部搜尋順位；保留 DOM 節點供既有 JS 更新與後台設定使用。 */
+    #sourceOrderList, #sourceBadge { display: none !important; }
     html { font-size: 15px; }
     /* 頂部與全站控制項沿用 index 的 Plus Jakarta Sans 字型，防止 Logo 變形 */
     body {
@@ -259,6 +261,18 @@
           </button>
         </div>
 
+        <!-- V3：只影響搜尋建議排序，不觸碰 A4/A3/A2 排版邏輯。 -->
+        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <label for="hymnSortSelect" class="font-bold whitespace-nowrap">搜尋結果排序</label>
+          <select id="hymnSortSelect" class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#11131B] px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200">
+            <option value="relevance">符合度（預設）</option>
+            <option value="length-desc">歌詞字數：多到少</option>
+            <option value="length-asc">歌詞字數：少到多</option>
+            <option value="stroke-desc">歌名筆畫：多到少</option>
+            <option value="stroke-asc">歌名筆畫：少到多</option>
+          </select>
+        </div>
+
         <!-- 狀態進度提示 -->
         <div id="fetchStatus" class="hidden text-xs rounded-xl p-2.5"></div>
         <!-- V2：連結型來源（只能開啟外部網站搜尋，不會自動取得歌詞） -->
@@ -437,7 +451,8 @@
     }
 
     async function fetchSuggestions(q) {
-      const data = await apiJson(`/api/hymn-suggest?q=${encodeURIComponent(q)}`, 8000);
+      const sort = document.getElementById('hymnSortSelect')?.value || 'relevance';
+      const data = await apiJson(`/api/hymn-suggest?q=${encodeURIComponent(q)}&sort=${encodeURIComponent(sort)}`, 8000);
       if (data.error) throw new Error(data.error);
       return Array.isArray(data.items) ? data.items : [];
     }
@@ -467,8 +482,10 @@
         <button type="button" data-idx="${i}" class="suggest-item w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-teal-500/10 border-b border-slate-100 dark:border-white/5 last:border-0">
           <span class="min-w-0">
             <span class="block text-sm font-bold text-slate-900 dark:text-white truncate">${escapeSongText(it.title)}</span>
+            ${it.note ? `<span class="block text-[11px] font-bold text-amber-600 dark:text-amber-300 truncate">版本：${escapeSongText(it.note)}</span>` : ''}
             ${it.matchedName && it.matchedName !== it.title ? `<span class="block text-[10px] text-slate-400 truncate">相符別名：${escapeSongText(it.matchedName)}</span>` : ''}
           </span>
+          <span class="shrink-0 text-[10px] text-slate-500">${it.charCount ? Number(it.charCount) + '字' : ''}</span>
           ${it.category ? `<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escapeSongText(it.category)}</span>` : ''}
         </button>`).join('');
       box.classList.remove('hidden');
@@ -484,7 +501,7 @@
 
     async function loadLibrarySong(item) {
       const input = document.getElementById('hymnSearchInput');
-      showProgress(`⏳ 正在載入：${item.title}...`);
+      showProgress(`⏳ 正在載入：${item.title}${item.note ? '（' + item.note + '）' : ''}...`);
       try {
         const data = await apiJson(`/api/hymn-search?source=1&id=${encodeURIComponent(item.id)}`, 15000);
         if (!data.found || typeof data.lyrics !== 'string' || !data.lyrics.trim()) {
@@ -492,7 +509,7 @@
         }
         parseRawLyricsIntoSong(item.title, data.lyrics);
         renderAll();
-        showStatus(`✅ 已載入【${item.title}】，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
+        showStatus(`✅ 已載入【${item.title}】${item.note ? '（' + item.note + '）' : ''}，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
         input.value = '';
       } catch (err) {
         showStatus(`⚠️ ${err.message || '載入失敗'}。原有歌詞不受影響。`, 'rose');
@@ -525,6 +542,20 @@
           // 未部署 _worker.js 應立即提示，不要假裝「全部來源都無歌詞」。
           if (/找不到歌詞搜尋後端/.test(err.message || '')) throw err;
           console.warn('教會歌詞庫查詢失敗：', err);
+        }
+        // 同名不同備註：不可逕自抓其中一首；先列出每個版本讓使用者選擇。
+        const exactVersions = items.filter(it => it.exact === true &&
+          [it.title, it.matchedName].some(n => String(n || '').normalize('NFKC').toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, '') === String(songTitle).normalize('NFKC').toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, '')));
+        if (exactVersions.length > 1) {
+          showStatus(`找到 ${exactVersions.length} 個同名版本，請依備註選擇要使用的歌詞：`, 'amber');
+          renderSuggestions(exactVersions);
+          return;
+        }
+        if (exactVersions.length === 1) {
+          await loadLibrarySong(exactVersions[0]);
+          return;
         }
         // 無論模糊建議索引是否可用，第一順位都必須直接查詢歌詞庫。
         // 英文歌名與別名也走相同邏輯，不再依賴 suggestions[0].exact。
@@ -584,6 +615,9 @@
       const input = document.getElementById('hymnSearchInput');
       const box = document.getElementById('hymnSuggest');
 
+      document.getElementById('hymnSortSelect')?.addEventListener('change', () => {
+        if (input.value.trim()) input.dispatchEvent(new Event('input'));
+      });
       input.addEventListener('input', () => {
         clearTimeout(suggestTimer);
         const q = input.value.trim();

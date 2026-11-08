@@ -18,7 +18,7 @@
   ];
   const PAGE_SIZE = 40;
   const S = { entered: false, canEdit: false, staticSongs: [], staticOk: false, staticMsg: '', fs: new Map(), rows: [],
-    f: { q: '', cat: '', status: '', src: '', page: 0 }, ed: null, sources: [], removed: [], sourcesLoaded: false, busy: false, mode: 'text' };
+    f: { q: '', cat: '', status: '', src: '', page: 0 }, ed: null, sources: [], removed: [], sourcesLoaded: false, busy: false, mode: 'text', bulk: [] };
 
   const ts = () => firebase.firestore.FieldValue.serverTimestamp();
   const fmtTime = ms => ms ? new Date(ms).toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -44,7 +44,7 @@
     gate('', false);
     $('viewerNote').classList.toggle('hidden', S.canEdit);
     $('panel').classList.remove('hidden');
-    ['btnNew', 'btnRebuild', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources'].forEach(id => { $(id).disabled = !S.canEdit; });
+    ['btnNew', 'btnRebuild', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources', 'bulkSave', 'bulkFiles'].forEach(id => { $(id).disabled = !S.canEdit; });
     if (!S.entered) { S.entered = true; loadAll(); }
     else { renderList(); renderSources(); }
   }
@@ -79,12 +79,12 @@
   }
   function buildRows() {
     const rows = [], used = new Set();
-    const fsToRow = (d, kind, st) => ({ key: d.id, id: d.id, kind, title: d.title, aliases: d.aliases || [], category: d.category || '', active: d.active !== false,
+    const fsToRow = (d, kind, st) => ({ key: d.id, id: d.id, kind, title: d.title, aliases: d.aliases || [], category: d.category || '', note: d.note || '', active: d.active !== false,
       updatedAt: millis(d.updatedAt), updatedBy: d.updatedBy || '', version: d.version || 0, baseTitle: d.baseTitle || (st && st.title) || '', dupes: st ? st.dupes : 0 });
     for (const st of S.staticSongs) {
       const ov = S.fs.get(st.id);
       if (ov) { rows.push(fsToRow(ov, 'override', st)); used.add(ov.id); }
-      else rows.push({ key: st.id, id: st.id, kind: 'static', title: st.title, aliases: st.aliases || [], category: st.category || '', active: true, updatedAt: 0, updatedBy: '', version: 0, baseTitle: st.title, dupes: st.dupes });
+      else rows.push({ key: st.id, id: st.id, kind: 'static', title: st.title, aliases: st.aliases || [], category: st.category || '', note: st.note || '', active: true, updatedAt: 0, updatedBy: '', version: 0, baseTitle: st.title, dupes: st.dupes });
     }
     for (const d of S.fs.values()) if (!used.has(d.id)) rows.push(fsToRow(d, d.origin === 'static-override' ? 'override' : 'custom', null));
     rows.sort((a, b) => (b.updatedAt - a.updatedAt) || a.title.localeCompare(b.title, 'zh-Hant'));
@@ -104,7 +104,7 @@
       if (S.f.status && (S.f.status === 'on') !== r.active) return false;
       if (S.f.src && r.kind !== S.f.src) return false;
       if (!q && !raw) return true;
-      return [r.title, ...r.aliases].some(n => (q && H.normKey(n).includes(q)) || String(n).toLowerCase().includes(raw));
+      return [r.title, r.note || '', ...r.aliases].some(n => (q && H.normKey(n).includes(q)) || String(n).toLowerCase().includes(raw));
     });
   }
   function renderList() {
@@ -116,29 +116,24 @@
     $('pgInfo').textContent = `第 ${S.f.page + 1} / ${pages} 頁`;
     $('pgPrev').disabled = S.f.page <= 0; $('pgNext').disabled = S.f.page >= pages - 1;
     if (!view.length) { $('songList').innerHTML = '<div class="text-center text-sm text-slate-400 py-8">沒有符合的歌曲</div>'; return; }
+    // 單列版面：分類下拉選單直接在歌名前，不再用第二行呈現分類或資訊。
     $('songList').innerHTML = view.map(r => {
       const [kindText, kindCls] = KIND[r.kind];
-      const names = r.aliases.length ? `<div class="text-[11px] text-slate-400 truncate">別名：${esc(r.aliases.join('、'))}</div>` : '';
-      const upd = r.updatedAt ? `${fmtTime(r.updatedAt)}｜${esc(r.updatedBy)}｜v${r.version}` : '未修改（原始資料）';
-      const edit = S.canEdit ? '編輯' : '檢視';
-      const dis = S.canEdit ? '' : 'disabled';
-      return `<div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-3 flex flex-col sm:flex-row sm:items-center gap-2 ${r.active ? '' : 'opacity-70'}">
-        <div class="min-w-0 flex-1">
-          <div class="font-extrabold text-sm truncate">${esc(r.title)}${r.dupes ? `<span class="ml-1 chip bg-amber-500/15 text-amber-600">原庫另有 ${r.dupes} 筆同名</span>` : ''}</div>
-          ${names}
-          <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
-            ${r.category ? `<span class="chip bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">${esc(r.category)}</span>` : ''}
-            <span class="chip ${kindCls}">${kindText}</span>
-            <span class="chip ${r.active ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500'}">${r.active ? '啟用' : '已停用'}</span>
-            <span class="text-slate-400">${upd}</span>
-          </div>
-        </div>
-        <div class="flex flex-wrap gap-1.5 sm:justify-end">
-          <button class="btn btn-primary" data-act="edit" data-key="${esc(r.key)}">${edit}</button>
-          <button class="btn btn-ghost" data-act="toggle" data-key="${esc(r.key)}" ${dis}>${r.active ? '停用' : '啟用'}</button>
-          ${r.kind === 'override' ? `<button class="btn btn-ghost" data-act="revert" data-key="${esc(r.key)}" ${dis} title="刪除覆寫、恢復靜態原始歌詞">還原原始</button>` : ''}
-          ${r.kind === 'custom' ? `<button class="btn btn-danger" data-act="delete" data-key="${esc(r.key)}" ${dis}>刪除</button>` : ''}
-        </div>
+      const ed = S.canEdit ? '' : 'disabled';
+      const categoryOptions = [...new Set([...CATS, r.category || '其他'])].map(c =>
+        `<option value="${esc(c)}" ${r.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
+      const note = r.note ? `<span class="chip bg-amber-500/10 text-amber-700 dark:text-amber-300 shrink-0">${esc(r.note)}</span>` : '';
+      const full = [r.title, r.note, r.aliases.join('、'), kindText].filter(Boolean).join('｜');
+      return `<div class="hymn-admin-one-row rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card px-2.5 py-2 flex items-center gap-2 min-w-[600px] ${r.active ? '' : 'opacity-70'}" title="${esc(full)}">
+        <select class="field !w-[92px] !min-w-[92px] !px-1.5 !py-1 text-xs font-bold" data-category="${esc(r.key)}" aria-label="${esc(r.title)}分類" ${ed}>${categoryOptions}</select>
+        <div class="hymn-row-title min-w-[110px] flex-1 font-extrabold text-sm truncate">${esc(r.title)}</div>
+        ${note}
+        <span class="chip ${kindCls} hidden md:inline shrink-0">${kindText}</span>
+        <span class="chip ${r.active ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500'} shrink-0">${r.active ? '啟用' : '停用'}</span>
+        <button class="btn btn-primary shrink-0" data-act="edit" data-key="${esc(r.key)}">${S.canEdit ? '編輯' : '檢視'}</button>
+        <button class="btn btn-ghost shrink-0" data-act="toggle" data-key="${esc(r.key)}" ${ed}>${r.active ? '停用' : '啟用'}</button>
+        ${r.kind === 'override' ? `<button class="btn btn-ghost shrink-0" data-act="revert" data-key="${esc(r.key)}" ${ed}>還原原始</button>` : ''}
+        ${r.kind === 'custom' ? `<button class="btn btn-danger shrink-0" data-act="delete" data-key="${esc(r.key)}" ${ed}>刪除</button>` : ''}
       </div>`;
     }).join('');
   }
@@ -166,9 +161,11 @@
 
   // ------------------------------------------------------------------ 寫入（歌曲 + 修訂 + 索引：同一個交易）
   function indexEntry(d) {
-    return { i: d.id, t: d.title, a: d.aliases, c: d.category, on: d.active, b: d.baseId || '', bt: d.baseTitle || '', v: Date.now() };
+    return { i: d.id, t: d.title, a: d.aliases, c: d.category, m: d.note || '', lc: H.charCount(d.lyrics || ''), on: d.active, b: d.baseId || '', bt: d.baseTitle || '', v: Date.now() };
   }
   async function writeSong(d) {
+    if (d.origin === 'custom' && !S.staticOk) throw new Error('原始歌詞庫清單未完成載入，為避免重複歌曲，請重新整理後再上傳。');
+    if ((d.note || '').length > 80) throw new Error('版本備註最多 80 字。');
     const email = window.auth.currentUser.email;
     const songRef = window.db.collection('hymn_songs').doc(d.id);
     const idxRef = window.db.collection('hymn_meta').doc('index');
@@ -176,18 +173,28 @@
       const songSnap = await tx.get(songRef);
       const idxSnap = await tx.get(idxRef);
       const prev = songSnap.exists ? songSnap.data() : null;
+      // 以同一筆 hymn_meta/index 交易檢查同名+備註，避免兩位管理員同時新增重複版本。
+      const indexed = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== d.id)
+        .map(e => ({ id: e.i, title: e.t, note: e.m || '' }));
+      const staticRows = S.staticSongs.filter(e => e.id !== d.id && !indexed.some(x => x.id === e.id));
+      const versions = [...indexed, ...staticRows];
+      const conflict = H.versionConflict(d.title, d.note || '', versions, d.id);
+      const isGrandfathered = (prev && H.normKey(prev.title) === H.normKey(d.title) &&
+        H.normKey(prev.note || '') === H.normKey(d.note || '')) ||
+        (d.origin === 'static-override' && H.normKey(d.baseTitle) === H.normKey(d.title) && !d.note);
+      if (conflict.error && !isGrandfathered) throw new Error(conflict.error);
       const version = (prev ? prev.version || 0 : 0) + 1;
-      const doc = { title: d.title, aliases: d.aliases, category: d.category, lyrics: d.lyrics, active: d.active, origin: d.origin, version,
+      const doc = { title: d.title, aliases: d.aliases, category: d.category, note: d.note || '', lyrics: d.lyrics, active: d.active, origin: d.origin, version,
         updatedAt: ts(), updatedBy: email, createdAt: prev ? prev.createdAt : ts(), createdBy: prev ? prev.createdBy : email };
       if (d.origin === 'static-override') { doc.baseId = d.baseId; doc.baseTitle = d.baseTitle; }
       if (!prev && d.origin === 'static-override' && d.originalLyrics) {
-        tx.set(songRef.collection('revisions').doc(), { title: d.baseTitle, aliases: [], category: '', lyrics: d.originalLyrics, active: true, action: 'original', version: 0, editedAt: ts(), editedBy: email });
+        tx.set(songRef.collection('revisions').doc(), { title: d.baseTitle, aliases: [], category: '', note: '', lyrics: d.originalLyrics, active: true, action: 'original', version: 0, editedAt: ts(), editedBy: email });
       }
       tx.set(songRef, doc);
-      tx.set(songRef.collection('revisions').doc(), { title: d.title, aliases: d.aliases, category: d.category, lyrics: d.lyrics, active: d.active, action: d.action, version, editedAt: ts(), editedBy: email });
+      tx.set(songRef.collection('revisions').doc(), { title: d.title, aliases: d.aliases, category: d.category, note: d.note || '', lyrics: d.lyrics, active: d.active, action: d.action, version, editedAt: ts(), editedBy: email });
       const songs = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== d.id);
       songs.push(indexEntry(d));
-      tx.set(idxRef, { songs, rev: Date.now(), count: songs.length, updatedAt: ts(), updatedBy: email });
+      tx.set(idxRef, { songs, rev: Math.max(Date.now(), Number(idxSnap.data()?.rev || 0) + 1), count: songs.length, updatedAt: ts(), updatedBy: email });
     });
   }
   async function removeSong(id, action) {
@@ -199,11 +206,11 @@
       const idxSnap = await tx.get(idxRef);
       if (songSnap.exists) {
         const p = songSnap.data();
-        tx.set(songRef.collection('revisions').doc(), { title: p.title, aliases: p.aliases || [], category: p.category || '', lyrics: p.lyrics, active: p.active, action, version: (p.version || 0) + 1, editedAt: ts(), editedBy: email });
+        tx.set(songRef.collection('revisions').doc(), { title: p.title, aliases: p.aliases || [], category: p.category || '', note: p.note || '', lyrics: p.lyrics, active: p.active, action, version: (p.version || 0) + 1, editedAt: ts(), editedBy: email });
         tx.delete(songRef);
       }
       const songs = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== id);
-      tx.set(idxRef, { songs, rev: Date.now(), count: songs.length, updatedAt: ts(), updatedBy: email });
+      tx.set(idxRef, { songs, rev: Math.max(Date.now(), Number(idxSnap.data()?.rev || 0) + 1), count: songs.length, updatedAt: ts(), updatedBy: email });
     });
   }
   async function fetchOriginalLyrics(id) {
@@ -230,10 +237,24 @@
       const ov = S.fs.get(row.id);
       if (ov) { lyrics = ov.lyrics; origin = ov.origin; if (origin === 'static-override') extra = { baseId: ov.baseId, baseTitle: ov.baseTitle }; }
       else { lyrics = await fetchOriginalLyrics(row.id); origin = 'static-override'; extra = { baseId: row.id, baseTitle: row.title, originalLyrics: lyrics }; }
-      await writeSong({ id: row.id, title: row.title, aliases: row.aliases, category: row.category, lyrics, active: next, origin, action: next ? 'enable' : 'disable', ...extra });
+      await writeSong({ id: row.id, title: row.title, aliases: row.aliases, category: row.category, note: row.note || '', lyrics, active: next, origin, action: next ? 'enable' : 'disable', ...extra });
       await loadAll(); verifySync();
     }, next ? '啟用' : '停用');
   }
+  async function quickCategory(row, category) {
+    if (!S.canEdit || !category || row.category === category) return;
+    await guarded(async () => {
+      const existing = S.fs.get(row.id);
+      const lyrics = existing ? existing.lyrics : await fetchOriginalLyrics(row.id);
+      const origin = existing ? existing.origin : 'static-override';
+      const extra = origin === 'static-override' ? { baseId: row.id, baseTitle: existing?.baseTitle || row.title,
+        ...(!existing ? { originalLyrics: lyrics } : {}) } : {};
+      await writeSong({ id: row.id, title: row.title, aliases: row.aliases, category, note: row.note || '',
+        lyrics, active: row.active, origin, action: 'category', ...extra });
+      await loadAll(); verifySync();
+    }, '更新分類');
+  }
+
   async function revertRow(row) {
     if (!S.canEdit || !confirm(`確定將「${row.title}」還原為靜態原始版本？\n後台覆寫版本（含停用狀態）會被移除；修改紀錄仍保留。`)) return;
     await guarded(async () => { await removeSong(row.id, 'revert-to-static'); await loadAll(); verifySync(); }, '還原');
@@ -288,10 +309,11 @@
     }
     $('edName').value = row ? row.title : '';
     $('edAliases').value = row ? row.aliases.join(', ') : '';
+    $('edVersionNote').value = row ? row.note || '' : '';
     fillCategories(row ? row.category : '慢歌', row ? row.category : '');
     $('edActive').checked = row ? row.active : true;
     $('edLyrics').value = lyrics;
-    ['edName', 'edAliases', 'edLyrics', 'edCat', 'edCatOther', 'edActive'].forEach(id => { $(id).disabled = ro; });
+    ['edName', 'edAliases', 'edLyrics', 'edCat', 'edCatOther', 'edVersionNote', 'edActive'].forEach(id => { $(id).disabled = ro; });
     $('edSave').disabled = loadFailed;
     $('editorModal').classList.remove('hidden');
     refreshPreview();
@@ -302,7 +324,7 @@
     const title = H.stripBrackets($('edName').value);
     const aliases = H.parseAliases($('edAliases').value, title);
     let category = $('edCat').value === '__other' ? $('edCatOther').value.trim() : $('edCat').value;
-    return { title, aliases, category: (category || '其他').slice(0, 20), lyricsRaw: $('edLyrics').value, active: $('edActive').checked };
+    return { title, aliases, category: (category || '其他').slice(0, 20), note: $('edVersionNote').value.trim(), lyricsRaw: $('edLyrics').value, active: $('edActive').checked };
   }
   function refreshPreview() {
     if (!S.ed) return;
@@ -314,7 +336,11 @@
       : '<div class="text-slate-400 text-xs">尚無歌詞</div>';
     const items = [];
     a.errors.forEach(t => items.push(`<div class="text-rose-500">⛔ ${esc(t)}</div>`));
-    sim.exact.forEach(r => items.push(`<div class="text-amber-600 dark:text-amber-400">⚠️ 已有同名／同別名歌曲：「${esc(r.title)}」（${esc(KIND[(rowByKey(r.id) || {}).kind || 'custom'][0])}）。請確認不是重複新增；若要修改請直接編輯該首。</div>`));
+    const exactTitle = H.versionConflict(f.title, f.note, S.rows, S.ed.id);
+    const grandfathered = !!S.ed.row && H.normKey(S.ed.row.title) === H.normKey(f.title) &&
+      H.normKey(S.ed.row.note || '') === H.normKey(f.note || '');
+    if (exactTitle.matches.length) items.push(`<div class="text-amber-600 dark:text-amber-400">⚠️ 已有同名歌曲：${exactTitle.matches.map(x => esc(x.title + '（' + (x.note || '原始版') + '）')).join('、')}。</div>`);
+    if (exactTitle.error && !grandfathered) items.push(`<div class="text-rose-600 font-bold">⛔ ${esc(exactTitle.error)}</div>`);
     sim.similar.slice(0, 3).forEach(r => items.push(`<div class="text-amber-600 dark:text-amber-400">ℹ️ 可能相似的歌名：「${esc(r.title)}」</div>`));
     a.warnings.forEach(t => items.push(`<div class="text-amber-600 dark:text-amber-400">⚠️ ${esc(t)}</div>`));
     if (!items.length && a.sections.length) items.push('<div class="text-emerald-600 dark:text-emerald-400">✅ 格式正常，可儲存。</div>');
@@ -333,13 +359,16 @@
     const f = currentForm(), ed = S.ed;
     const a = H.analyze(f.title, f.lyricsRaw, { aliases: f.aliases });
     if (a.errors.length) { showError(a.errors.join(' ')); return; }
-    const sim = H.findSimilar(f.title, f.aliases, S.rows.map(r => ({ id: r.id, title: r.title, aliases: r.aliases })), ed.id);
-    if (sim.exact.length && (!ed.existing || (ed.row && H.normKey(ed.row.title) !== H.normKey(f.title))) &&
-        !confirm(`已有同名歌曲：「${sim.exact[0].title}」。\n新增後前台會以這一首（後台版本）為準。確定仍要儲存？`)) return;
+    const conflict = H.versionConflict(f.title, f.note, S.rows, ed.id);
+    const unchangedVersion = ed.row && H.normKey(ed.row.title) === H.normKey(f.title) &&
+      H.normKey(ed.row.note || '') === H.normKey(f.note || '');
+    if (conflict.error && !unchangedVersion) { showError(conflict.error); refreshPreview(); return; }
+    if (conflict.matches.length && !unchangedVersion &&
+        !confirm(`「${f.title}」已有其他版本，確定新增備註「${f.note}」的獨立版本？`)) return;
     S.busy = true; $('edSave').disabled = true; $('edSave').textContent = '儲存中…';
     try {
       await writeSong({ id: ed.id, title: f.title, aliases: f.aliases, category: f.category, lyrics: a.normalized, active: f.active,
-        origin: ed.origin, baseId: ed.baseId, baseTitle: ed.baseTitle, originalLyrics: ed.originalLyrics, action: ed.existing ? 'update' : 'create' });
+        note: f.note, origin: ed.origin, baseId: ed.baseId, baseTitle: ed.baseTitle, originalLyrics: ed.originalLyrics, action: ed.existing ? 'update' : 'create' });
       closeEditor();
       S.busy = false;
       await loadAll(); verifySync();
@@ -354,18 +383,125 @@
     showError('');
     try {
       if (file.size > 5 * 1024 * 1024) throw new Error('檔案超過 5 MB。');
-      const r = await H.readDocx(await file.arrayBuffer(), file.name, window.JSZip);
+      const r = await H.readWord(await file.arrayBuffer(), file.name, window.JSZip, window.docToText);
       if (!S.ed.existing || !$('edName').value.trim()) $('edName').value = r.title;
       $('edLyrics').value = r.lyrics;
       refreshPreview();
+      const dup = H.versionConflict($('edName').value, $('edVersionNote').value, S.rows, S.ed.id);
+      if (dup.matches.length && !S.ed.existing) {
+        showError(dup.error || `「${r.title}」已有其他版本；請確認此歌的新版本備註。`);
+        $('edVersionNote').focus();
+      }
       if (r.warnings.length) $('edIssues').insertAdjacentHTML('beforeend', r.warnings.map(w => `<div class="text-amber-600 dark:text-amber-400">📄 ${esc(w)}</div>`).join(''));
       if (S.ed.existing && H.normKey(r.title) !== H.normKey($('edName').value)) $('edIssues').insertAdjacentHTML('beforeend', `<div class="text-amber-600 dark:text-amber-400">📄 Word 內的歌名是「${esc(r.title)}」，與目前歌名不同；已保留目前歌名。</div>`);
       setMode('text');
     } catch (e) { showError('Word 匯入失敗：' + (e.message || e)); }
   }
 
+  // ------------------------------------------------------------------ 多個 Word 匯入：僅解析與預覽；確認後逐首寫入。
+  function validateBulkItem(item) {
+    if (item.error || item.done) return item.error || '';
+    const a = H.analyze(item.title, item.lyrics, { aliases: [] });
+    if (a.errors.length) return a.errors[0];
+    const others = [...S.rows, ...S.bulk.filter(x => !x.error && !x.done && x.id !== item.id)];
+    return H.versionConflict(item.title, item.note, others, item.id).error;
+  }
+
+  function renderBulk() {
+    const panel = $('bulkPanel');
+    panel.classList.toggle('hidden', !S.bulk.length);
+    if (!S.bulk.length) return;
+    let valid = 0, invalid = 0, done = 0;
+    $('bulkRows').innerHTML = S.bulk.map((item, i) => {
+      const error = validateBulkItem(item);
+      if (item.done) done++; else if (error) invalid++; else valid++;
+      return `<div class="rounded-xl border border-slate-200 dark:border-white/10 p-2 space-y-1.5 text-xs" data-bulk-row="${i}">
+        <div class="flex items-center justify-between gap-2"><b class="truncate">${esc(item.fileName)}</b><span class="shrink-0 ${item.done ? 'text-emerald-600' : error ? 'text-rose-600' : 'text-emerald-600'}">${item.done ? '✅ 已匯入' : error ? '⚠️ 需處理' : '✅ 可匯入'}</span></div>
+        ${!item.done ? `<div class="grid grid-cols-1 sm:grid-cols-[1fr_150px_110px] gap-2">
+          <input class="field" aria-label="歌名" data-bulk="${i}" data-field="title" maxlength="100" value="${esc(item.title)}" placeholder="歌名">
+          <input class="field" aria-label="版本備註" data-bulk="${i}" data-field="note" maxlength="80" value="${esc(item.note || '')}" placeholder="台語版／CLC版">
+          <select class="field" data-bulk="${i}" data-field="category">${CATS.map(c => `<option value="${esc(c)}" ${c === item.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+          </div>` : ''}
+        ${error && !item.done ? `<div class="text-rose-600">${esc(error)}</div>` : ''}
+        ${item.warnings?.length ? `<div class="text-amber-600">${esc(item.warnings.join('；'))}</div>` : ''}
+      </div>`;
+    }).join('');
+    $('bulkStatus').textContent = `已解析 ${S.bulk.length} 份｜可匯入 ${valid}｜待修正／無法讀取 ${invalid}｜已匯入 ${done}。`;
+    $('bulkSave').disabled = !S.canEdit || !valid || S.busy;
+  }
+
+  async function ingestBulk(files) {
+    if (!S.canEdit || S.busy) return;
+    const incoming = [...files].filter(f => /\.docx?$/i.test(f.name));
+    if (!incoming.length) { alert('請選擇 .docx 或 .doc Word 檔案（不使用 ZIP）。'); return; }
+    if (incoming.length + S.bulk.length > 100) { alert('每次最多 100 個 Word 檔，請分批操作。'); return; }
+    $('bulkPanel').classList.remove('hidden');
+    $('bulkStatus').textContent = '正在本機解析 Word 檔案…';
+    for (const file of incoming) {
+      const item = { id: randomId(), fileName: file.name, title: '', note: '', category: '慢歌', lyrics: '', warnings: [], error: '', done: false };
+      try {
+        if (file.size > 5 * 1024 * 1024) throw new Error('單一檔案不可超過 5 MB');
+        const result = await H.readWord(await file.arrayBuffer(), file.name, window.JSZip, window.docToText);
+        item.title = result.title; item.lyrics = result.lyrics; item.warnings = result.warnings || [];
+      } catch (e) { item.error = e.message || String(e); }
+      S.bulk.push(item); renderBulk();
+    }
+    const dup = S.bulk.filter(x => !x.error && !x.done && H.versionConflict(x.title, x.note,
+      [...S.rows, ...S.bulk.filter(y => y.id !== x.id && !y.error)], x.id).matches.length).length;
+    if (dup) alert(`偵測到 ${dup} 首同名歌曲。請在匯入清單的「版本備註」填入台語版、CLC版等不同名稱；相同歌名＋相同備註無法儲存。`);
+    renderBulk();
+  }
+
+  async function saveBulk() {
+    if (!S.canEdit || S.busy) return;
+    const ready = S.bulk.filter(x => !x.done && !validateBulkItem(x));
+    if (!ready.length) { alert('沒有合格的歌曲可以匯入；請先修改重複歌名的版本備註。'); return; }
+    if (!confirm(`將 ${ready.length} 首合格歌曲新增到 Firestore？失敗的歌曲會留在清單供修正。`)) return;
+    S.busy = true;
+    let success = 0;
+    const failures = [];
+    $('bulkSave').disabled = true;
+    try {
+      for (const item of ready) {
+        try {
+          const a = H.analyze(item.title, item.lyrics);
+          if (a.errors.length) throw new Error(a.errors[0]);
+          await writeSong({ id: item.id, title: item.title.trim(), aliases: [], category: item.category,
+            note: item.note.trim(), lyrics: a.normalized, active: true, origin: 'custom', action: 'create' });
+          item.done = true; success++;
+        } catch (e) { item.error = friendly(e); failures.push(item.fileName + '：' + item.error); }
+        $('bulkStatus').textContent = `已儲存 ${success}/${ready.length} 首…`;
+      }
+      await loadAll(); verifySync();
+      renderBulk();
+      alert(`成功匯入 ${success} 首。${failures.length ? '另有 ' + failures.length + ' 首失敗，請查看清單。' : ''}`);
+    } finally { S.busy = false; renderBulk(); }
+  }
+
+  function initializeBulk() {
+    const input = $('bulkFiles'), drop = $('bulkDrop');
+    drop.addEventListener('click', () => { if (S.canEdit) input.click(); });
+    drop.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && S.canEdit) { e.preventDefault(); input.click(); } });
+    input.addEventListener('change', e => { ingestBulk(e.target.files); e.target.value = ''; });
+    for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add('bg-teal-500/10'); });
+    for (const type of ['dragleave', 'drop']) drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('bg-teal-500/10'); });
+    drop.addEventListener('drop', e => { if (S.canEdit) ingestBulk(e.dataTransfer.files); });
+    $('bulkRows').addEventListener('input', e => {
+      const target = e.target.closest('[data-field]'); if (!target) return;
+      const item = S.bulk[Number(target.dataset.bulk)]; if (!item) return;
+      item[target.dataset.field] = target.value; item.error = '';
+      // 保持輸入焦點：輸入中只更新狀態，不重建整個輸入列。
+      const status = H.versionConflict(item.title, item.note,
+        [...S.rows, ...S.bulk.filter(x => x.id !== item.id && !x.error)], item.id);
+      $('bulkStatus').textContent = status.error || '正在調整匯入資料；離開欄位後會更新檢查結果。';
+    });
+    $('bulkRows').addEventListener('change', () => renderBulk());
+    $('bulkSave').addEventListener('click', saveBulk);
+    $('bulkClear').addEventListener('click', () => { if (!S.busy) { S.bulk = []; renderBulk(); } });
+  }
+
   // ------------------------------------------------------------------ 修改紀錄
-  const ACTION = { create: '新增', update: '修改', enable: '啟用', disable: '停用', original: '原始版本（覆寫前）', 'revert-to-static': '還原為靜態原始', delete: '刪除' };
+  const ACTION = { category: '調整分類', create: '新增', update: '修改', enable: '啟用', disable: '停用', original: '原始版本（覆寫前）', 'revert-to-static': '還原為靜態原始', delete: '刪除' };
   async function openHistory() {
     if (!S.ed || !S.ed.existing) return;
     $('historyModal').classList.remove('hidden');
@@ -376,14 +512,14 @@
       $('historyBody').innerHTML = snap.docs.map((d, i) => {
         const r = d.data();
         return `<div class="rounded-xl border border-slate-200 dark:border-white/10 p-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2"><div><b>${esc(ACTION[r.action] || r.action)}</b> ｜ ${fmtTime(millis(r.editedAt))} ｜ ${esc(r.editedBy)} ｜ v${r.version}</div>
+          <div class="flex flex-wrap items-center justify-between gap-2"><div><b>${esc(ACTION[r.action] || r.action)}</b>${r.note ? `｜${esc(r.note)}` : ''} ｜ ${fmtTime(millis(r.editedAt))} ｜ ${esc(r.editedBy)} ｜ v${r.version}</div>
           ${S.canEdit ? `<button class="btn btn-ghost" data-rev="${i}">載入到編輯器</button>` : ''}</div>
           <details class="mt-1"><summary class="cursor-pointer text-slate-500">${esc(r.title)}（${r.active ? '啟用' : '停用'}）— 檢視歌詞</summary><pre class="whitespace-pre-wrap mt-1 text-[11px]">${esc(r.lyrics)}</pre></details></div>`;
       }).join('');
       $('historyBody').onclick = ev => {
         const b = ev.target.closest('[data-rev]'); if (!b) return;
         const r = snap.docs[Number(b.dataset.rev)].data();
-        $('edName').value = r.title; $('edAliases').value = (r.aliases || []).join(', ');
+        $('edName').value = r.title; $('edAliases').value = (r.aliases || []).join(', '); $('edVersionNote').value = r.note || '';
         fillCategories(r.category, r.category); $('edLyrics').value = r.lyrics; $('edActive').checked = r.active !== false;
         refreshPreview(); closeHistory();
       };
@@ -395,7 +531,7 @@
     if (!S.canEdit || !confirm('從 Firestore 目前所有後台歌曲重新產生前台搜尋索引？（索引不一致時使用）')) return;
     await guarded(async () => {
       await loadFs();
-      const songs = [...S.fs.values()].map(d => indexEntry({ id: d.id, title: d.title, aliases: d.aliases || [], category: d.category || '', active: d.active !== false, baseId: d.baseId, baseTitle: d.baseTitle }));
+      const songs = [...S.fs.values()].map(d => indexEntry({ id: d.id, title: d.title, aliases: d.aliases || [], category: d.category || '', active: d.active !== false, baseId: d.baseId, baseTitle: d.baseTitle, note: d.note || '', lyrics: d.lyrics }));
       await window.db.collection('hymn_meta').doc('index').set({ songs, rev: Date.now(), count: songs.length, updatedAt: ts(), updatedBy: window.auth.currentUser.email });
       await loadAll(); verifySync();
       alert(`已重建索引：${songs.length} 首。`);
@@ -477,16 +613,22 @@
   window.HymnAdmin = { showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
 
   document.addEventListener('DOMContentLoaded', () => {
+    initializeBulk();
     $('fSearch').addEventListener('input', () => { S.f.page = 0; renderList(); });
     $('fCategory').addEventListener('change', e => { S.f.cat = e.target.value; S.f.page = 0; renderList(); });
     $('fStatus').addEventListener('change', e => { S.f.status = e.target.value; S.f.page = 0; renderList(); });
     $('fSource').addEventListener('change', e => { S.f.src = e.target.value; S.f.page = 0; renderList(); });
+    $('songList').addEventListener('change', ev => {
+      const select = ev.target.closest('[data-category]'); if (!select) return;
+      const row = rowByKey(select.dataset.category);
+      if (row) quickCategory(row, select.value);
+    });
     $('songList').addEventListener('click', ev => {
       const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
       const row = rowByKey(b.dataset.key); if (!row) return;
       ({ edit: openEditor, toggle: toggleRow, revert: revertRow, delete: deleteRow })[b.dataset.act](row);
     });
-    ['edName', 'edAliases', 'edLyrics', 'edActive'].forEach(id => $(id).addEventListener('input', refreshPreview));
+    ['edName', 'edAliases', 'edVersionNote', 'edLyrics', 'edActive'].forEach(id => $(id).addEventListener('input', refreshPreview));
     $('edCat').addEventListener('change', () => { $('edCatOther').classList.toggle('hidden', $('edCat').value !== '__other'); refreshPreview(); });
     $('wordFile').addEventListener('change', onWordFile);
     $('sourceRows').addEventListener('input', ev => {

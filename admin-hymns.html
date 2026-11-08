@@ -14,8 +14,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-  <!-- .docx 解壓縮（JSZip 3.10.1） -->
+  <!-- .docx 用 JSZip；.doc 用純瀏覽器 JavaScript MS-DOC 解析器（0BSD） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/Alpaq92/JSDoc@main/src/docToText.js"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,6 +35,11 @@
     html { font-size: 15px; }
     body { -webkit-font-smoothing: antialiased; transition: background-color .3s ease, color .3s ease; font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; }
     #clc-header { font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif !important; font-size: 16px; }
+    /* 歌詞清單固定單行：不受 Tailwind CDN 載入狀態影響，手機可以橫向滑動。 */
+    .hymn-admin-one-row { display:flex; align-items:center; flex-wrap:nowrap; gap:8px; min-width:600px; }
+    .hymn-admin-one-row .hymn-row-title { flex:1; min-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .hymn-admin-one-row > button, .hymn-admin-one-row > select { flex-shrink:0; }
+    .hymn-admin-one-row select.field { width:92px !important; min-width:92px !important; }
     .field { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 8px 11px; width: 100%; font-size: 13px; color: #1e293b; }
     .dark .field { background: #11131B; border-color: rgba(255,255,255,.12); color: #e2e8f0; }
     .field:focus { outline: none; box-shadow: 0 0 0 2px #007E8A; }
@@ -99,7 +105,24 @@
           </div>
           <div id="listStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></div>
         </div>
-        <div id="songList" class="space-y-2"></div>
+        <!-- V3：多個 Word 直接拖曳，檢查後才真正寫入 Firestore；不接收 ZIP -->
+        <section id="bulkArea" class="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-brand-card p-3 space-y-2">
+          <div id="bulkDrop" role="button" tabindex="0" aria-label="拖曳或選取多個 Word 檔案"
+               class="rounded-xl border-2 border-dashed border-teal-500/35 hover:border-teal-500/70 p-3 text-center text-xs cursor-pointer transition-colors">
+            <b>📄 多首歌詞匯入</b>　拖曳多個 Word 檔到此，或 <span class="text-teal-600 dark:text-teal-300 underline">點選檔案</span>
+            <div class="text-[11px] text-slate-500 mt-1">支援 .docx／.doc，可多選；先檢查同名與備註，確認後才儲存。不支援 ZIP。</div>
+          </div>
+          <input id="bulkFiles" type="file" accept=".docx,.doc" multiple class="hidden">
+          <div id="bulkPanel" class="hidden space-y-2">
+            <div id="bulkStatus" class="text-xs text-slate-600 dark:text-slate-300" role="status"></div>
+            <div id="bulkRows" class="space-y-2 max-h-[34rem] overflow-y-auto"></div>
+            <div class="flex flex-wrap justify-end gap-2">
+              <button id="bulkClear" type="button" class="btn btn-ghost">清除清單</button>
+              <button id="bulkSave" type="button" class="btn btn-primary">匯入全部合格歌曲</button>
+            </div>
+          </div>
+        </section>
+        <div id="songList" class="space-y-2 overflow-x-auto"></div>
         <div class="flex items-center justify-center gap-3 text-xs">
           <button id="pgPrev" class="btn btn-ghost" onclick="HymnAdmin.page(-1)">上一頁</button>
           <span id="pgInfo" class="text-slate-500"></span>
@@ -151,7 +174,7 @@
       </div>
       <div id="wordBox" class="hidden rounded-xl border border-dashed border-slate-300 dark:border-white/20 p-3 text-xs space-y-2">
         <input id="wordFile" type="file" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="text-xs">
-        <p class="text-slate-500 dark:text-slate-400">支援 .docx：第一行當歌名，並辨識 Verse／Chorus／Bridge。舊版 .doc 無法在瀏覽器安全解析，請先另存為 .docx。上傳後會先顯示預覽，確認後才儲存。</p>
+        <p class="text-slate-500 dark:text-slate-400">支援 .docx 與傳統 .doc；檔案在瀏覽器端解析，文字會先顯示預覽，確認後才儲存。僅圖片的 Word 仍需手動輸入。</p>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <label class="text-xs font-bold block">歌名<input id="edName" class="field mt-1" maxlength="100"></label>
@@ -160,6 +183,7 @@
         </label>
       </div>
       <label class="text-xs font-bold block">英文歌名／其他別名（逗號或換行分隔，最多 20 個）<textarea id="edAliases" rows="2" class="field mt-1"></textarea></label>
+      <label class="text-xs font-bold block">版本備註（如「台語版」「CLC版」；同名歌曲必填且不可重複）<input id="edVersionNote" class="field mt-1" maxlength="80" placeholder="可留空；若與其他歌曲同名則必填"></label>
       <div class="grid lg:grid-cols-2 gap-3">
         <label class="text-xs font-bold block">歌詞全文（段落標籤獨立一行：Verse / Chorus / Bridge，可寫 Verse 1、Verse 2）
           <textarea id="edLyrics" rows="16" class="field mt-1 font-mono leading-relaxed" spellcheck="false"></textarea>
