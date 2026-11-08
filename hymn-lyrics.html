@@ -12,6 +12,7 @@
   <meta name="theme-color" content="#007E8A">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
+  <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
   <!-- Tailwind CSS -->
@@ -223,11 +224,16 @@
           <h2 class="text-sm sm:text-base font-extrabold flex items-center space-x-1.5 text-slate-900 dark:text-white">
             <span>🔍 歌詞搜尋抓取系統</span>
           </h2>
-          <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">3 階優先順序</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="sourceBadge" class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">3 階優先順序</span>
+            <!-- V2：歌詞管理入口（重用 header.js 的 Firebase 登入與管理員狀態，不另建帳號系統） -->
+            <button id="hymnAdminGear" type="button" onclick="openHymnAdmin()" title="歌詞管理（管理員）" aria-label="歌詞管理（管理員）"
+                    class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-[13px] transition active:scale-95">⚙️</button>
+          </div>
         </div>
 
         <!-- 優先檢索順序指引 -->
-        <div class="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-white/[0.03] p-2.5 rounded-xl border border-slate-200/60 dark:border-white/5">
+        <div id="sourceOrderList" class="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-white/[0.03] p-2.5 rounded-xl border border-slate-200/60 dark:border-white/5">
           <div class="flex items-center justify-between gap-2">
             <b class="text-teal-600 dark:text-teal-400">🥇 第一優先：</b>
             <span>教會 Word 歌詞庫（可打錯字、同音字）</span>
@@ -255,6 +261,8 @@
 
         <!-- 狀態進度提示 -->
         <div id="fetchStatus" class="hidden text-xs rounded-xl p-2.5"></div>
+        <!-- V2：連結型來源（只能開啟外部網站搜尋，不會自動取得歌詞） -->
+        <div id="linkSources" class="hidden text-xs rounded-xl p-2.5 border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] space-y-1.5"></div>
 
         <div class="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs text-slate-500">
           <span>詩歌編輯操作</span>
@@ -313,6 +321,14 @@
           <button onclick="exportToPdfFile()" id="btnDownloadPdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
             <span>📥 直接下載 PDF</span>
           </button>
+          <!-- V2：PPTX（16:9 深色敬拜投影片；與紙張分頁完全獨立） -->
+          <button onclick="downloadPptx()" id="btnDownloadPptx" class="w-full py-2.5 rounded-2xl border border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
+            <span>📽️ 下載 PPTX 投影片</span>
+          </button>
+          <div class="flex items-center justify-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="pptxShowTitle" checked class="accent-[#007E8A]">含歌名頁</label>
+            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="pptxShowLabels" class="accent-[#007E8A]">顯示 Verse／Chorus 標籤</label>
+          </div>
         </div>
 
       </div>
@@ -358,6 +374,9 @@
   </footer>
 
   <script src="header.js?v=20261107-viewer-role"></script>
+  <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
+  <script src="js/hymn-pptx.js?v=20261108"></script>
 
   <script>
     // =========================================================================
@@ -499,7 +518,7 @@
       hideSuggestions();
       try {
         let items = [];
-        showProgress(`⏳ [1/3] 正在檢索：${SOURCE_NAMES[0]}...`);
+        showProgress(`⏳ [1/${(sourceCache.list || []).filter(x => x.auto).length + 1}] 正在檢索：${SOURCE_NAMES[0]}...`);
         try {
           items = await fetchSuggestions(songTitle);
         } catch (err) {
@@ -523,10 +542,14 @@
           console.warn('教會歌詞庫直接查詢失敗：', err);
         }
 
-        for (let i = 1; i < 3; i++) {
-          showProgress(`⏳ [${i + 1}/3] 正在檢索：${SOURCE_NAMES[i]}...`);
+        // V2：第 2 順位以後依管理員設定（Firestore hymn_sources）。第 1 順位固定為教會歌詞庫。
+        const configured = await loadSearchSources();
+        const autoList = configured.filter(src => src.auto);
+        for (let i = 0; i < autoList.length; i++) {
+          const src = autoList[i];
+          showProgress(`⏳ [${i + 2}/${autoList.length + 1}] 正在檢索：${src.name}...`);
           try {
-            const data = await apiJson(`/api/hymn-search?source=${i + 1}&title=${encodeURIComponent(songTitle)}`, 35000);
+            const data = await apiJson(`/api/hymn-search?source=${src.workerSource}&title=${encodeURIComponent(songTitle)}`, 35000);
             if (data.found && typeof data.lyrics === 'string' && data.lyrics.trim().length > 20) {
               parseRawLyricsIntoSong(songTitle, data.lyrics);
               renderAll();
@@ -536,15 +559,16 @@
             }
           } catch (err) {
             if (/找不到歌詞搜尋後端/.test(err.message || '')) throw err;
-            console.warn(`來源 ${i + 1} 查詢失敗：`, err);
+            console.warn(`來源 ${src.name} 查詢失敗：`, err);
           }
         }
 
+        renderLinkSources(configured, songTitle);
         if (items.length) {
           showStatus('⚠️ 沒有歌名完全相同的歌詞。下方是教會歌詞庫中相近的歌名，請點選：', 'amber');
           renderSuggestions(items);
         } else {
-          showStatus(`⚠️ 三個來源都未找到可辨識的完整歌詞。原有編輯內容已保留，可核對歌名，或在左側文字框自行貼上【${songTitle}】歌詞。`, 'amber');
+          showStatus(`⚠️ 所有可自動搜尋的來源都未找到可辨識的完整歌詞。原有編輯內容已保留，可核對歌名，或在左側文字框自行貼上【${songTitle}】歌詞。`, 'amber');
         }
       } catch (err) {
         console.error('歌詞搜尋功能：', err);
@@ -552,6 +576,7 @@
       } finally {
         btn.disabled = false;
         btnText.innerText = '抓取';
+        refreshSourcePanel();
       }
     }
 
@@ -600,6 +625,125 @@
       });
     });
 
+
+    // =========================================================================
+    // V2：搜尋來源設定（第 1 順位固定；第 2 順位以後讀取 Firestore hymn_sources）
+    // 只有 id 與 parser 同為 taiwanbible / sop 的內建來源才會自動抓取（對應 Worker 寫死的解析器）；
+    // 其他任何管理員新增的網址一律視為「連結搜尋」，只開啟外部網站，絕不當作自動來源。
+    // =========================================================================
+    const BUILTIN_PARSERS = { taiwanbible: 2, sop: 3 };
+    const DEFAULT_SOURCES = [
+      { id: 'taiwanbible', name: '台灣聖經網', url: 'https://taiwanbible.com/web/lyrics/', parser: 'taiwanbible', enabled: true, order: 2 },
+      { id: 'sop', name: '讚美之泉', url: 'https://sop.org/songs/', parser: 'sop', enabled: true, order: 3 }
+    ];
+    const sourceCache = { list: null, fromDb: false };
+
+    function safeHttps(u) {
+      try { const x = new URL(String(u)); return x.protocol === 'https:' && !x.username && !x.password ? x.href : ''; } catch (_) { return ''; }
+    }
+
+    async function loadSearchSources() {
+      let rows = null;
+      try {
+        const snap = await Promise.race([
+          window.db.collection('hymn_sources').get(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+        ]);
+        if (!snap.empty) rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      } catch (err) { console.warn('讀取搜尋來源設定失敗，使用預設順序：', err); }
+      const fromDb = !!rows;
+      const list = (rows || DEFAULT_SOURCES)
+        .filter(r => r && r.enabled !== false && typeof r.name === 'string' && r.name.trim())
+        .sort((a, b) => (Number(a.order) || 999) - (Number(b.order) || 999))
+        .map(r => {
+          const auto = BUILTIN_PARSERS[r.id] !== undefined && r.parser === r.id;
+          return { id: r.id, name: r.name.trim(), url: safeHttps(r.url), auto, workerSource: auto ? BUILTIN_PARSERS[r.id] : 0 };
+        });
+      sourceCache.list = list; sourceCache.fromDb = fromDb;
+      return list;
+    }
+
+    function linkFor(src, title) {
+      if (!src.url) return '';
+      return src.url.includes('{q}') ? safeHttps(src.url.split('{q}').join(encodeURIComponent(title))) : src.url;
+    }
+
+    async function refreshSourcePanel() {
+      const list = await loadSearchSources();
+      const box = document.getElementById('sourceOrderList');
+      const badge = document.getElementById('sourceBadge');
+      if (!box) return;
+      const medals = ['🥇', '🥈', '🥉'];
+      const colors = ['text-teal-600 dark:text-teal-400', 'text-rose-500', 'text-sky-500'];
+      const rows = [`<div class="flex items-center justify-between gap-2"><b class="text-teal-600 dark:text-teal-400">🥇 第一優先：</b><span>教會歌詞庫（含後台最新版，可打錯字、同音字）</span></div>`];
+      list.forEach((src, i) => {
+        const n = i + 1;
+        const tag = src.auto ? '' : '<span class="ml-1 text-[10px] px-1 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">連結</span>';
+        const name = src.url
+          ? `<a href="${escapeSongText(linkFor(src, '') || src.url)}" target="_blank" rel="noopener noreferrer" class="hover:underline">${escapeSongText(src.name)}</a>`
+          : escapeSongText(src.name);
+        rows.push(`<div class="flex items-center justify-between gap-2"><b class="${colors[Math.min(n, 2)]}">${medals[Math.min(n, 2)] || '▫️'} 第${['二', '三', '四', '五', '六', '七', '八', '九', '十'][i] || n + 1}優先：</b><span class="${colors[Math.min(n, 2)]}">${name}${tag}</span></div>`);
+      });
+      box.innerHTML = rows.join('');
+      if (badge) badge.textContent = `${list.length + 1} 階優先順序`;
+    }
+
+    function renderLinkSources(list, title) {
+      const box = document.getElementById('linkSources');
+      if (!box) return;
+      const links = (list || []).filter(x => !x.auto && x.url);
+      if (!links.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="font-bold text-slate-600 dark:text-slate-300">以下來源無法自動取得歌詞，請自行開啟搜尋：</div>' +
+        links.map(src => `<a href="${escapeSongText(linkFor(src, title))}" target="_blank" rel="noopener noreferrer" class="block text-[#007E8A] dark:text-teal-300 font-bold hover:underline">🔗 ${escapeSongText(src.name)}：搜尋「${escapeSongText(title)}」</a>`).join('');
+      box.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // V2：歌詞管理入口（齒輪）。登入流程完全沿用 header.js 的 triggerAdminLogin / 管理員狀態。
+    // =========================================================================
+    let hymnAdminNavPending = false;
+    function openHymnAdmin() {
+      if (window.canViewAdmin) { window.location.href = 'admin-hymns.html'; return; }
+      hymnAdminNavPending = true;
+      if (typeof triggerAdminLogin === 'function') triggerAdminLogin();
+    }
+    window.addEventListener('clc-admin-changed', e => {
+      if (hymnAdminNavPending && e.detail && e.detail.canView) { hymnAdminNavPending = false; window.location.href = 'admin-hymns.html'; }
+    });
+
+    // =========================================================================
+    // V2：PPTX 下載（只讀取 currentSong；與 A4/A3/A2 分頁演算法完全獨立）
+    // =========================================================================
+    async function downloadPptx() {
+      const btn = document.getElementById('btnDownloadPptx');
+      if (!window.HymnPptx) { showStatus('⚠️ PPTX 模組尚未載入，請重新整理頁面。', 'rose'); return; }
+      const original = btn.innerHTML;
+      btn.disabled = true; btn.innerHTML = '<span>⏳ 正在產生 PPTX...</span>';
+      try {
+        const song = { title: currentSong.title, sections: currentSong.sections.map(s => ({ label: s.label, lines: s.lines.slice() })) };
+        const res = await window.HymnPptx.download(song, {
+          showTitle: document.getElementById('pptxShowTitle').checked,
+          showLabels: document.getElementById('pptxShowLabels').checked
+        });
+        showStatus(`✅ 已下載 ${res.fileName}（共 ${res.slides} 張，文字可在 PowerPoint 內編輯）。`, 'emerald');
+      } catch (err) {
+        console.error('PPTX 匯出錯誤：', err);
+        showStatus(`⚠️ PPTX 產生失敗：${err.message || err}`, 'rose');
+      } finally {
+        btn.disabled = false; btn.innerHTML = original;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { refreshSourcePanel(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSourcePanel(); });
+
+    // V2：段落標籤判斷（原有規則的超集合：多接受 Verse 2 / Chorus 1 / Pre-Chorus 這類帶編號的標籤）。
+    function isSectionLabel(line) {
+      const lower = line.toLowerCase();
+      return lower === 'verse' || lower === 'chorus' || lower === 'bridge' || lower.includes('副歌') || lower.includes('主歌') ||
+        /^(verse|chorus|bridge|pre-?chorus)\s*\d*$/i.test(line);
+    }
+
     function parseRawLyricsIntoSong(title, text) {
       let cleanTitle = title.trim();
       if (!cleanTitle.startsWith('【')) cleanTitle = `【${cleanTitle}】`;
@@ -613,8 +757,7 @@
 
       lines.forEach(line => {
         if (!line) return;
-        const lower = line.toLowerCase();
-        if (lower === 'verse' || lower === 'chorus' || lower === 'bridge' || lower.includes('副歌') || lower.includes('主歌')) {
+        if (isSectionLabel(line)) {
           if (curSection.lines.length > 0) sections.push(curSection);
           curSection = { label: line, lines: [] };
         } else {
@@ -673,8 +816,7 @@
 
       for (let i = 1; i < lines.length; i++) {
         const line = lines[i];
-        const lower = line.toLowerCase();
-        if (lower === 'verse' || lower === 'chorus' || lower === 'bridge' || lower.includes('主歌') || lower.includes('副歌')) {
+        if (isSectionLabel(line)) {
           if (curSection) sections.push(curSection);
           curSection = { label: line, lines: [] };
         } else {

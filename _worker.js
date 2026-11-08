@@ -1,9 +1,11 @@
 
 /*
   CLC YA 詩歌搜尋後端
-  1. 教會 Word 歌詞庫（含模糊 / 同音 / 台灣口音搜尋）
-  2. 台灣聖經網
-  3. 讚美之泉
+  1. 教會歌詞庫：Firestore 後台最新版 + 靜態 Word 歌詞庫（含模糊 / 同音 / 台灣口音搜尋）
+  2. 台灣聖經網（內建解析器）
+  3. 讚美之泉（內建解析器）
+  ※ 第 2、3 順位的「顯示順序 / 啟用」由前端依 Firestore hymn_sources 設定；
+    Worker 只會抓取以上兩個寫死、已驗證的網站（SSRF 白名單），不會抓取管理員輸入的任意網址。
 */
 
 // 與 import_word_lyrics.py 的 VARIANTS 必須一致。
@@ -113,6 +115,203 @@ async function getHtml(url, timeout = 8500) {
   } catch (_) {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// V2：Firestore 後台歌詞（hymn_meta/index + hymn_songs/{id}）
+// - 不需要任何伺服器密鑰：Worker 以公開 REST 讀取「索引」與「單首（依 ID）」。
+// - Firestore Rules：hymn_songs 只允許 get（且 active == true），禁止 list；
+//   hymn_meta/index 只含歌名 / 別名 / 分類 / ID，不含歌詞。
+// - 任何失敗都不影響原有靜態歌詞庫（自動退回靜態資料）。
+// ---------------------------------------------------------------------------
+const FS_DEFAULT_PROJECT = 'clc-ya-portal';
+const FS_DEFAULT_KEY = 'AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA'; // 與 header.js 相同的公開 Web API Key
+const BOOTSTRAP_ADMINS = ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+const FS_INDEX_TTL = 5000;   // 每 5 秒最多讀一次索引文件（1 次讀取）
+const fsState = { idx: null, t: 0, error: '', lyrics: new Map(), merged: null };
+
+const fsProject = env => env?.FIREBASE_PROJECT_ID || FS_DEFAULT_PROJECT;
+
+function fsValue(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsValue);
+  if ('mapValue' in v) return fsFields(v.mapValue.fields);
+  return null;
+}
+const fsFields = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, fsValue(v)]));
+
+// 讀取單一文件。token 有值時以使用者身分讀取（由 Firestore Rules 實際驗證）。
+async function fsDoc(path, env, request, { token = '', timeout = 6000 } = {}) {
+  const key = env?.FIREBASE_API_KEY || FS_DEFAULT_KEY;
+  const url = `https://firestore.googleapis.com/v1/projects/${fsProject(env)}/databases/(default)/documents/${path}?key=${encodeURIComponent(key)}`;
+  const headers = { accept: 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  // 若 API Key 設有 HTTP referrer 限制，伺服器端請求需帶站台來源。
+  try { headers.referer = new URL(request.url).origin + '/'; } catch (_) {}
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(timeout) });
+  if (r.status === 404) return { status: 404, data: null };
+  if (!r.ok) return { status: r.status, data: null };
+  const j = await r.json();
+  return { status: 200, data: fsFields(j.fields) };
+}
+
+const entryOf = e => ({
+  id: String(e.i || ''),
+  title: String(e.t || ''),
+  aliases: Array.isArray(e.a) ? e.a.map(String) : [],
+  category: String(e.c || ''),
+  active: e.on === true,
+  baseId: e.b ? String(e.b) : '',
+  baseTitle: e.bt ? String(e.bt) : '',
+  v: Number(e.v) || 0
+});
+
+// 回傳 { songs:[entry], rev } 或 null（Firestore 無法讀取且沒有舊快取）。
+async function firestoreIndex(env, request) {
+  if (env?.HYMN_FIRESTORE === 'off') return null;
+  const now = Date.now();
+  if (fsState.idx && now - fsState.t < FS_INDEX_TTL) return fsState.idx;
+  try {
+    const r = await fsDoc('hymn_meta/index', env, request);
+    if (r.status === 404) {
+      fsState.idx = { songs: [], rev: 0 };
+    } else if (r.status === 200) {
+      const rev = Number(r.data?.rev) || 0;
+      if (!fsState.idx || fsState.idx.rev !== rev || fsState.idx.songs.length !== (r.data?.songs || []).length) {
+        fsState.idx = {
+          rev,
+          songs: (Array.isArray(r.data?.songs) ? r.data.songs : []).map(entryOf).filter(x => /^[a-f0-9]{24}$/.test(x.id) && x.title)
+        };
+      }
+    } else {
+      throw new Error('HTTP ' + r.status);
+    }
+    fsState.t = now;
+    fsState.error = '';
+  } catch (e) {
+    fsState.error = String(e?.message || e).slice(0, 120);
+    fsState.t = now - FS_INDEX_TTL + 1000; // 失敗時 1 秒後再試，並先沿用舊資料
+  }
+  return fsState.idx;
+}
+
+// 單首歌詞（依 ID）。以索引中的 v（更新時間）當快取鍵，後台一儲存就會重新讀取。
+async function firestoreLyrics(entry, env, request) {
+  const key = entry.id + ':' + entry.v;
+  const hit = fsState.lyrics.get(key);
+  if (hit) return hit;
+  const r = await fsDoc('hymn_songs/' + entry.id, env, request);
+  if (r.status !== 200 || !r.data || r.data.active !== true || !good(r.data.lyrics)) return null;
+  const song = { id: entry.id, title: r.data.title || entry.title, lyrics: r.data.lyrics };
+  if (fsState.lyrics.size > 300) fsState.lyrics.clear();
+  fsState.lyrics.set(key, song);
+  return song;
+}
+
+// 後台版本會遮蔽哪些靜態歌曲：
+// 1. 後台「覆寫」歌曲（有 baseId）遮蔽同 ID / 同原始歌名的靜態歌曲（停用 = 隱藏靜態歌曲）。
+// 2. 後台「新增」且啟用中的歌曲遮蔽同名靜態歌曲（以後台為準）。
+function shadowSets(fsIdx) {
+  const ids = new Set(), titles = new Set();
+  for (const e of fsIdx?.songs || []) {
+    ids.add(e.id);
+    if (e.baseId) {
+      ids.add(e.baseId);
+      if (e.baseTitle) titles.add(norm(e.baseTitle));
+    } else if (e.active) {
+      titles.add(norm(e.title));
+    }
+  }
+  return { ids, titles };
+}
+
+// 後台歌曲的拼音（與 pinyin-map.json 同一份對照表；多音字取第一個讀音）。
+function nameSyllables(name, ctx) {
+  const raw = applyVariants(String(name).normalize('NFKC').toLowerCase());
+  const out = [];
+  for (const m of raw.matchAll(/[㐀-鿿]|[a-z]+|[0-9]+/g)) {
+    const t = m[0];
+    out.push(CJK_RE.test(t) ? (ctx?.map?.[t] ? ctx.map[t].split(',')[0] : t) : t);
+  }
+  return out.join(' ');
+}
+
+// 靜態 index.json + 後台索引 → 合併後的搜尋索引（以快取避免每次重算）。
+function mergeIndex(staticIdx, fsIdx, ctx) {
+  if (!fsIdx || !fsIdx.songs.length) return staticIdx;
+  const c = fsState.merged;
+  if (c && c.s === staticIdx && c.f === fsIdx && c.c === ctx.map) return c.v;
+  const { ids, titles } = shadowSets(fsIdx);
+  const songs = (staticIdx?.songs || []).filter(s => !ids.has(s.i) && !titles.has(norm(s.n?.[0])));
+  for (const e of fsIdx.songs) {
+    if (!e.active) continue;
+    const names = [e.title, ...e.aliases.filter(a => a && a !== e.title)];
+    songs.push({ i: e.id, n: names, c: e.category, p: names.map(n => nameSyllables(n, ctx)), fs: true });
+  }
+  const v = { schema_version: 1, songs };
+  fsState.merged = { s: staticIdx, f: fsIdx, c: ctx.map, v };
+  return v;
+}
+
+// ---------------------------------------------------------------------------
+// 管理員專用 API：驗證方式 = 把使用者的 Firebase ID Token 轉交給 Firestore，
+// 由 Firestore Security Rules 實際驗證簽章，並讀取自己的 admin_users 文件判斷角色。
+// （不依賴前端 window.isAdmin，也不需要在 Worker 放任何私鑰。）
+// ---------------------------------------------------------------------------
+const b64urlText = s => {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '='));
+  return new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)));
+};
+
+async function adminRole(request, env) {
+  const m = /^Bearer\s+([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('authorization') || '');
+  if (!m) return null;
+  const token = m[1];
+  let p;
+  try { p = JSON.parse(b64urlText(token.split('.')[1])); } catch (_) { return null; }
+  const email = String(p.email || '').toLowerCase().trim();
+  const project = fsProject(env);
+  if (!email || p.email_verified !== true || p.aud !== project ||
+      p.iss !== 'https://securetoken.google.com/' + project || !(p.exp * 1000 > Date.now())) return null;
+  try {
+    const r = await fsDoc('admin_users/' + encodeURIComponent(email), env, request, { token });
+    if (r.status === 200) {
+      const d = r.data || {};
+      if (d.active === false || (d.email && d.email !== email)) return null;
+      return d.role === 'admin' || d.role === 'viewer' ? d.role : null;
+    }
+    // 404：Token 已被 Firestore 接受，但沒有 admin_users 文件 → 只有初始管理員可通過。
+    if (r.status === 404 && BOOTSTRAP_ADMINS.includes(email)) return 'admin';
+  } catch (_) {}
+  return null;
+}
+
+// 後台清單用：靜態歌詞庫的歌名 / 別名 / 分類（不含歌詞）。
+async function adminStaticList(env, request) {
+  const db = await readCatalog(env, request);
+  if (!db) return { songs: [], total: 0, available: false };
+  const best = new Map();
+  const dupes = new Map();
+  for (const song of db.songs) {
+    if (song.active === false || !good(song.lyrics)) continue;
+    const k = norm(song.title);
+    dupes.set(k, (dupes.get(k) || 0) + 1);
+    const cur = best.get(k);
+    if (!cur || Number(song.preferred === true) > Number(cur.preferred === true) ||
+        (Number(song.preferred === true) === Number(cur.preferred === true) && (song.import_priority || 0) > (cur.import_priority || 0))) {
+      best.set(k, song);
+    }
+  }
+  const songs = [...best.entries()].map(([k, s]) => ({
+    id: s.id, title: s.title, aliases: Array.isArray(s.aliases) ? s.aliases : [],
+    category: s.category || '', dupes: dupes.get(k) - 1
+  }));
+  return { songs, total: songs.length, available: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -292,13 +491,15 @@ function prepareIndex(index) {
 
 async function suggestSongs(q, env, request) {
   let index = await assetJson('/lyrics-db/index.json', env, request);
+  const fsIdx = await firestoreIndex(env, request);
   if (index?.schema_version !== 1 || !Array.isArray(index.songs)) {
     // 舊匯入流程只產生 catalog.json 時仍可依歌名 / 英文文字提供建議；
     // 拼音與同音比對要等新版 Actions 產生 index.json / pinyin-map.json 才會啟用。
     const catalog = await readCatalog(env, request);
-    if (!catalog) return [];
+    // V2：沒有靜態資料庫時，仍可搜尋後台新增的歌曲。
+    if (!catalog && !fsIdx?.songs?.length) return [];
     const grouped = new Map();
-    for (const song of catalog.songs) {
+    for (const song of (catalog?.songs || [])) {
       if (song.active === false || !good(song.lyrics)) continue;
       const k = norm(song.title);
       if (!grouped.has(k) || (song.preferred === true && grouped.get(k).preferred !== true)) grouped.set(k, song);
@@ -308,6 +509,7 @@ async function suggestSongs(q, env, request) {
     }))};
   }
   const ctx = await pinyinContext(env, request);
+  index = mergeIndex(index, fsIdx, ctx);
   const query = buildQuery(q, ctx);
   if (!query.text && !query.exact.length) return [];
 
@@ -341,6 +543,14 @@ async function readCatalog(env, request) {
 }
 
 async function libraryById(id, env, request) {
+  // V2：後台版本優先（含停用 = 隱藏）；找不到才回退靜態歌詞庫。
+  const fsIdx = await firestoreIndex(env, request);
+  const hit = fsIdx?.songs.find(e => e.id === id || e.baseId === id);
+  if (hit) {
+    if (!hit.active) return null;
+    const song = await firestoreLyrics(hit, env, request);
+    return song ? { found: true, lyrics: song.lyrics, title: song.title, source: '教會歌詞庫（後台更新版）' } : null;
+  }
   const db = await readCatalog(env, request);
   const song = db?.songs.find(x => x.id === id && x.active !== false && good(x.lyrics));
   return song ? {
@@ -375,11 +585,23 @@ async function library(title, env, request) {
     } catch (_) {}
   }
 
+  // V2：後台（Firestore）版本優先，依更新時間新到舊。
+  const fsIdx = await firestoreIndex(env, request);
+  const shadow = shadowSets(fsIdx);
+  const mine = (fsIdx?.songs || [])
+    .filter(e => e.active && [e.title, ...e.aliases].some(n => norm(n) === query))
+    .sort((a, b) => b.v - a.v);
+  for (const e of mine) {
+    const song = await firestoreLyrics(e, env, request);
+    if (song) return { found: true, title: song.title, lyrics: song.lyrics, source: '教會歌詞庫（後台更新版）' };
+  }
+
   const db = await readCatalog(env, request);
   if (!db) return null;
 
   const rows = db.songs.filter(x =>
     x.active !== false &&
+    !shadow.ids.has(x.id) && !shadow.titles.has(norm(x.title)) &&
     [
       x.title,
       ...(Array.isArray(x.aliases) ? x.aliases : [])
@@ -539,13 +761,26 @@ export default {
       const catalog = await readCatalog(env, request);
       const idx = await assetJson('/lyrics-db/index.json', env, request);
       const py = await assetJson('/lyrics-db/pinyin-map.json', env, request);
+      const fi = await firestoreIndex(env, request);
       return response({
         ok: !!catalog,
         catalogCount: catalog?.songs?.length || 0,
         suggestionsReady: Array.isArray(idx?.songs),
         pinyinReady: !!py?.map,
+        firestoreReady: !!fi && !fsState.error,
+        firestoreSongs: fi?.songs?.length || 0,
+        firestoreActive: fi?.songs?.filter(x => x.active).length || 0,
+        firestoreError: fsState.error || '',
         message: catalog ? '教會歌詞庫已載入' : '歌詞庫尚未部署：請先執行 import-lyrics Actions'
       }, catalog ? 200 : 503);
+    }
+
+    // V2：後台清單（靜態歌詞庫的歌名 / 別名 / 分類）。僅限已授權管理員 / 檢視者，不含歌詞。
+    if (url.pathname === '/api/hymn-admin-list') {
+      if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
+      const role = await adminRole(request, env);
+      if (!role) return response({ error: '需要管理員登入', songs: [] }, 401);
+      return response({ role, ...(await adminStaticList(env, request)) });
     }
 
     if (url.pathname === '/api/hymn-suggest') {

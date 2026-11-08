@@ -1,0 +1,510 @@
+/**
+ * CLC YA 歌詞管理後台（admin-hymns.html）
+ * - 登入與管理員狀態完全沿用 header.js（window.auth / canViewAdmin / isAdmin / isViewer、clc-admin-changed）。
+ * - 前端的 isAdmin 只用來決定畫面；真正的寫入權限由 Firestore Security Rules 驗證（viewer 寫入一定失敗）。
+ * - 資料：hymn_songs（歌曲 / 覆寫 / 停用）、hymn_songs/{id}/revisions（修改紀錄）、
+ *        hymn_meta/index（前台搜尋索引，與歌曲同一個交易寫入）、hymn_sources（搜尋來源設定）。
+ */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const H = window.HymnCore;
+  const CATS = ['快歌', '慢歌', '英文歌', '敬拜', '其他'];
+  const BUILTIN = { taiwanbible: '台灣聖經網', sop: '讚美之泉' };
+  const DEFAULT_SOURCES = [
+    { id: 'taiwanbible', name: '台灣聖經網', url: 'https://taiwanbible.com/web/lyrics/', enabled: true, parser: 'taiwanbible' },
+    { id: 'sop', name: '讚美之泉', url: 'https://sop.org/songs/', enabled: true, parser: 'sop' }
+  ];
+  const PAGE_SIZE = 40;
+  const S = { entered: false, canEdit: false, staticSongs: [], staticOk: false, staticMsg: '', fs: new Map(), rows: [],
+    f: { q: '', cat: '', status: '', src: '', page: 0 }, ed: null, sources: [], removed: [], sourcesLoaded: false, busy: false, mode: 'text' };
+
+  const ts = () => firebase.firestore.FieldValue.serverTimestamp();
+  const fmtTime = ms => ms ? new Date(ms).toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  const millis = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : 0;
+  const randomId = () => { const b = new Uint8Array(12); crypto.getRandomValues(b); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
+  const friendly = e => {
+    const code = e && (e.code || '');
+    if (/permission-denied/.test(code)) return '權限不足（permission-denied）：請確認 Firestore Rules 已發布新版（含 hymn_songs / hymn_meta / hymn_sources），且此帳號是 admin（viewer 不能修改）。';
+    if (/unavailable|network/.test(code)) return '網路或 Firestore 暫時無法連線，資料沒有儲存，請稍後重試。';
+    return (e && e.message) || String(e);
+  };
+
+  // ------------------------------------------------------------------ 權限畫面
+  function gate(html, show = true) { const g = $('gate'); g.innerHTML = html; g.classList.toggle('hidden', !show); }
+  function onAdminState() {
+    if (!window.canViewAdmin) {
+      S.entered = false;
+      $('panel').classList.add('hidden'); $('viewerNote').classList.add('hidden');
+      gate('請先使用已授權的 Google 管理員帳號登入後才能管理歌詞。<button class="btn btn-primary ml-2" onclick="triggerAdminLogin()">管理員登入</button>');
+      return;
+    }
+    S.canEdit = !!window.isAdmin;
+    gate('', false);
+    $('viewerNote').classList.toggle('hidden', S.canEdit);
+    $('panel').classList.remove('hidden');
+    ['btnNew', 'btnRebuild', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources'].forEach(id => { $(id).disabled = !S.canEdit; });
+    if (!S.entered) { S.entered = true; loadAll(); }
+    else { renderList(); renderSources(); }
+  }
+
+  // ------------------------------------------------------------------ 讀取資料
+  async function loadFs() {
+    const snap = await window.db.collection('hymn_songs').get();
+    S.fs = new Map(snap.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+  }
+  async function loadStatic() {
+    S.staticSongs = []; S.staticOk = false; S.staticMsg = '';
+    try {
+      const token = await window.auth.currentUser.getIdToken();
+      const res = await fetch('/api/hymn-admin-list', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+      if (res.status === 404 || !(res.headers.get('content-type') || '').includes('json')) throw new Error('找不到 /api/hymn-admin-list：請確認已部署新版 _worker.js。');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      if (!data.available) throw new Error('靜態歌詞庫尚未部署（lyrics-db/catalog.json 讀不到）。');
+      S.staticSongs = data.songs; S.staticOk = true;
+    } catch (e) { S.staticMsg = '無法載入靜態歌詞庫清單：' + (e.message || e); }
+  }
+  async function loadAll() {
+    $('listStatus').textContent = '正在讀取歌詞資料…';
+    try {
+      await Promise.all([loadFs(), loadStatic()]);
+      buildRows(); renderList();
+      $('listStatus').innerHTML = S.staticMsg ? `<span class="text-amber-500 font-bold">${esc(S.staticMsg)}</span> 目前只顯示後台（Firestore）歌曲。` : '';
+      refreshHealth();
+    } catch (e) {
+      $('listStatus').innerHTML = `<span class="text-rose-500 font-bold">讀取失敗：${esc(friendly(e))}</span>`;
+    }
+  }
+  function buildRows() {
+    const rows = [], used = new Set();
+    const fsToRow = (d, kind, st) => ({ key: d.id, id: d.id, kind, title: d.title, aliases: d.aliases || [], category: d.category || '', active: d.active !== false,
+      updatedAt: millis(d.updatedAt), updatedBy: d.updatedBy || '', version: d.version || 0, baseTitle: d.baseTitle || (st && st.title) || '', dupes: st ? st.dupes : 0 });
+    for (const st of S.staticSongs) {
+      const ov = S.fs.get(st.id);
+      if (ov) { rows.push(fsToRow(ov, 'override', st)); used.add(ov.id); }
+      else rows.push({ key: st.id, id: st.id, kind: 'static', title: st.title, aliases: st.aliases || [], category: st.category || '', active: true, updatedAt: 0, updatedBy: '', version: 0, baseTitle: st.title, dupes: st.dupes });
+    }
+    for (const d of S.fs.values()) if (!used.has(d.id)) rows.push(fsToRow(d, d.origin === 'static-override' ? 'override' : 'custom', null));
+    rows.sort((a, b) => (b.updatedAt - a.updatedAt) || a.title.localeCompare(b.title, 'zh-Hant'));
+    S.rows = rows;
+    const cats = [...new Set([...CATS, ...rows.map(r => r.category).filter(Boolean)])];
+    const sel = $('fCategory'), cur = sel.value;
+    sel.innerHTML = '<option value="">全部分類</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    sel.value = cats.includes(cur) ? cur : '';
+  }
+
+  // ------------------------------------------------------------------ 清單
+  const KIND = { static: ['靜態原始', 'bg-slate-500/15 text-slate-600 dark:text-slate-300'], override: ['靜態＋已覆寫', 'bg-sky-500/15 text-sky-600 dark:text-sky-300'], custom: ['後台新增', 'bg-violet-500/15 text-violet-600 dark:text-violet-300'] };
+  function filtered() {
+    const q = H.normKey($('fSearch').value), raw = $('fSearch').value.trim().toLowerCase();
+    return S.rows.filter(r => {
+      if (S.f.cat && r.category !== S.f.cat) return false;
+      if (S.f.status && (S.f.status === 'on') !== r.active) return false;
+      if (S.f.src && r.kind !== S.f.src) return false;
+      if (!q && !raw) return true;
+      return [r.title, ...r.aliases].some(n => (q && H.normKey(n).includes(q)) || String(n).toLowerCase().includes(raw));
+    });
+  }
+  function renderList() {
+    const rows = filtered();
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    S.f.page = Math.min(S.f.page, pages - 1);
+    const view = rows.slice(S.f.page * PAGE_SIZE, (S.f.page + 1) * PAGE_SIZE);
+    $('songCount').textContent = `共 ${S.rows.length} 首（符合 ${rows.length}）｜靜態原始 ${S.rows.filter(r => r.kind === 'static').length}、已覆寫 ${S.rows.filter(r => r.kind === 'override').length}、後台新增 ${S.rows.filter(r => r.kind === 'custom').length}`;
+    $('pgInfo').textContent = `第 ${S.f.page + 1} / ${pages} 頁`;
+    $('pgPrev').disabled = S.f.page <= 0; $('pgNext').disabled = S.f.page >= pages - 1;
+    if (!view.length) { $('songList').innerHTML = '<div class="text-center text-sm text-slate-400 py-8">沒有符合的歌曲</div>'; return; }
+    $('songList').innerHTML = view.map(r => {
+      const [kindText, kindCls] = KIND[r.kind];
+      const names = r.aliases.length ? `<div class="text-[11px] text-slate-400 truncate">別名：${esc(r.aliases.join('、'))}</div>` : '';
+      const upd = r.updatedAt ? `${fmtTime(r.updatedAt)}｜${esc(r.updatedBy)}｜v${r.version}` : '未修改（原始資料）';
+      const edit = S.canEdit ? '編輯' : '檢視';
+      const dis = S.canEdit ? '' : 'disabled';
+      return `<div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-3 flex flex-col sm:flex-row sm:items-center gap-2 ${r.active ? '' : 'opacity-70'}">
+        <div class="min-w-0 flex-1">
+          <div class="font-extrabold text-sm truncate">${esc(r.title)}${r.dupes ? `<span class="ml-1 chip bg-amber-500/15 text-amber-600">原庫另有 ${r.dupes} 筆同名</span>` : ''}</div>
+          ${names}
+          <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+            ${r.category ? `<span class="chip bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">${esc(r.category)}</span>` : ''}
+            <span class="chip ${kindCls}">${kindText}</span>
+            <span class="chip ${r.active ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500'}">${r.active ? '啟用' : '已停用'}</span>
+            <span class="text-slate-400">${upd}</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 sm:justify-end">
+          <button class="btn btn-primary" data-act="edit" data-key="${esc(r.key)}">${edit}</button>
+          <button class="btn btn-ghost" data-act="toggle" data-key="${esc(r.key)}" ${dis}>${r.active ? '停用' : '啟用'}</button>
+          ${r.kind === 'override' ? `<button class="btn btn-ghost" data-act="revert" data-key="${esc(r.key)}" ${dis} title="刪除覆寫、恢復靜態原始歌詞">還原原始</button>` : ''}
+          ${r.kind === 'custom' ? `<button class="btn btn-danger" data-act="delete" data-key="${esc(r.key)}" ${dis}>刪除</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function refreshHealth(expectCount) {
+    const box = $('syncBox');
+    try {
+      const res = await fetch('/api/hymn-health', { headers: { Accept: 'application/json' } });
+      const h = await res.json();
+      if (h.firestoreReady === undefined) { box.innerHTML = '<span class="text-amber-500 font-bold">⚠️ 前台 _worker.js 還是舊版，尚未讀取後台歌詞。</span> 請部署新版 _worker.js。'; return false; }
+      const synced = h.firestoreReady && (expectCount === undefined || h.firestoreSongs === expectCount);
+      box.innerHTML = h.firestoreReady
+        ? `${synced ? '✅' : '⏳'} 前台搜尋已連線 Firestore：後台歌曲 ${h.firestoreSongs} 首（啟用 ${h.firestoreActive}）｜靜態庫 ${h.catalogCount} 筆${synced ? '' : '。尚未同步到最新，前台最多約 10 秒內生效'}`
+        : `<span class="text-amber-500 font-bold">⚠️ 前台尚未讀到後台歌詞</span>：${esc(h.firestoreError || '請確認 Firestore Rules 已發布')}。儲存的資料目前不會出現在前台搜尋。`;
+      return synced;
+    } catch (e) { box.textContent = '無法檢查前台同步狀態：' + (e.message || e); return false; }
+  }
+  async function verifySync() {
+    const expect = S.fs.size;
+    for (let i = 0; i < 5; i++) {
+      await new Promise(r => setTimeout(r, i ? 3000 : 1500));
+      if (await refreshHealth(expect)) return;
+    }
+  }
+
+  // ------------------------------------------------------------------ 寫入（歌曲 + 修訂 + 索引：同一個交易）
+  function indexEntry(d) {
+    return { i: d.id, t: d.title, a: d.aliases, c: d.category, on: d.active, b: d.baseId || '', bt: d.baseTitle || '', v: Date.now() };
+  }
+  async function writeSong(d) {
+    const email = window.auth.currentUser.email;
+    const songRef = window.db.collection('hymn_songs').doc(d.id);
+    const idxRef = window.db.collection('hymn_meta').doc('index');
+    await window.db.runTransaction(async tx => {
+      const songSnap = await tx.get(songRef);
+      const idxSnap = await tx.get(idxRef);
+      const prev = songSnap.exists ? songSnap.data() : null;
+      const version = (prev ? prev.version || 0 : 0) + 1;
+      const doc = { title: d.title, aliases: d.aliases, category: d.category, lyrics: d.lyrics, active: d.active, origin: d.origin, version,
+        updatedAt: ts(), updatedBy: email, createdAt: prev ? prev.createdAt : ts(), createdBy: prev ? prev.createdBy : email };
+      if (d.origin === 'static-override') { doc.baseId = d.baseId; doc.baseTitle = d.baseTitle; }
+      if (!prev && d.origin === 'static-override' && d.originalLyrics) {
+        tx.set(songRef.collection('revisions').doc(), { title: d.baseTitle, aliases: [], category: '', lyrics: d.originalLyrics, active: true, action: 'original', version: 0, editedAt: ts(), editedBy: email });
+      }
+      tx.set(songRef, doc);
+      tx.set(songRef.collection('revisions').doc(), { title: d.title, aliases: d.aliases, category: d.category, lyrics: d.lyrics, active: d.active, action: d.action, version, editedAt: ts(), editedBy: email });
+      const songs = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== d.id);
+      songs.push(indexEntry(d));
+      tx.set(idxRef, { songs, rev: Date.now(), count: songs.length, updatedAt: ts(), updatedBy: email });
+    });
+  }
+  async function removeSong(id, action) {
+    const email = window.auth.currentUser.email;
+    const songRef = window.db.collection('hymn_songs').doc(id);
+    const idxRef = window.db.collection('hymn_meta').doc('index');
+    await window.db.runTransaction(async tx => {
+      const songSnap = await tx.get(songRef);
+      const idxSnap = await tx.get(idxRef);
+      if (songSnap.exists) {
+        const p = songSnap.data();
+        tx.set(songRef.collection('revisions').doc(), { title: p.title, aliases: p.aliases || [], category: p.category || '', lyrics: p.lyrics, active: p.active, action, version: (p.version || 0) + 1, editedAt: ts(), editedBy: email });
+        tx.delete(songRef);
+      }
+      const songs = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== id);
+      tx.set(idxRef, { songs, rev: Date.now(), count: songs.length, updatedAt: ts(), updatedBy: email });
+    });
+  }
+  async function fetchOriginalLyrics(id) {
+    const res = await fetch(`/api/hymn-search?source=1&id=${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
+    if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('找不到歌詞搜尋後端（/api/hymn-search）。');
+    const d = await res.json();
+    if (!d.found || !d.lyrics) throw new Error('靜態歌詞庫讀不到這首歌的原始歌詞。');
+    return d.lyrics;
+  }
+  const rowByKey = k => S.rows.find(r => r.key === k);
+
+  async function guarded(fn, label) {
+    if (S.busy) return;
+    S.busy = true;
+    try { await fn(); } catch (e) { console.error(label, e); alert(`${label}失敗：${friendly(e)}`); } finally { S.busy = false; }
+  }
+
+  async function toggleRow(row) {
+    if (!S.canEdit) return;
+    const next = !row.active;
+    if (!confirm(`確定要${next ? '啟用' : '停用'}「${row.title}」？\n${next ? '' : '停用後前台搜尋不到這首歌；靜態原始歌詞不會被刪除，隨時可再啟用。'}`)) return;
+    await guarded(async () => {
+      let lyrics, origin, extra = {};
+      const ov = S.fs.get(row.id);
+      if (ov) { lyrics = ov.lyrics; origin = ov.origin; if (origin === 'static-override') extra = { baseId: ov.baseId, baseTitle: ov.baseTitle }; }
+      else { lyrics = await fetchOriginalLyrics(row.id); origin = 'static-override'; extra = { baseId: row.id, baseTitle: row.title, originalLyrics: lyrics }; }
+      await writeSong({ id: row.id, title: row.title, aliases: row.aliases, category: row.category, lyrics, active: next, origin, action: next ? 'enable' : 'disable', ...extra });
+      await loadAll(); verifySync();
+    }, next ? '啟用' : '停用');
+  }
+  async function revertRow(row) {
+    if (!S.canEdit || !confirm(`確定將「${row.title}」還原為靜態原始版本？\n後台覆寫版本（含停用狀態）會被移除；修改紀錄仍保留。`)) return;
+    await guarded(async () => { await removeSong(row.id, 'revert-to-static'); await loadAll(); verifySync(); }, '還原');
+  }
+  async function deleteRow(row) {
+    if (!S.canEdit || !confirm(`確定永久刪除後台新增的「${row.title}」？\n（只影響後台新增的歌曲，修改紀錄保留；靜態歌詞庫不受影響。）`)) return;
+    await guarded(async () => { await removeSong(row.id, 'delete'); await loadAll(); verifySync(); }, '刪除');
+  }
+
+  // ------------------------------------------------------------------ 編輯器
+  function fillCategories(sel, current) {
+    const cats = [...new Set([...CATS, ...S.rows.map(r => r.category).filter(Boolean), current].filter(Boolean))];
+    $('edCat').innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="__other">＋ 自訂分類…</option>';
+    $('edCat').value = sel || '慢歌';
+    $('edCatOther').classList.add('hidden');
+  }
+  function setMode(m) {
+    S.mode = m;
+    $('modeText').className = 'btn ' + (m === 'text' ? 'tab-on' : 'btn-ghost');
+    $('modeWord').className = 'btn ' + (m === 'word' ? 'tab-on' : 'btn-ghost');
+    $('wordBox').classList.toggle('hidden', m !== 'word');
+  }
+  function showError(msg) { const e = $('edError'); e.textContent = msg || ''; e.classList.toggle('hidden', !msg); }
+
+  async function openEditor(row) {
+    showError('');
+    const ed = { row, id: row ? row.id : randomId(), origin: 'custom', baseId: '', baseTitle: '', originalLyrics: '', existing: false };
+    S.ed = ed;
+    const ro = !S.canEdit;
+    $('edTitle').textContent = row ? (ro ? `檢視歌詞：${row.title}` : `編輯歌詞：${row.title}`) : '新增歌詞';
+    $('edModeBar').classList.toggle('hidden', ro);
+    $('edSave').classList.toggle('hidden', ro);
+    $('btnHistory').classList.toggle('hidden', !(row && row.kind !== 'static'));
+    setMode('text');
+    const note = $('edNote');
+    note.classList.add('hidden');
+    let lyrics = '', loadFailed = false;
+    $('edSave').disabled = false;
+    if (row) {
+      const ov = S.fs.get(row.id);
+      ed.existing = true;
+      if (ov) { ed.origin = ov.origin; ed.baseId = ov.baseId || ''; ed.baseTitle = ov.baseTitle || ''; lyrics = ov.lyrics; }
+      else {
+        ed.origin = 'static-override'; ed.baseId = row.id; ed.baseTitle = row.title;
+        note.textContent = '這是靜態歌詞庫的原始版本。儲存後會在 Firestore 建立「覆寫版本」，原始 Word / JSON 檔不會被修改，隨時可按「還原原始」。';
+        note.classList.remove('hidden');
+        $('edLyrics').value = '正在載入原始歌詞…';
+        $('editorModal').classList.remove('hidden');
+        try { lyrics = await fetchOriginalLyrics(row.id); ed.originalLyrics = lyrics; }
+        catch (e) { showError('無法載入原始歌詞：' + (e.message || e) + '（為避免覆蓋成空白，已停用儲存）'); loadFailed = true; lyrics = ''; }
+      }
+    }
+    $('edName').value = row ? row.title : '';
+    $('edAliases').value = row ? row.aliases.join(', ') : '';
+    fillCategories(row ? row.category : '慢歌', row ? row.category : '');
+    $('edActive').checked = row ? row.active : true;
+    $('edLyrics').value = lyrics;
+    ['edName', 'edAliases', 'edLyrics', 'edCat', 'edCatOther', 'edActive'].forEach(id => { $(id).disabled = ro; });
+    $('edSave').disabled = loadFailed;
+    $('editorModal').classList.remove('hidden');
+    refreshPreview();
+  }
+  function closeEditor() { $('editorModal').classList.add('hidden'); S.ed = null; }
+
+  function currentForm() {
+    const title = H.stripBrackets($('edName').value);
+    const aliases = H.parseAliases($('edAliases').value, title);
+    let category = $('edCat').value === '__other' ? $('edCatOther').value.trim() : $('edCat').value;
+    return { title, aliases, category: (category || '其他').slice(0, 20), lyricsRaw: $('edLyrics').value, active: $('edActive').checked };
+  }
+  function refreshPreview() {
+    if (!S.ed) return;
+    const f = currentForm();
+    const a = H.analyze(f.title, f.lyricsRaw, { aliases: f.aliases });
+    const sim = f.title ? H.findSimilar(f.title, f.aliases, S.rows.map(r => ({ id: r.id, title: r.title, aliases: r.aliases })), S.ed.id) : { exact: [], similar: [] };
+    $('edPreview').innerHTML = a.sections.length
+      ? `<div class="font-extrabold text-base">${esc(f.title || '（未命名）')}</div>` + a.sections.map(s => `<div><div class="text-[10px] font-bold text-[#007E8A] dark:text-teal-300 mb-0.5">${esc(s.label)}</div>${s.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`).join('')
+      : '<div class="text-slate-400 text-xs">尚無歌詞</div>';
+    const items = [];
+    a.errors.forEach(t => items.push(`<div class="text-rose-500">⛔ ${esc(t)}</div>`));
+    sim.exact.forEach(r => items.push(`<div class="text-amber-600 dark:text-amber-400">⚠️ 已有同名／同別名歌曲：「${esc(r.title)}」（${esc(KIND[(rowByKey(r.id) || {}).kind || 'custom'][0])}）。請確認不是重複新增；若要修改請直接編輯該首。</div>`));
+    sim.similar.slice(0, 3).forEach(r => items.push(`<div class="text-amber-600 dark:text-amber-400">ℹ️ 可能相似的歌名：「${esc(r.title)}」</div>`));
+    a.warnings.forEach(t => items.push(`<div class="text-amber-600 dark:text-amber-400">⚠️ ${esc(t)}</div>`));
+    if (!items.length && a.sections.length) items.push('<div class="text-emerald-600 dark:text-emerald-400">✅ 格式正常，可儲存。</div>');
+    $('edIssues').innerHTML = items.join('');
+  }
+  function tidy() { const f = currentForm(); $('edLyrics').value = H.normalizeLyrics(f.lyricsRaw, f.title); refreshPreview(); }
+  function dedupe() {
+    const f = currentForm();
+    const p = H.parseLyrics(f.lyricsRaw, f.title);
+    $('edLyrics').value = H.serialize(H.dedupeSections(p.sections)); refreshPreview();
+  }
+
+  async function save() {
+    if (!S.canEdit || !S.ed || S.busy) return;
+    showError('');
+    const f = currentForm(), ed = S.ed;
+    const a = H.analyze(f.title, f.lyricsRaw, { aliases: f.aliases });
+    if (a.errors.length) { showError(a.errors.join(' ')); return; }
+    const sim = H.findSimilar(f.title, f.aliases, S.rows.map(r => ({ id: r.id, title: r.title, aliases: r.aliases })), ed.id);
+    if (sim.exact.length && (!ed.existing || (ed.row && H.normKey(ed.row.title) !== H.normKey(f.title))) &&
+        !confirm(`已有同名歌曲：「${sim.exact[0].title}」。\n新增後前台會以這一首（後台版本）為準。確定仍要儲存？`)) return;
+    S.busy = true; $('edSave').disabled = true; $('edSave').textContent = '儲存中…';
+    try {
+      await writeSong({ id: ed.id, title: f.title, aliases: f.aliases, category: f.category, lyrics: a.normalized, active: f.active,
+        origin: ed.origin, baseId: ed.baseId, baseTitle: ed.baseTitle, originalLyrics: ed.originalLyrics, action: ed.existing ? 'update' : 'create' });
+      closeEditor();
+      S.busy = false;
+      await loadAll(); verifySync();
+    } catch (e) { console.error(e); showError('儲存失敗：' + friendly(e)); }
+    finally { S.busy = false; $('edSave').disabled = false; $('edSave').textContent = '💾 儲存'; }
+  }
+
+  async function onWordFile(ev) {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file || !S.ed) return;
+    showError('');
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('檔案超過 5 MB。');
+      const r = await H.readDocx(await file.arrayBuffer(), file.name, window.JSZip);
+      if (!S.ed.existing || !$('edName').value.trim()) $('edName').value = r.title;
+      $('edLyrics').value = r.lyrics;
+      refreshPreview();
+      if (r.warnings.length) $('edIssues').insertAdjacentHTML('beforeend', r.warnings.map(w => `<div class="text-amber-600 dark:text-amber-400">📄 ${esc(w)}</div>`).join(''));
+      if (S.ed.existing && H.normKey(r.title) !== H.normKey($('edName').value)) $('edIssues').insertAdjacentHTML('beforeend', `<div class="text-amber-600 dark:text-amber-400">📄 Word 內的歌名是「${esc(r.title)}」，與目前歌名不同；已保留目前歌名。</div>`);
+      setMode('text');
+    } catch (e) { showError('Word 匯入失敗：' + (e.message || e)); }
+  }
+
+  // ------------------------------------------------------------------ 修改紀錄
+  const ACTION = { create: '新增', update: '修改', enable: '啟用', disable: '停用', original: '原始版本（覆寫前）', 'revert-to-static': '還原為靜態原始', delete: '刪除' };
+  async function openHistory() {
+    if (!S.ed || !S.ed.existing) return;
+    $('historyModal').classList.remove('hidden');
+    $('historyBody').textContent = '讀取中…';
+    try {
+      const snap = await window.db.collection('hymn_songs').doc(S.ed.id).collection('revisions').orderBy('editedAt', 'desc').limit(30).get();
+      if (snap.empty) { $('historyBody').textContent = '沒有修改紀錄。'; return; }
+      $('historyBody').innerHTML = snap.docs.map((d, i) => {
+        const r = d.data();
+        return `<div class="rounded-xl border border-slate-200 dark:border-white/10 p-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2"><div><b>${esc(ACTION[r.action] || r.action)}</b> ｜ ${fmtTime(millis(r.editedAt))} ｜ ${esc(r.editedBy)} ｜ v${r.version}</div>
+          ${S.canEdit ? `<button class="btn btn-ghost" data-rev="${i}">載入到編輯器</button>` : ''}</div>
+          <details class="mt-1"><summary class="cursor-pointer text-slate-500">${esc(r.title)}（${r.active ? '啟用' : '停用'}）— 檢視歌詞</summary><pre class="whitespace-pre-wrap mt-1 text-[11px]">${esc(r.lyrics)}</pre></details></div>`;
+      }).join('');
+      $('historyBody').onclick = ev => {
+        const b = ev.target.closest('[data-rev]'); if (!b) return;
+        const r = snap.docs[Number(b.dataset.rev)].data();
+        $('edName').value = r.title; $('edAliases').value = (r.aliases || []).join(', ');
+        fillCategories(r.category, r.category); $('edLyrics').value = r.lyrics; $('edActive').checked = r.active !== false;
+        refreshPreview(); closeHistory();
+      };
+    } catch (e) { $('historyBody').innerHTML = `<span class="text-rose-500">讀取失敗：${esc(friendly(e))}</span>`; }
+  }
+  function closeHistory() { $('historyModal').classList.add('hidden'); }
+
+  async function rebuildIndex() {
+    if (!S.canEdit || !confirm('從 Firestore 目前所有後台歌曲重新產生前台搜尋索引？（索引不一致時使用）')) return;
+    await guarded(async () => {
+      await loadFs();
+      const songs = [...S.fs.values()].map(d => indexEntry({ id: d.id, title: d.title, aliases: d.aliases || [], category: d.category || '', active: d.active !== false, baseId: d.baseId, baseTitle: d.baseTitle }));
+      await window.db.collection('hymn_meta').doc('index').set({ songs, rev: Date.now(), count: songs.length, updatedAt: ts(), updatedBy: window.auth.currentUser.email });
+      await loadAll(); verifySync();
+      alert(`已重建索引：${songs.length} 首。`);
+    }, '重建索引');
+  }
+
+  // ------------------------------------------------------------------ 搜尋來源設定
+  const isAuto = s => !!BUILTIN[s.id] && s.parser === s.id;
+  function validUrl(u) {
+    if (typeof u !== 'string' || u.length > 300 || /\s/.test(u)) return false;
+    try { const x = new URL(u.split('{q}').join('x')); return x.protocol === 'https:' && !x.username && !x.password && x.hostname.includes('.'); } catch (_) { return false; }
+  }
+  async function loadSources() {
+    $('sourceStatus').textContent = '讀取中…';
+    try {
+      const snap = await window.db.collection('hymn_sources').get();
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order || 999) - (b.order || 999));
+      S.removed = [];
+      if (rows.length) { S.sources = rows; $('sourceStatus').textContent = ''; }
+      else { S.sources = DEFAULT_SOURCES.map(x => ({ ...x, unsaved: true })); $('sourceStatus').textContent = '尚未儲存過來源設定：歌詞頁目前使用內建預設（台灣聖經網 → 讚美之泉）。按「儲存」後才會存入 Firestore。'; }
+      S.sourcesLoaded = true; renderSources();
+    } catch (e) { $('sourceStatus').innerHTML = `<span class="text-rose-500">讀取失敗：${esc(friendly(e))}</span>`; }
+  }
+  function renderSources() {
+    const ro = !S.canEdit;
+    $('sourceRows').innerHTML = S.sources.map((s, i) => `<div class="rounded-xl border border-slate-200 dark:border-white/10 p-2.5 space-y-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-extrabold text-slate-400 w-10 shrink-0">第 ${i + 2} 順</span>
+        <input class="field" data-i="${i}" data-f="name" value="${esc(s.name)}" placeholder="網站名稱" maxlength="40" ${ro ? 'disabled' : ''}>
+        <span class="chip shrink-0 ${isAuto(s) ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}">${isAuto(s) ? '🟢 自動搜尋（內建解析器）' : '🟠 連結搜尋（僅開啟網頁）'}</span>
+      </div>
+      <input class="field" data-i="${i}" data-f="url" value="${esc(s.url)}" placeholder="https://…（可用 {q} 代表歌名）" ${ro ? 'disabled' : ''}>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="flex items-center gap-1.5 text-xs font-bold"><input type="checkbox" class="accent-[#007E8A]" data-i="${i}" data-f="enabled" ${s.enabled !== false ? 'checked' : ''} ${ro ? 'disabled' : ''}>啟用</label>
+        <div class="flex gap-1.5">
+          <button class="btn btn-ghost" data-mv="-1" data-i="${i}" ${ro || i === 0 ? 'disabled' : ''} aria-label="上移">▲</button>
+          <button class="btn btn-ghost" data-mv="1" data-i="${i}" ${ro || i === S.sources.length - 1 ? 'disabled' : ''} aria-label="下移">▼</button>
+          <button class="btn btn-danger" data-rm="${i}" ${ro ? 'disabled' : ''}>刪除</button>
+        </div>
+      </div></div>`).join('') || '<div class="text-xs text-slate-400 text-center py-3">目前沒有第 2 順位以後的來源。可按「還原內建來源」或「新增來源」。</div>';
+  }
+  function addSource() {
+    if (S.sources.length >= 30) { alert('最多 30 個來源。'); return; }
+    S.sources.push({ id: 'src-' + randomId().slice(0, 8), name: '', url: 'https://', enabled: true, parser: 'none', isNew: true });
+    renderSources();
+  }
+  function restoreDefaultSources() {
+    DEFAULT_SOURCES.forEach(d => { if (!S.sources.some(s => s.id === d.id)) { S.sources.push({ ...d }); S.removed = S.removed.filter(x => x !== d.id); } });
+    renderSources();
+  }
+  async function saveSources() {
+    if (!S.canEdit || S.busy) return;
+    for (const [i, s] of S.sources.entries()) {
+      if (!s.name || !s.name.trim()) { alert(`第 ${i + 2} 順位：請輸入網站名稱。`); return; }
+      if (!validUrl(s.url)) { alert(`第 ${i + 2} 順位「${s.name}」：網址必須是 https:// 開頭、不可含帳號密碼或空白，且長度不超過 300。`); return; }
+    }
+    S.busy = true; $('btnSaveSources').disabled = true;
+    try {
+      const email = window.auth.currentUser.email, batch = window.db.batch();
+      S.sources.forEach((s, i) => batch.set(window.db.collection('hymn_sources').doc(s.id), {
+        name: s.name.trim().slice(0, 40), url: s.url, enabled: s.enabled !== false, order: i + 2,
+        parser: isAuto(s) ? s.id : 'none', updatedAt: ts(), updatedBy: email }));
+      S.removed.forEach(id => batch.delete(window.db.collection('hymn_sources').doc(id)));
+      await batch.commit();
+      await loadSources();
+      $('sourceStatus').innerHTML = '<span class="text-emerald-600 dark:text-emerald-400 font-bold">✅ 已儲存。歌詞頁下一次搜尋就會採用新順序，不需要重新部署。</span>';
+    } catch (e) { $('sourceStatus').innerHTML = `<span class="text-rose-500 font-bold">儲存失敗：${esc(friendly(e))}</span>`; }
+    finally { S.busy = false; $('btnSaveSources').disabled = !S.canEdit; }
+  }
+
+  function showTab(t) {
+    $('tabSongs').classList.toggle('hidden', t !== 'songs'); $('tabSources').classList.toggle('hidden', t !== 'sources');
+    $('tabBtnSongs').className = 'btn ' + (t === 'songs' ? 'tab-on' : 'btn-ghost');
+    $('tabBtnSources').className = 'btn ' + (t === 'sources' ? 'tab-on' : 'btn-ghost');
+    if (t === 'sources' && !S.sourcesLoaded) loadSources();
+  }
+  function page(d) { S.f.page += d; renderList(); }
+
+  window.HymnAdmin = { showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    $('fSearch').addEventListener('input', () => { S.f.page = 0; renderList(); });
+    $('fCategory').addEventListener('change', e => { S.f.cat = e.target.value; S.f.page = 0; renderList(); });
+    $('fStatus').addEventListener('change', e => { S.f.status = e.target.value; S.f.page = 0; renderList(); });
+    $('fSource').addEventListener('change', e => { S.f.src = e.target.value; S.f.page = 0; renderList(); });
+    $('songList').addEventListener('click', ev => {
+      const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+      const row = rowByKey(b.dataset.key); if (!row) return;
+      ({ edit: openEditor, toggle: toggleRow, revert: revertRow, delete: deleteRow })[b.dataset.act](row);
+    });
+    ['edName', 'edAliases', 'edLyrics', 'edActive'].forEach(id => $(id).addEventListener('input', refreshPreview));
+    $('edCat').addEventListener('change', () => { $('edCatOther').classList.toggle('hidden', $('edCat').value !== '__other'); refreshPreview(); });
+    $('wordFile').addEventListener('change', onWordFile);
+    $('sourceRows').addEventListener('input', ev => {
+      const t = ev.target, i = Number(t.dataset.i), f = t.dataset.f; if (!f || !S.sources[i]) return;
+      S.sources[i][f] = f === 'enabled' ? t.checked : t.value;
+    });
+    $('sourceRows').addEventListener('click', ev => {
+      const mv = ev.target.closest('[data-mv]'), rm = ev.target.closest('[data-rm]');
+      if (mv && !mv.disabled) { const i = Number(mv.dataset.i), j = i + Number(mv.dataset.mv); [S.sources[i], S.sources[j]] = [S.sources[j], S.sources[i]]; renderSources(); }
+      if (rm && !rm.disabled) {
+        const i = Number(rm.dataset.rm), s = S.sources[i];
+        if (!confirm(`確定刪除來源「${s.name || '（未命名）'}」？（按「儲存來源設定」後才會生效）`)) return;
+        if (!s.isNew && !s.unsaved) S.removed.push(s.id);
+        S.sources.splice(i, 1); renderSources();
+      }
+    });
+    window.addEventListener('clc-admin-changed', onAdminState);
+    if (window.canViewAdmin) onAdminState();
+    setTimeout(() => { if (!S.entered && !window.canViewAdmin && !(window.auth && window.auth.currentUser)) onAdminState(); }, 3500);
+  });
+})();

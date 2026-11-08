@@ -1,7 +1,9 @@
 rules_version = '2';
-// 參考版 Firestore 規則：依照目前程式實際讀寫的集合推導而成。
-// ⚠️ 尚未接到 firebase.json，不會自動部署。請先和你在 Firebase 主控台現有的規則逐條比對，
-//    確認無誤後，再貼到主控台（或自行加入 firebase.json 的 "firestore": {"rules": "firestore.rules"}）。
+// CLC YA｜Firestore 規則整合建議版（2026-11-08）
+// 根據已提供的 Firebase Console 規則與 GitHub firestore.rules 合併。
+// 注意：GitHub 版本對 venue_bookings 的公開填報比目前線上版本更嚴格，
+//       尚須用既有真實資料和 Firebase Emulator／Rules Playground 驗證後才發布。
+// 只提交 GitHub 不會自動變更 Firebase 線上規則。
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -21,11 +23,11 @@ service cloud.firestore {
     }
     function isAdmin() {
       return signedIn() && (bootstrapAdmin() ||
-        (hasAdminDoc() && adminDoc().role == 'admin' && adminDoc().active != false));
+        (hasAdminDoc() && adminDoc().role == 'admin' && adminDoc().active == true));
     }
     function isViewer() {
       return signedIn() && !bootstrapAdmin() &&
-        hasAdminDoc() && adminDoc().role == 'viewer' && adminDoc().active != false;
+        hasAdminDoc() && adminDoc().role == 'viewer' && adminDoc().active == true;
     }
     function isBootstrapId(id) {
       return id in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
@@ -41,7 +43,9 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && email == email.lower()
         && request.resource.data.keys().hasOnly(['role', 'active', 'notifyReview', 'updatedAt', 'email'])
+        && request.resource.data.keys().hasAll(['role', 'active', 'notifyReview'])
         && request.resource.data.role in ['admin', 'viewer']
+        && request.resource.data.active is bool
         && request.resource.data.notifyReview is bool
         // 初始管理員永遠是啟用中的 admin，只能調整是否收信。
         && (!isBootstrapId(email) || (request.resource.data.role == 'admin' && request.resource.data.active == true))
@@ -75,6 +79,9 @@ service cloud.firestore {
         && request.resource.data.groupId is string
         && docId == request.resource.data.month + '_' + request.resource.data.groupId
         && request.resource.data.weeks is map
+        && request.resource.data.approved is bool
+        && request.resource.data.venueRequest is bool
+        && request.resource.data.note is string
         && (request.resource.data.approved == false || (
               request.resource.data.venueRequest == false
               && request.resource.data.note == ''
@@ -101,6 +108,91 @@ service cloud.firestore {
     // ---------- 每日審核信派送紀錄：只有 Cloud Functions（Admin SDK）可寫 ----------
     match /system_mail_jobs/{jobId} {
       allow read, write: if false;
+    }
+
+    // =====================================================================
+    // ★★★ V2 歌詞系統規則（整合自已提供的兩版規則）★★★
+    // =====================================================================
+
+    // ---------- 歌詞：後台新增 / 覆寫的歌曲 ----------
+    // 公開讀取範圍：只允許「依 ID 讀取單一文件，且該歌曲必須是啟用中」(get)。
+    //   - 禁止 list（無法列舉全部歌詞）；停用的歌曲只有管理員 / 檢視者讀得到。
+    //   - 前台搜尋 Worker 透過 hymn_meta/index 取得 ID，再依 ID 讀取歌詞。
+    // 寫入：只有 admin / superuser（isAdmin()）；viewer 不可寫入。
+    match /hymn_songs/{songId} {
+      allow get: if isAdmin() || isViewer() || resource.data.active == true;
+      allow list: if isAdmin() || isViewer();
+
+      allow create, update: if isAdmin()
+        && songId.matches('^[a-f0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['title', 'aliases', 'category', 'lyrics', 'active',
+             'origin', 'baseId', 'baseTitle', 'version', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.aliases is list && request.resource.data.aliases.size() <= 20
+        && request.resource.data.category is string && request.resource.data.category.size() <= 20
+        && request.resource.data.lyrics is string
+        && request.resource.data.lyrics.size() > 0 && request.resource.data.lyrics.size() <= 20000
+        && request.resource.data.active is bool
+        && request.resource.data.origin in ['custom', 'static-override']
+        // 覆寫靜態歌曲時，文件 ID 必須就是原靜態歌曲 ID（穩定 ID）。
+        && (request.resource.data.origin == 'custom' || request.resource.data.get('baseId', '') == songId)
+        && request.resource.data.version is int
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+
+      // 只能移除「後台新增」或「覆寫」文件；靜態歌曲本身無法被刪除（覆寫文件被刪 = 還原為原始）。
+      allow delete: if isAdmin();
+
+      // 修改紀錄：只能新增、不可修改或刪除；只有管理員 / 檢視者可讀。
+      match /revisions/{revId} {
+        allow read: if isAdmin() || isViewer();
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['title', 'aliases', 'category', 'lyrics', 'active',
+               'action', 'version', 'editedAt', 'editedBy'])
+          && request.resource.data.editedAt == request.time
+          && request.resource.data.editedBy == request.auth.token.email
+          && request.resource.data.lyrics is string && request.resource.data.lyrics.size() <= 20000;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- 歌詞搜尋索引（只有歌名 / 別名 / 分類 / ID，不含歌詞）----------
+    // 公開 get：前台 Worker 需要讀取；禁止 list；只有 hymn_meta/index 這一份文件可寫。
+    match /hymn_meta/{docId} {
+      allow get: if docId == 'index';
+      allow list: if false;
+      allow create, update: if isAdmin() && docId == 'index'
+        && request.resource.data.keys().hasOnly(['songs', 'rev', 'count', 'updatedAt', 'updatedBy'])
+        && request.resource.data.songs is list && request.resource.data.songs.size() <= 3000
+        && request.resource.data.rev is number
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if false;
+    }
+
+    // ---------- 歌詞搜尋來源設定（第 2 順位以後；第 1 順位「教會歌詞庫」寫死在程式中，不存放於此）----------
+    // 公開讀取：只有名稱與網址、啟用狀態、順序，不含任何機密。寫入：僅 admin / superuser。
+    //   - parser 只能是 'none'（純連結）；'taiwanbible' / 'sop' 只有同名文件 ID 才可使用，
+    //     因此管理員無法新增任何「自動抓取」的新網站（抓取程式本身仍寫死在 Worker 白名單內）。
+    match /hymn_sources/{sourceId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && sourceId.matches('^[a-z0-9_-]{2,40}$')
+        && request.resource.data.keys().hasOnly(['name', 'url', 'enabled', 'order', 'parser', 'updatedAt', 'updatedBy'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 300
+        && request.resource.data.url.matches('^https://[^ ]+$')
+        && request.resource.data.enabled is bool
+        && request.resource.data.order is int
+        && request.resource.data.order >= 2 && request.resource.data.order <= 999
+        && request.resource.data.parser in ['none', 'taiwanbible', 'sop']
+        && (request.resource.data.parser == 'none' || request.resource.data.parser == sourceId)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if isAdmin();
     }
   }
 }
