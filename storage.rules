@@ -1,0 +1,43 @@
+rules_version = '2';
+// CLC YA｜首頁背景影片。
+// 若 Storage 已有其他規則，請合併以下函式與 home-backgrounds match，保留既有路徑。
+service firebase.storage {
+  match /b/{bucket}/o {
+    function homeBackgroundSignedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function homeBackgroundAdmin() {
+      return homeBackgroundSignedIn() && (
+        request.auth.token.email.lower() in [
+          'darren710404@gmail.com',
+          'darren.lin@twclc.org'
+        ] || (
+          firestore.get(/databases/(default)/documents/admin_users/$(request.auth.token.email.lower())).data.role == 'admin'
+          && firestore.get(/databases/(default)/documents/admin_users/$(request.auth.token.email.lower())).data.active == true
+        )
+      );
+    }
+
+    match /home-backgrounds/{uid}/{fileName} {
+      // 公開首頁可以取得單一素材，但不提供檔案清單。
+      allow get: if true;
+      allow list: if false;
+
+      // 每次換片建立新檔，不覆蓋舊檔；設定成功後才切換公開背景。
+      allow create: if homeBackgroundAdmin()
+        && resource == null
+        && request.auth.uid == uid
+        && fileName.matches('^[A-Za-z0-9_-]{1,100}\\.mp4$')
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType == 'video/mp4';
+      allow update: if false;
+
+      // 供管理員清理上傳失敗後的孤立檔案或不再使用的舊素材。
+      allow delete: if homeBackgroundAdmin();
+    }
+  }
+}
