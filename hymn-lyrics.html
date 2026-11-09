@@ -214,36 +214,42 @@
       }
       .sheet-page:last-child { page-break-after: auto !important; break-after: auto !important; }
     }
-    /* 歌詞頁與投影片分頁；手機直接依 DOM 排序，不使用會藏起按鈕的 display:contents。 */
-    .mode-tab[aria-selected="true"] { background: #007E8A; color: #fff; border-color: #007E8A; }
-    .mode-tab[aria-selected="false"] { background: transparent; border-color: rgba(125,145,165,.4); }
-    #printWorkspace.hidden { display:none !important; }
-    #printWorkspace { display:flex; flex-direction:column; }
-    /* 手機：尺寸 → 白紙預覽 → 下載；不複製或動態移動任何按鈕。 */
-    #leftPanel { display:contents; }
-    #layoutSettingsCard { order:1; min-width:0; }
-    #lyricsPreviewColumn { order:2; min-width:0; }
+    /* V5：桌面為左控制欄＋右預覽；手機為搜尋→設定→預覽→下載。 */
+    .mode-tab[aria-selected="true"] { background:#007E8A; color:#fff; border-color:#007E8A; }
+    .mode-tab[aria-selected="false"] { background:transparent; border-color:rgba(125,145,165,.4); }
+    #printWorkspace.hidden, #pptWorkspace.hidden, #printPreview.hidden, #pptPreview.hidden { display:none !important; }
+    #leftSidebar, #rightPreview { display:contents; }
+    #printWorkspace:not(.hidden), #pptWorkspace:not(.hidden),
+    #printPreview:not(.hidden), #pptPreview:not(.hidden) { display:contents; }
+    #searchCard { order:0; }
+    #layoutSettingsCard, #pptControls { order:1; min-width:0; }
+    #lyricsPreviewColumn, #pptPreviewColumn { order:2; min-width:0; }
     #downloadActions { order:3; min-width:0; }
     @media screen and (min-width:1024px) {
-      #printWorkspace { flex-direction:row; align-items:flex-start; }
-      #leftPanel { display:flex; flex-direction:column; gap:20px; flex:0 0 410px; }
-      #layoutSettingsCard, #downloadActions, #lyricsPreviewColumn { order:initial; }
-      #lyricsPreviewColumn { flex:1; }
+      #leftSidebar { display:flex; flex-direction:column; flex:0 0 410px; min-width:0; gap:16px; }
+      #rightPreview { display:flex; flex:1; min-width:0; }
+      #printWorkspace:not(.hidden), #pptWorkspace:not(.hidden) { display:flex; flex-direction:column; gap:16px; width:100%; }
+      #printPreview:not(.hidden), #pptPreview:not(.hidden) { display:flex; flex:1; min-width:0; }
+      #layoutSettingsCard, #downloadActions, #pptControls, #lyricsPreviewColumn, #pptPreviewColumn { order:initial; }
+      #pptControls { width:100%; }
+      #lyricsPreviewColumn, #pptPreviewColumn { width:100%; }
     }
-    #previewViewport { min-height: 0 !important; }
-    #previewStage { position: relative; flex: 0 0 auto; }
-    #previewCanvas { position: absolute; top: 0; left: 0; transform-origin: top left !important; }
-    #pptSlideVisual { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
-    #pptSlideVisual .ppt-text { position: absolute; white-space: pre-line; overflow-wrap: anywhere; width: 86%; left: 7%; text-align: center; font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; font-weight: 800; line-height: 1.2; }
-    #pptImageDrop.dragging { border-color: #007E8A !important; background: rgba(0,126,138,.12); }
+    #previewViewport { min-height:0 !important; }
+    #previewStage { position:relative; flex:0 0 auto; }
+    #previewCanvas { position:absolute; top:0; left:0; transform-origin:top left !important; }
+    #pptSlideVisual { position:relative; aspect-ratio:16 / 9; overflow:hidden; }
+    #pptSlideVisual .ppt-text {
+      position:absolute; overflow-wrap:anywhere; width:86%; left:7%; text-align:center;
+      font-family:Arial,"Microsoft JhengHei",sans-serif; font-weight:800;
+      white-space:pre-line; line-height:1;
+    }
+    #pptImageDrop.dragging { border-color:#007E8A !important; background:rgba(0,126,138,.12); }
     @media print {
-      #searchCard,#workTabs,#pptWorkspace { display: none !important; }
-      #printWorkspace { display: block !important; }
-      #leftPanel, #layoutSettingsCard, #downloadActions { display: none !important; }
-      #previewStage { width: auto !important; height: auto !important; position: static !important; }
-      #previewCanvas { position: static !important; transform: none !important; width: auto !important; }
-      #previewViewport { display: block !important; overflow: visible !important; }
-      #lyricsPreviewColumn { display: block !important; }
+      #leftSidebar,#pptPreview { display:none !important; }
+      #rightPreview,#printPreview,#lyricsPreviewColumn { display:block !important; }
+      #previewStage { width:auto !important; height:auto !important; position:static !important; }
+      #previewCanvas { position:static !important; transform:none !important; width:auto !important; }
+      #previewViewport { display:block !important; overflow:visible !important; }
     }
   </style>
 
@@ -275,9 +281,10 @@
   <!-- 全站共用 Header (與 index 完全一致) -->
   <header id="clc-header"></header>
 
-  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1 flex flex-col gap-4">
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1 flex flex-col lg:flex-row gap-5">
 
-    <div id="searchCard" class="w-full no-print">
+<div id="leftSidebar" class="no-print">
+<div id="searchCard" class="w-full no-print">
       <!-- 搜尋抓取詩歌卡片 -->
       <div class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
@@ -340,17 +347,18 @@
           <span>詩歌編輯操作</span>
           <button onclick="addNewCustomSong()" class="text-[#007E8A] dark:text-teal-300 font-bold hover:underline">+ 新增自訂歌曲</button>
         </div>
-      </div>
+      
+        <div class="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
+          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">目前歌曲 <span id="currentSongTitleBadge" class="text-[#007E8A] dark:text-teal-300 font-extrabold">【神本為大】</span></div>
+          <div id="workTabs" role="tablist" aria-label="歌詞用途" class="flex items-center gap-2 flex-wrap no-print">
+      <button type="button" id="tabPrint" class="mode-tab rounded-lg border px-3 py-1.5 font-bold text-xs" role="tab" aria-selected="true" aria-controls="printWorkspace" onclick="switchLyricsTab('print')">🖨️ 歌詞列印</button>
+      <button type="button" id="tabPpt" class="mode-tab rounded-lg border px-3 py-1.5 font-bold text-xs" role="tab" aria-selected="false" aria-controls="pptWorkspace" onclick="switchLyricsTab('ppt')">📽️ PPT 製作</button>
     </div>
-    <div id="workTabs" role="tablist" aria-label="歌詞用途" class="w-full grid grid-cols-2 gap-2 no-print">
-      <button type="button" id="tabPrint" class="mode-tab rounded-xl border p-3 font-extrabold text-sm" role="tab" aria-selected="true" aria-controls="printWorkspace" onclick="switchLyricsTab('print')">🖨️ 歌詞列印</button>
-      <button type="button" id="tabPpt" class="mode-tab rounded-xl border p-3 font-extrabold text-sm" role="tab" aria-selected="false" aria-controls="pptWorkspace" onclick="switchLyricsTab('ppt')">📽️ PPT 製作</button>
+        </div>
+</div>
     </div>
-    <section id="printWorkspace" role="tabpanel" aria-labelledby="tabPrint" class="w-full flex flex-col gap-5">
-    <!-- 桌面左側控制欄：尺寸＋下載；手機 CSS 會在白紙預覽前後分開顯示。 -->
-    <div id="leftPanel" class="no-print">
-      <!-- 規格與微調控制 -->
-      <div id="layoutSettingsCard" class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-4">
+<div id="printWorkspace" role="tabpanel" aria-labelledby="tabPrint">
+<div id="layoutSettingsCard" class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-4">
         
         <div>
           <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">版面規格選擇 (排版全部置中)</h3>
@@ -375,7 +383,7 @@
         <div class="space-y-3 pt-2 border-t border-slate-100 dark:border-white/5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-slate-700 dark:text-slate-300">直接在下方白色紙張修改歌詞</span>
-            <span id="currentSongTitleBadge" class="text-[11px] font-extrabold text-[#007E8A] dark:text-teal-300 truncate max-w-[180px]">【神本為大】</span>
+            
           </div>
 
           <!-- 字體大小手動調整 -->
@@ -390,8 +398,7 @@
 
 
       </div>
-      <!-- 下載操作與尺寸設定同屬左欄；手機透過 CSS 順序排在預覽後 -->
-        <div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-2">
+<div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-2">
           <button onclick="triggerPrint()" class="w-full py-3 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-95 flex items-center justify-center space-x-2">
             <span>🖨️ 一鍵列印 (可選另存 PDF)</span>
           </button>
@@ -399,10 +406,46 @@
             <span>📥 直接下載 PDF</span>
           </button>
         </div>
-    </div>
-
-    <!-- 右側：A4 / A3 / A2 預覽區 -->
-    <div id="lyricsPreviewColumn" class="flex-1 flex flex-col items-center min-w-0">
+</div>
+<div id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden">
+<div id="pptControls" class="w-full lg:w-[410px] shrink-0 rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 space-y-4 no-print">
+        <h2 class="font-extrabold text-base">敬拜 PPT 製作｜16:9</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">以目前選取的歌詞製作投影片；第一頁有彩色歌名，後續僅保留歌詞。一個段落優先一頁，全份字級一致。</p>
+        <fieldset class="space-y-2 text-sm">
+          <legend class="font-bold text-xs mb-1">投影片背景</legend>
+          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="dark" checked onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 黑底白字（預設）</label>
+          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="light" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 白底黑字</label>
+          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="image" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 自行上傳背景</label>
+        </fieldset>
+        <div id="pptImageOptions" class="hidden space-y-3">
+          <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-3 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
+          <input id="pptImageFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+          <p id="pptImageStatus" class="text-xs text-slate-500">圖片只用於本次輸出，不上傳伺服器。</p>
+          <label class="block text-xs font-bold">背景遮罩強度 <span id="pptOverlayLabel">12%</span>
+            <input type="range" id="pptOverlay" min="0" max="60" value="12" step="2" class="w-full accent-[#007E8A] mt-1" oninput="updatePptOverlay(this.value)">
+          </label>
+        </div>
+        <div class="space-y-2 border-t border-slate-200 dark:border-white/10 pt-3">
+          <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="pptAutoFont" checked onchange="togglePptFontAuto()" class="accent-[#007E8A]"> 依歌詞行寬自動放大（預設）</label>
+          <div class="flex items-center justify-between text-xs"><span>整份 PPT 統一字級</span><b id="pptFontLabel">自動計算</b></div>
+          <input type="range" id="pptFontRange" class="w-full accent-[#007E8A]" min="30" max="80" step="1" value="52" oninput="setPptFont(this.value)" />
+          <p class="text-[11px] text-slate-500">手動拉動後全部投影片同步調整；過長段落會拆頁，不會單獨縮小一頁。</p>
+          <label class="flex items-center justify-between text-xs font-bold pt-2" for="pptLineSpacing">歌詞行距 <span id="pptLineSpacingLabel">1.15 倍</span></label>
+          <input id="pptLineSpacing" type="range" class="w-full accent-[#007E8A]" min="0.9" max="2.2" step="0.05" value="1.15" oninput="setPptLineSpacing(this.value)" />
+          <p class="text-[11px] text-slate-500">加大行距時自動重新分頁；所有投影片維持同一字級。</p>
+        </div>
+        <div class="border-t border-slate-200 dark:border-white/10 pt-3 space-y-2">
+          <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTextColor">歌詞文字顏色</label><input id="pptTextColor" type="color" value="#ffffff" onchange="setPptColor('text',this.value)" /></div>
+          <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTitleColor">第一頁歌名顏色</label><input id="pptTitleColor" type="color" value="#7fd6df" onchange="setPptColor('title',this.value)" /></div>
+          <button type="button" id="pptAutoColors" onclick="autoPptColors()" class="text-xs font-bold text-[#007E8A] dark:text-teal-300 hover:underline">↻ 依背景重新建議配色</button>
+        </div>
+        <p id="pptStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></p>
+      </div>
+</div>
+</div>
+<div id="rightPreview">
+<div id="printPreview">
+<div id="lyricsPreviewColumn" class="flex-1 flex flex-col items-center min-w-0">
       
       <!-- 縮放與提示工具列 (no-print) -->
       <div id="previewZoomToolbar" class="w-full flex items-center justify-between mb-3 px-2 no-print">
@@ -447,40 +490,9 @@
       </div>
 
     </div>
-    </section>
-
-    <section id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden w-full flex-col lg:flex-row gap-5">
-      <div id="pptControls" class="w-full lg:w-[410px] shrink-0 rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 space-y-4 no-print">
-        <h2 class="font-extrabold text-base">敬拜 PPT 製作｜16:9</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400">以目前選取的歌詞製作投影片；第一頁有彩色歌名，後續僅保留歌詞。一個段落優先一頁，全份字級一致。</p>
-        <fieldset class="space-y-2 text-sm">
-          <legend class="font-bold text-xs mb-1">投影片背景</legend>
-          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="dark" checked onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 黑底白字（預設）</label>
-          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="light" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 白底黑字</label>
-          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="image" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 自行上傳背景</label>
-        </fieldset>
-        <div id="pptImageOptions" class="hidden space-y-3">
-          <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-3 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
-          <input id="pptImageFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
-          <p id="pptImageStatus" class="text-xs text-slate-500">圖片只用於本次輸出，不上傳伺服器。</p>
-          <label class="block text-xs font-bold">背景遮罩強度 <span id="pptOverlayLabel">12%</span>
-            <input type="range" id="pptOverlay" min="0" max="60" value="12" step="2" class="w-full accent-[#007E8A] mt-1" oninput="updatePptOverlay(this.value)">
-          </label>
-        </div>
-        <div class="space-y-2 border-t border-slate-200 dark:border-white/10 pt-3">
-          <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="pptAutoFont" checked onchange="togglePptFontAuto()" class="accent-[#007E8A]"> 依歌詞行寬自動放大（預設）</label>
-          <div class="flex items-center justify-between text-xs"><span>整份 PPT 統一字級</span><b id="pptFontLabel">自動計算</b></div>
-          <input type="range" id="pptFontRange" class="w-full accent-[#007E8A]" min="30" max="80" step="1" value="52" oninput="setPptFont(this.value)" />
-          <p class="text-[11px] text-slate-500">手動拉動後全部投影片同步調整；過長段落會拆頁，不會單獨縮小一頁。</p>
-        </div>
-        <div class="border-t border-slate-200 dark:border-white/10 pt-3 space-y-2">
-          <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTextColor">歌詞文字顏色</label><input id="pptTextColor" type="color" value="#ffffff" onchange="setPptColor('text',this.value)" /></div>
-          <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTitleColor">第一頁歌名顏色</label><input id="pptTitleColor" type="color" value="#7fd6df" onchange="setPptColor('title',this.value)" /></div>
-          <button type="button" id="pptAutoColors" onclick="autoPptColors()" class="text-xs font-bold text-[#007E8A] dark:text-teal-300 hover:underline">↻ 依背景重新建議配色</button>
-        </div>
-        <p id="pptStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></p>
-      </div>
-      <div id="pptPreviewColumn" class="flex-1 min-w-0 flex flex-col gap-3 no-print">
+</div>
+<div id="pptPreview" class="hidden">
+<div id="pptPreviewColumn" class="flex-1 min-w-0 flex flex-col gap-3 no-print">
         <div class="flex justify-between items-center gap-2 flex-wrap">
           <h2 class="font-bold text-sm">PPT 預覽</h2><span id="pptPageInfo" class="text-xs text-slate-500">第 1 / 1 頁</span>
         </div>
@@ -493,7 +505,8 @@
         <button type="button" onclick="downloadPptx()" id="btnDownloadPptx" class="w-full py-3 rounded-xl bg-[#007E8A] text-white font-extrabold shadow">📽️ 下載可編輯 PPTX</button>
         <p class="text-xs text-slate-500 dark:text-slate-400">背景會嵌入投影片，歌名與歌詞仍是 PowerPoint 可編輯的文字方塊。</p>
       </div>
-    </section>
+</div>
+</div>
 
   </main>
 
@@ -505,7 +518,7 @@
   <script src="header.js?v=20261107-viewer-role"></script>
   <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
-  <script src="js/hymn-pptx.js?v=20261109-wide-ppt-tabs"></script>
+  <script src="js/hymn-pptx.js?v=20261109-title-spacing-v5"></script>
 
   <script>
     // =========================================================================
@@ -1494,7 +1507,7 @@
 
     // ====== 歌詞列印／PPT 製作兩個頁籤：不改 WYSIWYG 與紙張分頁 ======
     const pptState = {
-      mode: 'dark', backgroundData: '', overlay: 0.12, autoFont: true, fontPt: 52,
+      mode: 'dark', backgroundData: '', overlay: 0.12, autoFont: true, fontPt: 52, lineSpacing: 1.15,
       textColor: '#ffffff', titleColor: '#7fd6df', page: 0, imageBrightness: null,
       plan: null
     };
@@ -1505,7 +1518,8 @@
       const sw = document.getElementById('pptWorkspace');
       pw.classList.toggle('hidden', isPpt);
       sw.classList.toggle('hidden', !isPpt);
-      sw.classList.toggle('flex', isPpt);
+      document.getElementById('printPreview').classList.toggle('hidden', isPpt);
+      document.getElementById('pptPreview').classList.toggle('hidden', !isPpt);
       document.getElementById('tabPrint').setAttribute('aria-selected', String(!isPpt));
       document.getElementById('tabPpt').setAttribute('aria-selected', String(isPpt));
       if (isPpt) { pptState.page = 0; renderPptPreview(); }
@@ -1517,7 +1531,7 @@
     function pptOptions() {
       return { mode: pptState.mode,
         backgroundData: pptState.mode === 'image' ? pptState.backgroundData : '',
-        fontPt: pptState.fontPt, autoFont: pptState.autoFont,
+        fontPt: pptState.fontPt, autoFont: pptState.autoFont, lineSpacing: pptState.lineSpacing,
         textColor: pptState.textColor, titleColor: pptState.titleColor,
         overlay: pptState.mode === 'image' ? pptState.overlay : 0 };
     }
@@ -1550,6 +1564,11 @@
       pptState.fontPt = Number(value);
       pptState.autoFont = false;
       document.getElementById('pptAutoFont').checked = false;
+      renderPptPreview();
+    }
+    function setPptLineSpacing(value) {
+      pptState.lineSpacing = Math.max(0.9, Math.min(2.2, Number(value) || 1.15));
+      document.getElementById('pptLineSpacingLabel').textContent = pptState.lineSpacing.toFixed(2) + ' 倍';
       renderPptPreview();
     }
     function updatePptOverlay(value) {
@@ -1591,14 +1610,16 @@
       panel.style.backgroundSize='cover'; panel.style.backgroundPosition='center';
       const bgmask = pptState.mode==='image'&&pptState.backgroundData&&pptState.overlay>0
         ? `<div style="position:absolute;inset:0;background:${pptState.textColor.toLowerCase()==='#111111'?'white':'black'};opacity:${pptState.overlay};pointer-events:none"></div>` : '';
-      const title = slide.showTitle?`<div id="pptTitleMock" class="ppt-text" style="color:${pptState.titleColor};top:8%;">${escapeSongText(plan.title)}</div>`:'';
-      const lines = `<div id="pptLyricsMock" class="ppt-text" style="color:${pptState.textColor};top:${(slide.y/7.5*100).toFixed(2)}%;">${escapeSongText(slide.lines.join('\n'))}</div>`;
+      const title = slide.showTitle
+        ? `<div id="pptTitleMock" class="ppt-text" style="color:${pptState.titleColor};top:${(0.60/7.5*100).toFixed(2)}%;">${escapeSongText(plan.title)}</div>` : '';
+      const rowStep = plan.fontPt * plan.lineSpacing / 72;
+      const lines = slide.lines.map((line,idx) => `<div class="ppt-text ppt-lyric-row" style="color:${pptState.textColor};top:${((slide.y + idx*rowStep)/7.5*100).toFixed(3)}%;">${escapeSongText(line)}</div>`).join('');
       panel.innerHTML=bgmask+title+lines;
       const viewWidth=panel.clientWidth||600;
       const scale=viewWidth/(13.333*72);
-      if (slide.showTitle) document.getElementById('pptTitleMock').style.fontSize=Math.max(1,Math.min(46,Math.round(plan.fontPt*.77)))*scale+'px';
-      document.getElementById('pptLyricsMock').style.fontSize=plan.fontPt*scale+'px';
-      info.textContent=`第 ${i+1} / ${plan.slides.length} 頁｜全份 ${plan.fontPt} pt`;
+      if(slide.showTitle)document.getElementById('pptTitleMock').style.fontSize=plan.fontPt*scale+'px';
+      panel.querySelectorAll('.ppt-lyric-row').forEach(el=>{el.style.fontSize=plan.fontPt*scale+'px';});
+      info.textContent=`第 ${i+1} / ${plan.slides.length} 頁｜全份 ${plan.fontPt} pt、行距 ${plan.lineSpacing.toFixed(2)} 倍`;
       document.getElementById('pptPrev').disabled=i===0;
       document.getElementById('pptNext').disabled=i>=plan.slides.length-1;
       const thumbBg=pptState.mode==='light'?'#ffffff':'#0a0c10';
