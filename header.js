@@ -50,6 +50,8 @@ function getCurrentPageType() {
   const path = window.location.pathname.toLowerCase();
   if (path.includes('admin-users')) return 'admin-users';
   if (path.includes('admin-venues')) return 'admin-venues';
+  if (path.endsWith('/hymn-lyrics.html')) return 'hymn-lyrics';
+  if (path.endsWith('/admin-hymns.html')) return 'admin-hymns';
   if (path.includes('venue')) return 'venue';
   if (path.includes('signup')) return 'signup';
   if (path === '/' || path.endsWith('/index.html')) return 'index';
@@ -79,7 +81,8 @@ function renderHeaderComponent() {
       #clc-header #installAppBtn { height: 34px !important; box-sizing: border-box !important; font-size: 12px !important; padding: 0 10px !important; border-radius: 9px !important; }
       #clc-header #adminActiveDot { width: 7px !important; height: 7px !important; top: 6px !important; right: 6px !important; }
       /* 以 venue.html (root 15px) 為基準：所有頁面共用相同下拉選單像素尺寸，避免 index.html root 19px 的 rem 放大。 */
-      #clc-header #adminDropdown {
+      #clc-header #adminDropdown,
+      #hymnPageDropdown {
         width: 210px !important;
         margin-top: 7.5px !important;
         padding-top: 7.5px !important;
@@ -87,7 +90,8 @@ function renderHeaderComponent() {
         border-radius: 11.25px !important;
       }
       #clc-header #adminDropdown > a,
-      #clc-header #adminDropdown > button {
+      #clc-header #adminDropdown > button,
+      #hymnPageDropdown > a {
         padding: 9.375px 15px !important;
         font-size: 13.125px !important;
         line-height: 18.75px !important;
@@ -103,7 +107,8 @@ function renderHeaderComponent() {
       }
       @media (min-width: 640px) {
         #clc-header #adminDropdown > a,
-        #clc-header #adminDropdown > button { font-size: 15px !important; }
+        #clc-header #adminDropdown > button,
+        #hymnPageDropdown > a { font-size: 15px !important; }
         #clc-header > div { padding-left: 20px !important; padding-right: 20px !important; height: 48px !important; min-height: 48px !important; }
         #clc-header > div > a > div { height: 36px !important; line-height: 36px !important; font-size: 14px !important; padding: 0 14px !important; border-radius: 10px !important; }
         #clc-header #adminLoginBtn,
@@ -217,6 +222,59 @@ function renderHeaderComponent() {
 
 }
 
+// 歌詞雙頁面共用的齒輪選單：沿用 YA Admin 下拉選單的像素尺寸與登入權限。
+// 只在歌詞頁注入，不更動其他 YA 頁面的 Header 或選單。
+function renderHymnPageMenu() {
+  const gear = document.getElementById('hymnAdminGear');
+  if (!gear || document.getElementById('hymnPageDropdown')) return;
+  const page = getCurrentPageType();
+  if (page !== 'hymn-lyrics' && page !== 'admin-hymns') return;
+  gear.parentElement.classList.add('relative');
+  gear.setAttribute('aria-haspopup', 'true');
+  gear.setAttribute('aria-expanded', 'false');
+  gear.setAttribute('aria-controls', 'hymnPageDropdown');
+  const dropdown = document.createElement('nav');
+  dropdown.id = 'hymnPageDropdown';
+  dropdown.setAttribute('aria-label', '歌詞頁面導覽');
+  dropdown.className = 'hidden absolute right-0 top-full mt-2 w-56 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left';
+  const activeClasses = ' bg-slate-100 dark:bg-white/5';
+  const linkClasses = 'block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition';
+  dropdown.innerHTML = `
+    <a href="hymn-lyrics.html" class="${linkClasses}${page === 'hymn-lyrics' ? activeClasses : ''}"${page === 'hymn-lyrics' ? ' aria-current="page"' : ''}>🎵 搜尋歌詞</a>
+    <a href="admin-hymns.html" class="${linkClasses}${page === 'admin-hymns' ? activeClasses : ''}"${page === 'admin-hymns' ? ' aria-current="page"' : ''}>📒 歌詞管理</a>
+  `;
+  gear.insertAdjacentElement('afterend', dropdown);
+}
+
+function setHymnPageMenuOpen(open) {
+  const menu = document.getElementById('hymnPageDropdown');
+  const gear = document.getElementById('hymnAdminGear');
+  if (!menu || !gear) return;
+  menu.classList.toggle('hidden', !open);
+  gear.setAttribute('aria-expanded', String(!!open));
+  if (open) document.getElementById('adminDropdown')?.classList.add('hidden');
+}
+
+window.toggleHymnPageMenu = async function() {
+  if (!window.canViewAdmin) {
+    // 保留原本齒輪可啟動 Google 管理員登入的行為，但登入後改為展開選單。
+    if (typeof triggerAdminLogin !== 'function') return;
+    await triggerAdminLogin();
+    if (!window.canViewAdmin) return;
+  }
+  const menu = document.getElementById('hymnPageDropdown');
+  if (menu) setHymnPageMenuOpen(menu.classList.contains('hidden'));
+};
+
+document.addEventListener('click', function(event) {
+  const gear = document.getElementById('hymnAdminGear');
+  const menu = document.getElementById('hymnPageDropdown');
+  if (gear && menu && !gear.contains(event.target) && !menu.contains(event.target)) setHymnPageMenuOpen(false);
+});
+document.addEventListener('keydown', function(event) {
+  if (event.key === 'Escape') setHymnPageMenuOpen(false);
+});
+
 function applyAdminState(active, email, notify = true, viewer = false) {
   // active = 已授權可進入後台；viewer = 唯讀檢視者（可看後台、不可編輯）
   const viewerOnly = !!(active && viewer);
@@ -227,6 +285,7 @@ function applyAdminState(active, email, notify = true, viewer = false) {
   const superuser = window.isAdmin && window.ADMIN_WHITELIST.includes(String(email || '').toLowerCase());
   window.currentAdminRole = active ? (viewerOnly ? 'viewer' : (superuser ? 'superuser' : 'admin')) : '';
   window.isSuperuser = superuser;
+  if (!active) setHymnPageMenuOpen(false);
   const icon = document.getElementById('adminBtnIcon');
   const dot = document.getElementById('adminActiveDot');
   const emailDisp = document.getElementById('adminEmailDisplay');
@@ -417,6 +476,7 @@ async function fetchGlobalSettings() {
 
 document.addEventListener('DOMContentLoaded', () => {
   renderHeaderComponent();
+  renderHymnPageMenu();
   fetchGlobalSettings();
 });
 
