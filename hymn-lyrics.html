@@ -214,6 +214,37 @@
       }
       .sheet-page:last-child { page-break-after: auto !important; break-after: auto !important; }
     }
+    /* 歌詞頁與投影片分頁；手機直接依 DOM 排序，不使用會藏起按鈕的 display:contents。 */
+    .mode-tab[aria-selected="true"] { background: #007E8A; color: #fff; border-color: #007E8A; }
+    .mode-tab[aria-selected="false"] { background: transparent; border-color: rgba(125,145,165,.4); }
+    #printWorkspace.hidden { display:none !important; }
+    #printWorkspace { display:flex; flex-direction:column; }
+    /* 手機：尺寸 → 白紙預覽 → 下載；不複製或動態移動任何按鈕。 */
+    #leftPanel { display:contents; }
+    #layoutSettingsCard { order:1; min-width:0; }
+    #lyricsPreviewColumn { order:2; min-width:0; }
+    #downloadActions { order:3; min-width:0; }
+    @media screen and (min-width:1024px) {
+      #printWorkspace { flex-direction:row; align-items:flex-start; }
+      #leftPanel { display:flex; flex-direction:column; gap:20px; flex:0 0 410px; }
+      #layoutSettingsCard, #downloadActions, #lyricsPreviewColumn { order:initial; }
+      #lyricsPreviewColumn { flex:1; }
+    }
+    #previewViewport { min-height: 0 !important; }
+    #previewStage { position: relative; flex: 0 0 auto; }
+    #previewCanvas { position: absolute; top: 0; left: 0; transform-origin: top left !important; }
+    #pptSlideVisual { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
+    #pptSlideVisual .ppt-text { position: absolute; white-space: pre-line; overflow-wrap: anywhere; width: 86%; left: 7%; text-align: center; font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; font-weight: 800; line-height: 1.2; }
+    #pptImageDrop.dragging { border-color: #007E8A !important; background: rgba(0,126,138,.12); }
+    @media print {
+      #searchCard,#workTabs,#pptWorkspace { display: none !important; }
+      #printWorkspace { display: block !important; }
+      #leftPanel, #layoutSettingsCard, #downloadActions { display: none !important; }
+      #previewStage { width: auto !important; height: auto !important; position: static !important; }
+      #previewCanvas { position: static !important; transform: none !important; width: auto !important; }
+      #previewViewport { display: block !important; overflow: visible !important; }
+      #lyricsPreviewColumn { display: block !important; }
+    }
   </style>
 
   <script>
@@ -244,11 +275,9 @@
   <!-- 全站共用 Header (與 index 完全一致) -->
   <header id="clc-header"></header>
 
-  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1 flex flex-col lg:flex-row gap-5">
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1 flex flex-col gap-4">
 
-    <!-- 左側：搜尋與控制面板 (no-print) -->
-    <div id="controlPanel" class="w-full lg:w-[410px] shrink-0 space-y-4 no-print">
-      
+    <div id="searchCard" class="w-full no-print">
       <!-- 搜尋抓取詩歌卡片 -->
       <div class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
@@ -312,7 +341,14 @@
           <button onclick="addNewCustomSong()" class="text-[#007E8A] dark:text-teal-300 font-bold hover:underline">+ 新增自訂歌曲</button>
         </div>
       </div>
-
+    </div>
+    <div id="workTabs" role="tablist" aria-label="歌詞用途" class="w-full grid grid-cols-2 gap-2 no-print">
+      <button type="button" id="tabPrint" class="mode-tab rounded-xl border p-3 font-extrabold text-sm" role="tab" aria-selected="true" aria-controls="printWorkspace" onclick="switchLyricsTab('print')">🖨️ 歌詞列印</button>
+      <button type="button" id="tabPpt" class="mode-tab rounded-xl border p-3 font-extrabold text-sm" role="tab" aria-selected="false" aria-controls="pptWorkspace" onclick="switchLyricsTab('ppt')">📽️ PPT 製作</button>
+    </div>
+    <section id="printWorkspace" role="tabpanel" aria-labelledby="tabPrint" class="w-full flex flex-col gap-5">
+    <!-- 桌面左側控制欄：尺寸＋下載；手機 CSS 會在白紙預覽前後分開顯示。 -->
+    <div id="leftPanel" class="no-print">
       <!-- 規格與微調控制 -->
       <div id="layoutSettingsCard" class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-4">
         
@@ -352,29 +388,24 @@
           </div>
         </div>
 
-        <!-- 列印與下載按鈕：手機顯示於完整預覽之後，電腦維持原位置 -->
-        <div id="downloadActions" class="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
+
+      </div>
+      <!-- 下載操作與尺寸設定同屬左欄；手機透過 CSS 順序排在預覽後 -->
+        <div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-2">
           <button onclick="triggerPrint()" class="w-full py-3 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-95 flex items-center justify-center space-x-2">
             <span>🖨️ 一鍵列印 (可選另存 PDF)</span>
           </button>
           <button onclick="exportToPdfFile()" id="btnDownloadPdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
             <span>📥 直接下載 PDF</span>
           </button>
-          <!-- V2：PPTX（16:9 深色敬拜投影片；與紙張分頁完全獨立） -->
-          <button onclick="downloadPptx()" id="btnDownloadPptx" class="w-full py-2.5 rounded-2xl border border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
-            <span>📽️ 下載 PPTX 投影片</span>
-          </button>
         </div>
-
-      </div>
-
     </div>
 
     <!-- 右側：A4 / A3 / A2 預覽區 -->
-    <div class="flex-1 flex flex-col items-center min-w-0">
+    <div id="lyricsPreviewColumn" class="flex-1 flex flex-col items-center min-w-0">
       
       <!-- 縮放與提示工具列 (no-print) -->
-      <div class="w-full flex items-center justify-between mb-3 px-2 no-print">
+      <div id="previewZoomToolbar" class="w-full flex items-center justify-between mb-3 px-2 no-print">
         <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
           <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
           <span>歌詞編輯與正式預覽（點選白紙文字即可修改）</span>
@@ -391,28 +422,87 @@
         </div>
       </div>
 
-      <!-- 唯一編輯區：白紙所見即所得；工具列不參與列印或下載。 -->
-      <div class="w-full mb-3 flex flex-wrap items-center gap-2 no-print text-[11px]">
-        <button type="button" onclick="addWysiwygLine()" class="rounded-lg border border-slate-300 dark:border-white/15 px-2.5 py-1.5 bg-white dark:bg-[#161924] font-bold" title="在目前歌詞行後插入一行">＋歌詞行</button>
-        <button type="button" onclick="addWysiwygSection()" class="rounded-lg border border-slate-300 dark:border-white/15 px-2.5 py-1.5 bg-white dark:bg-[#161924] font-bold" title="新增 Verse、Chorus 或 Bridge 段落">＋段落</button>
-        <button type="button" onclick="removeWysiwygSelection()" class="rounded-lg border border-slate-300 dark:border-white/15 px-2.5 py-1.5 bg-white dark:bg-[#161924] font-bold" title="刪除剛選取的歌詞行或標籤">刪除所選</button>
-        <button type="button" id="restoreSongTitle" onclick="restoreWysiwygTitle()" class="hidden rounded-lg border border-slate-300 dark:border-white/15 px-2.5 py-1.5 bg-white dark:bg-[#161924] font-bold">＋歌名</button>
-        <span class="text-slate-500 dark:text-slate-400">點選白紙文字修改；Enter 可新增歌詞行。修改只影響本次輸出。</span>
+      <!-- 單一白紙 WYSIWYG：Enter 新增歌詞行；段落用 Verse/Chorus/Bridge 選單。 -->
+      <div id="wysiwygToolbar" class="w-full mb-3 no-print text-[11px] space-y-2">
+        <div class="flex flex-wrap gap-2 items-center">
+          <details id="sectionOptions" class="relative rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5">
+            <summary class="cursor-pointer font-bold">＋新增段落</summary>
+            <div class="flex flex-wrap gap-2 mt-3 items-center">
+              <select id="sectionTypeSelect" aria-label="新增段落種類" onchange="toggleCustomSection()" class="bg-white dark:bg-[#11131B] border rounded-lg px-2 py-2 text-xs">
+                <option value="Verse">Verse 主歌</option><option value="Chorus">Chorus 副歌</option><option value="Bridge">Bridge 橋段</option><option value="custom">自行輸入</option>
+              </select>
+              <input id="sectionCustomLabel" class="hidden rounded-lg border px-2 py-2 bg-white dark:bg-[#11131B] w-32" maxlength="40" placeholder="例如 Pre-Chorus" />
+              <button type="button" onclick="insertChosenSection()" class="rounded-lg bg-[#007E8A] text-white px-3 py-2 font-bold">新增</button>
+            </div>
+          </details>
+          <details class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5">
+            <summary class="cursor-pointer">進階編輯</summary>
+            <div class="flex flex-wrap gap-2 mt-3">
+              <button type="button" onclick="removeWysiwygSelection()" class="rounded-lg border px-2.5 py-1.5">刪除所選</button>
+              <button type="button" id="restoreSongTitle" onclick="restoreWysiwygTitle()" class="hidden rounded-lg border px-2.5 py-1.5">＋歌名</button>
+            </div>
+          </details>
+          <span class="text-slate-500 dark:text-slate-400">點白紙修改；Enter 換行。修改不會覆蓋資料庫。</span>
+        </div>
       </div>
 
       <!-- 預覽容器 (Viewport) -->
       <div id="paginationNotice" role="status" aria-live="polite"
            class="hidden no-print w-full mb-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"></div>
-      <div id="previewViewport" class="w-full overflow-x-auto overflow-y-visible flex justify-center py-4 bg-slate-200/50 dark:bg-black/40 rounded-2xl border border-slate-300/50 dark:border-brand-border min-h-[600px]">
-        <div id="previewCanvas" class="preview-scaler">
+      <div id="previewViewport" class="w-full overflow-x-auto overflow-y-hidden flex justify-center py-4 bg-slate-200/50 dark:bg-black/40 rounded-2xl border border-slate-300/50 dark:border-brand-border">
+        <div id="previewStage"><div id="previewCanvas" class="preview-scaler">
           <!-- 動態注入 A4 直向 / A3 直向 / A2 雙張橫向拼貼 -->
-        </div>
+        </div></div>
       </div>
 
     </div>
+    </section>
 
-    <!-- 手機版：完整歌詞預覽下方才顯示列印與下載；電腦版仍在原控制卡片內 -->
-    <div id="mobileDownloadSlot" class="hidden w-full bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm no-print"></div>
+    <section id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden w-full flex-col lg:flex-row gap-5">
+      <div id="pptControls" class="w-full lg:w-[410px] shrink-0 rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 space-y-4 no-print">
+        <h2 class="font-extrabold text-base">敬拜 PPT 製作｜16:9</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">以目前選取的歌詞製作投影片；第一頁有彩色歌名，後續僅保留歌詞。一個段落優先一頁，全份字級一致。</p>
+        <fieldset class="space-y-2 text-sm">
+          <legend class="font-bold text-xs mb-1">投影片背景</legend>
+          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="dark" checked onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 黑底白字（預設）</label>
+          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="light" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 白底黑字</label>
+          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="image" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 自行上傳背景</label>
+        </fieldset>
+        <div id="pptImageOptions" class="hidden space-y-3">
+          <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-3 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
+          <input id="pptImageFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+          <p id="pptImageStatus" class="text-xs text-slate-500">圖片只用於本次輸出，不上傳伺服器。</p>
+          <label class="block text-xs font-bold">背景遮罩強度 <span id="pptOverlayLabel">12%</span>
+            <input type="range" id="pptOverlay" min="0" max="60" value="12" step="2" class="w-full accent-[#007E8A] mt-1" oninput="updatePptOverlay(this.value)">
+          </label>
+        </div>
+        <div class="space-y-2 border-t border-slate-200 dark:border-white/10 pt-3">
+          <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="pptAutoFont" checked onchange="togglePptFontAuto()" class="accent-[#007E8A]"> 依歌詞行寬自動放大（預設）</label>
+          <div class="flex items-center justify-between text-xs"><span>整份 PPT 統一字級</span><b id="pptFontLabel">自動計算</b></div>
+          <input type="range" id="pptFontRange" class="w-full accent-[#007E8A]" min="30" max="80" step="1" value="52" oninput="setPptFont(this.value)" />
+          <p class="text-[11px] text-slate-500">手動拉動後全部投影片同步調整；過長段落會拆頁，不會單獨縮小一頁。</p>
+        </div>
+        <div class="border-t border-slate-200 dark:border-white/10 pt-3 space-y-2">
+          <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTextColor">歌詞文字顏色</label><input id="pptTextColor" type="color" value="#ffffff" onchange="setPptColor('text',this.value)" /></div>
+          <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTitleColor">第一頁歌名顏色</label><input id="pptTitleColor" type="color" value="#7fd6df" onchange="setPptColor('title',this.value)" /></div>
+          <button type="button" id="pptAutoColors" onclick="autoPptColors()" class="text-xs font-bold text-[#007E8A] dark:text-teal-300 hover:underline">↻ 依背景重新建議配色</button>
+        </div>
+        <p id="pptStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></p>
+      </div>
+      <div id="pptPreviewColumn" class="flex-1 min-w-0 flex flex-col gap-3 no-print">
+        <div class="flex justify-between items-center gap-2 flex-wrap">
+          <h2 class="font-bold text-sm">PPT 預覽</h2><span id="pptPageInfo" class="text-xs text-slate-500">第 1 / 1 頁</span>
+        </div>
+        <div id="pptSlideVisual" class="w-full rounded-xl shadow-lg border border-slate-300/30" aria-label="投影片預覽"></div>
+        <div class="flex items-center gap-2 justify-between">
+          <button type="button" onclick="movePptPage(-1)" id="pptPrev" class="rounded-lg border px-4 py-2 text-xs font-bold">上一頁</button>
+          <div id="pptThumbs" class="flex gap-1 overflow-x-auto flex-1 justify-center max-w-full"></div>
+          <button type="button" onclick="movePptPage(1)" id="pptNext" class="rounded-lg border px-4 py-2 text-xs font-bold">下一頁</button>
+        </div>
+        <button type="button" onclick="downloadPptx()" id="btnDownloadPptx" class="w-full py-3 rounded-xl bg-[#007E8A] text-white font-extrabold shadow">📽️ 下載可編輯 PPTX</button>
+        <p class="text-xs text-slate-500 dark:text-slate-400">背景會嵌入投影片，歌名與歌詞仍是 PowerPoint 可編輯的文字方塊。</p>
+      </div>
+    </section>
 
   </main>
 
@@ -424,7 +514,7 @@
   <script src="header.js?v=20261107-viewer-role"></script>
   <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
-  <script src="js/hymn-pptx.js?v=20261108"></script>
+  <script src="js/hymn-pptx.js?v=20261109-wide-ppt-tabs"></script>
 
   <script>
     // =========================================================================
@@ -785,28 +875,23 @@
     });
 
     // =========================================================================
-    // V2：PPTX 下載（只讀取 currentSong；與 A4/A3/A2 分頁演算法完全獨立）
+    // PPT 製作：共用目前歌詞資料、獨立 16:9 排版與背景設定。
     // =========================================================================
     async function downloadPptx() {
       if (isPaperEditorActive()) document.activeElement.blur();
       const btn = document.getElementById('btnDownloadPptx');
-      if (!window.HymnPptx) { showStatus('⚠️ PPTX 模組尚未載入，請重新整理頁面。', 'rose'); return; }
+      if (!window.HymnPptx) { setPptStatus('PPTX 模組尚未載入，請重新整理。'); return; }
+      if (pptState.mode === 'image' && !pptState.backgroundData) { setPptStatus('請先上傳背景圖片，或改選黑底／白底。'); return; }
       const original = btn.innerHTML;
-      btn.disabled = true; btn.innerHTML = '<span>⏳ 正在產生 PPTX...</span>';
+      btn.disabled = true; btn.innerHTML = '⏳ 正在產生 PPTX…';
       try {
-        const song = { title: currentSong.title, sections: currentSong.sections.map(s => ({ label: s.label, lines: s.lines.slice() })) };
-        // PPTX 由白紙上實際保留的歌名與段落標籤決定，不再另設勾選框。
-        const res = await window.HymnPptx.download(song, {
-          showTitle: !!song.title.trim(),
-          showLabels: song.sections.some(s => !!s.label.trim())
-        });
-        showStatus(`✅ 已下載 ${res.fileName}（共 ${res.slides} 張，文字可在 PowerPoint 內編輯）。`, 'emerald');
+        const song = pptSongSnapshot();
+        const res = await window.HymnPptx.download(song, pptOptions());
+        setPptStatus(`✅ 已下載 ${res.fileName}（共 ${res.slides} 張）。`);
       } catch (err) {
         console.error('PPTX 匯出錯誤：', err);
-        showStatus(`⚠️ PPTX 產生失敗：${err.message || err}`, 'rose');
-      } finally {
-        btn.disabled = false; btn.innerHTML = original;
-      }
+        setPptStatus('⚠️ PPTX 產生失敗：' + (err.message || err));
+      } finally { btn.disabled = false; btn.innerHTML = original; }
     }
 
     document.addEventListener('DOMContentLoaded', () => { refreshSourcePanel(); });
@@ -873,8 +958,10 @@
     function syncSongBadge() {
       const el = document.getElementById('currentSongTitleBadge');
       if (el) el.textContent = currentSong.title || '（無歌名）';
-      const restore = document.getElementById('restoreSongTitle');
-      if (restore) restore.classList.toggle('hidden', !!currentSong.title.trim());
+      for (const id of ['restoreSongTitle', 'restoreSongTitleMobile']) {
+        const restore = document.getElementById(id);
+        if (restore) restore.classList.toggle('hidden', !!currentSong.title.trim());
+      }
     }
 
     let selectedWysiwyg = null;
@@ -926,8 +1013,22 @@
       changeWysiwygAndFocus(editTarget('line', section, index));
     }
 
-    function addWysiwygSection() {
-      const label = window.prompt('新增段落名稱（例如 Verse、Chorus、Bridge；若不需要標籤可留空）：', 'Verse');
+    function toggleCustomSection() {
+      const input = document.getElementById('sectionCustomLabel');
+      input.classList.toggle('hidden', document.getElementById('sectionTypeSelect').value !== 'custom');
+    }
+    function insertChosenSection() {
+      const selector = document.getElementById('sectionTypeSelect');
+      const label = selector.value === 'custom' ? document.getElementById('sectionCustomLabel').value.trim() : selector.value;
+      if (selector.value === 'custom' && !label) { alert('請先輸入段落名稱。'); return; }
+      addWysiwygSection(label);
+      document.getElementById('sectionOptions').open = false;
+    }
+
+    function addWysiwygSection(chosenLabel) {
+      const label = chosenLabel === undefined
+        ? window.prompt('新增段落名稱（例如 Verse、Chorus、Bridge；若不需要標籤可留空）：', 'Verse')
+        : chosenLabel;
       if (label === null) return;
       const target = selectedWysiwyg;
       const index = target && target.sectionIndex >= 0
@@ -1284,26 +1385,29 @@
       renderPreview();
     }
 
-    function changePreviewScale(scaleVal) {
-      const scaler = document.getElementById('previewCanvas');
-      if (scaleVal === 'auto') autoFitPreview();
-      else scaler.style.transform = `scale(${scaleVal})`;
-    }
+    function changePreviewScale(scaleVal) { autoFitPreview(); }
 
+    // 修正手機預覽縮小後留下大片黑色空白：讓容器實際高度跟著縮放。
+    // 不改動 #printArea / .sheet-page 的實際尺寸，PDF 與列印仍使用原始紙張。
     function autoFitPreview() {
       const container = document.getElementById('previewViewport');
-      const scaler = document.getElementById('previewCanvas');
-      if (!container || !scaler) return;
-
-      const containerWidth = container.clientWidth - 40;
-      let baseWidth = 1122; // A3 直向基準寬度
-      if (currentFormat === 'A4') baseWidth = 794; // A4 直向: 210mm ≈ 794px
-      else if (currentFormat === 'A2') baseWidth = 1587; // A3 橫向: 420mm ≈ 1587px
-
-      let ratio = containerWidth / baseWidth;
-      if (ratio > 0.65) ratio = 0.65;
-      if (ratio < 0.2) ratio = 0.2;
-      scaler.style.transform = `scale(${ratio.toFixed(2)})`;
+      const canvas = document.getElementById('previewCanvas');
+      const stage = document.getElementById('previewStage');
+      const print = document.getElementById('printArea');
+      if (!container || !canvas || !stage || !print) return;
+      const originalWidth = Math.max(1, print.offsetWidth);
+      const originalHeight = Math.max(1, print.offsetHeight);
+      const safeWidth = Math.max(120, container.clientWidth - 32);
+      const chosen = document.getElementById('previewScaleSelect')?.value || 'auto';
+      const ratio = chosen === 'auto' ? Math.min(0.65, safeWidth / originalWidth) : Number(chosen);
+      const scale = Number.isFinite(ratio) ? Math.max(0.1, ratio) : 0.3;
+      // 當手機比例小時絕不強制保留 20%：避免 A2 橫式超出螢幕。
+      const actualWidth = originalWidth * scale;
+      const actualHeight = originalHeight * scale;
+      stage.style.width = Math.ceil(actualWidth) + 'px';
+      stage.style.height = Math.ceil(actualHeight) + 'px';
+      canvas.style.width = originalWidth + 'px';
+      canvas.style.transform = `scale(${scale})`;
     }
 
     // =========================================================================
@@ -1394,31 +1498,168 @@
       selectedWysiwyg = null;
       syncSongBadge();
       renderPreview();
+      if (!document.getElementById('pptWorkspace')?.classList.contains('hidden')) renderPptPreview();
     }
 
-    // 手機才把原有的同一組按鈕移到完整歌詞預覽下面；不複製按鈕、不改任何下載功能。
-    function placeDownloadActions() {
-      const actions = document.getElementById('downloadActions');
-      const desktopCard = document.getElementById('layoutSettingsCard');
-      const mobileSlot = document.getElementById('mobileDownloadSlot');
-      if (!actions || !desktopCard || !mobileSlot) return;
-      const mobile = window.matchMedia('(max-width: 1023px)').matches;
-      if (mobile) {
-        if (actions.parentElement !== mobileSlot) mobileSlot.appendChild(actions);
-        mobileSlot.classList.remove('hidden');
-      } else {
-        if (actions.parentElement !== desktopCard) desktopCard.appendChild(actions);
-        mobileSlot.classList.add('hidden');
+    // ====== 歌詞列印／PPT 製作兩個頁籤：不改 WYSIWYG 與紙張分頁 ======
+    const pptState = {
+      mode: 'dark', backgroundData: '', overlay: 0.12, autoFont: true, fontPt: 52,
+      textColor: '#ffffff', titleColor: '#7fd6df', page: 0, imageBrightness: null,
+      plan: null
+    };
+    function switchLyricsTab(which) {
+      const isPpt = which === 'ppt';
+      if (isPaperEditorActive()) document.activeElement.blur();
+      const pw = document.getElementById('printWorkspace');
+      const sw = document.getElementById('pptWorkspace');
+      pw.classList.toggle('hidden', isPpt);
+      sw.classList.toggle('hidden', !isPpt);
+      sw.classList.toggle('flex', isPpt);
+      document.getElementById('tabPrint').setAttribute('aria-selected', String(!isPpt));
+      document.getElementById('tabPpt').setAttribute('aria-selected', String(isPpt));
+      if (isPpt) { pptState.page = 0; renderPptPreview(); }
+      else requestAnimationFrame(autoFitPreview);
+    }
+    function pptSongSnapshot() {
+      return { title: currentSong.title, sections: currentSong.sections.map(sec=>({ label:sec.label,lines:sec.lines.slice() })) };
+    }
+    function pptOptions() {
+      return { mode: pptState.mode,
+        backgroundData: pptState.mode === 'image' ? pptState.backgroundData : '',
+        fontPt: pptState.fontPt, autoFont: pptState.autoFont,
+        textColor: pptState.textColor, titleColor: pptState.titleColor,
+        overlay: pptState.mode === 'image' ? pptState.overlay : 0 };
+    }
+    function setPptStatus(msg) { const el = document.getElementById('pptStatus'); if (el) el.textContent = msg; }
+    function setPptTheme(value) {
+      pptState.mode = value;
+      document.getElementById('pptImageOptions').classList.toggle('hidden', value !== 'image');
+      autoPptColors();
+      renderPptPreview();
+    }
+    function setPptColor(which, value) {
+      if (which === 'title') pptState.titleColor = value;
+      else pptState.textColor = value;
+      renderPptPreview();
+    }
+    function autoPptColors() {
+      const bright = pptState.mode === 'light' ||
+        (pptState.mode === 'image' && pptState.imageBrightness !== null && pptState.imageBrightness >= 150);
+      pptState.textColor = bright ? '#111111' : '#ffffff';
+      pptState.titleColor = bright ? '#43834f' : '#7fd6df';
+      document.getElementById('pptTextColor').value = pptState.textColor;
+      document.getElementById('pptTitleColor').value = pptState.titleColor;
+      renderPptPreview();
+    }
+    function togglePptFontAuto() {
+      pptState.autoFont = document.getElementById('pptAutoFont').checked;
+      renderPptPreview();
+    }
+    function setPptFont(value) {
+      pptState.fontPt = Number(value);
+      pptState.autoFont = false;
+      document.getElementById('pptAutoFont').checked = false;
+      renderPptPreview();
+    }
+    function updatePptOverlay(value) {
+      pptState.overlay = Number(value)/100;
+      document.getElementById('pptOverlayLabel').textContent = `${value}%`;
+      renderPptPreview();
+    }
+    function movePptPage(delta) {
+      const n = pptState.plan?.slides.length || 0;
+      if (!n) return;
+      pptState.page = Math.max(0, Math.min(n-1, pptState.page+delta));
+      paintPptPage();
+    }
+    function setPptPage(index) { pptState.page = Number(index); paintPptPage(); }
+    function renderPptPreview() {
+      if (!window.HymnPptx) { setPptStatus('無法載入 PPTX 模組，請確認 js/hymn-pptx.js 已部署。'); return; }
+      const song = pptSongSnapshot();
+      const suggestion = window.HymnPptx.recommendFont(song);
+      if (pptState.autoFont) pptState.fontPt = suggestion;
+      document.getElementById('pptFontRange').value = Math.max(30, Math.min(80, pptState.fontPt));
+      document.getElementById('pptFontLabel').textContent = pptState.fontPt+' pt'+(pptState.autoFont?'（自動）':'（手動）');
+      pptState.plan = window.HymnPptx.plan(song, pptOptions());
+      pptState.page = Math.max(0,Math.min(pptState.page,pptState.plan.slides.length-1));
+      paintPptPage();
+    }
+    function paintPptPage() {
+      const panel=document.getElementById('pptSlideVisual');
+      const info=document.getElementById('pptPageInfo');
+      const plan=pptState.plan;
+      if(!panel || !plan || !plan.slides.length){
+        if(panel)panel.textContent='請先選擇或新增有歌詞的歌曲。';
+        if(info)info.textContent='0 / 0 頁';
+        return;
       }
+      const i=pptState.page, slide=plan.slides[i];
+      const light=pptState.mode==='light';
+      panel.style.backgroundColor=light?'#ffffff':'#0a0c10';
+      panel.style.backgroundImage=pptState.mode==='image'&&pptState.backgroundData?`url("${pptState.backgroundData}")`:'none';
+      panel.style.backgroundSize='cover'; panel.style.backgroundPosition='center';
+      const bgmask = pptState.mode==='image'&&pptState.backgroundData&&pptState.overlay>0
+        ? `<div style="position:absolute;inset:0;background:${pptState.textColor.toLowerCase()==='#111111'?'white':'black'};opacity:${pptState.overlay};pointer-events:none"></div>` : '';
+      const title = slide.showTitle?`<div id="pptTitleMock" class="ppt-text" style="color:${pptState.titleColor};top:8%;">${escapeSongText(plan.title)}</div>`:'';
+      const lines = `<div id="pptLyricsMock" class="ppt-text" style="color:${pptState.textColor};top:${(slide.y/7.5*100).toFixed(2)}%;">${escapeSongText(slide.lines.join('\n'))}</div>`;
+      panel.innerHTML=bgmask+title+lines;
+      const viewWidth=panel.clientWidth||600;
+      const scale=viewWidth/(13.333*72);
+      if (slide.showTitle) document.getElementById('pptTitleMock').style.fontSize=Math.max(1,Math.min(46,Math.round(plan.fontPt*.77)))*scale+'px';
+      document.getElementById('pptLyricsMock').style.fontSize=plan.fontPt*scale+'px';
+      info.textContent=`第 ${i+1} / ${plan.slides.length} 頁｜全份 ${plan.fontPt} pt`;
+      document.getElementById('pptPrev').disabled=i===0;
+      document.getElementById('pptNext').disabled=i>=plan.slides.length-1;
+      const thumbBg=pptState.mode==='light'?'#ffffff':'#0a0c10';
+      const thumbImage=pptState.mode==='image'&&pptState.backgroundData?`background-image:url('${pptState.backgroundData}');background-size:cover;background-position:center;`:'';
+      document.getElementById('pptThumbs').innerHTML=plan.slides.map((s,j)=>
+        `<button type="button" onclick="setPptPage(${j})" aria-label="預覽第 ${j+1} 頁" class="shrink-0 rounded-lg border ${i===j?'border-teal-500 border-2':'border-slate-400/30'} p-0.5" title="第 ${j+1} 頁"><span style="width:78px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px;gap:3px;border-radius:3px;overflow:hidden;background:${thumbBg};${thumbImage}"><span style="font-size:6px;font-weight:bold;color:${pptState.titleColor};white-space:nowrap">${s.showTitle?escapeSongText(plan.title):''}</span><span style="font-size:6px;font-weight:800;color:${pptState.textColor};text-align:center;line-height:1.1;overflow:hidden">${escapeSongText((s.lines||[]).slice(0,3).join(' '))}</span></span><span class="block text-[10px] text-slate-500">${j+1}</span></button>`).join('');
+    }
+    function initPptBackgroundUpload() {
+      const drop=document.getElementById('pptImageDrop'), input=document.getElementById('pptImageFile');
+      drop.addEventListener('click',()=>input.click());
+      drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click();}});
+      input.addEventListener('change',e=>{if(e.target.files[0])setPptBackgroundImage(e.target.files[0]);e.target.value='';});
+      for(const name of ['dragenter','dragover'])drop.addEventListener(name,e=>{e.preventDefault();drop.classList.add('dragging');});
+      for(const name of ['dragleave','drop'])drop.addEventListener(name,e=>{e.preventDefault();drop.classList.remove('dragging');});
+      drop.addEventListener('drop',e=>{if(e.dataTransfer?.files?.[0])setPptBackgroundImage(e.dataTransfer.files[0]);});
+    }
+    async function setPptBackgroundImage(file) {
+      const status=document.getElementById('pptImageStatus');
+      if(!/^image\/(png|jpeg|webp)$/.test(file.type)) {status.textContent='請選 JPG、PNG 或 WebP 背景。';return;}
+      if(file.size>15*1024*1024){status.textContent='圖片不可超過 15 MB。';return;}
+      const url=URL.createObjectURL(file);
+      try{
+        const img=new Image();
+        await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});
+        const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=900;
+        const ctx=canvas.getContext('2d');
+        const scale=Math.max(1600/img.naturalWidth,900/img.naturalHeight);
+        const sw=1600/scale,sh=900/scale;
+        ctx.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,0,0,1600,900);
+        const {data}=ctx.getImageData(350,95,900,480);
+        let luminance=0,n=0;
+        for(let idx=0;idx<data.length;idx+=32){
+          const lum=.2126*data[idx]+.7152*data[idx+1]+.0722*data[idx+2];
+          luminance+=lum;n++;
+        }
+        pptState.imageBrightness=luminance/Math.max(1,n);
+        pptState.backgroundData=canvas.toDataURL('image/jpeg',.89);
+        pptState.mode='image';
+        document.querySelector('input[name="pptTheme"][value="image"]').checked=true;
+        document.getElementById('pptImageOptions').classList.remove('hidden');
+        autoPptColors();
+        status.textContent=`已載入：${file.name}（依 16:9 自動裁切，僅本次輸出）`;
+      }catch(e){status.textContent='背景讀取失敗，請改用其他圖片。';}
+      finally{URL.revokeObjectURL(url);}
     }
 
-    window.addEventListener('resize', () => { if (!isPaperEditorActive()) autoFitPreview(); });
-    window.addEventListener('resize', placeDownloadActions);
+    window.addEventListener('resize', () => { if (!isPaperEditorActive()) autoFitPreview(); if (!document.getElementById('pptWorkspace').classList.contains('hidden')) paintPptPage(); });
     document.addEventListener('DOMContentLoaded', () => {
-      placeDownloadActions();
       renderAll();
+      initPptBackgroundUpload();
+      renderPptPreview();
       setTimeout(autoFitPreview, 100);
-
     });
   </script>
   

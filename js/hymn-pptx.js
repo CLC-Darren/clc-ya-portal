@@ -1,196 +1,161 @@
 /**
- * CLC YA 詩歌 PPTX 匯出（瀏覽器端，PptxGenJS）
- * - 只讀取目前歌詞資料 { title, sections:[{label, lines}] }，不使用、不修改 A4/A3/A2 紙張分頁演算法。
- * - 版面：16:9（13.333 × 7.5 in）、深色背景、白色粗體置中文字；文字是真正可編輯的文字方塊，不是圖片。
- * - 分頁：依「估算的折行數 × 行高」決定每頁行數與字級（預設每頁 2–4 行），長句自動折行，
- *   放不下時先減少每頁行數、再縮小字級；極端過長的單行才會被拆到下一張，不會裁切或漏字。
- * - 字型：Microsoft JhengHei（Windows 內建的繁中 + 英文字型；Mac 會自動替換為系統繁中字型）。
+ * CLC YA 歌詞投影片匯出：V4（2026-11-09）
+ * - 不碰紙張 A4/A3/A2 及 WYSIWYG 編輯；此模組只讀 song 資料。
+ * - PPTX 16:9；第一張「歌名＋歌詞」，後續僅歌詞；一個段落盡量佔一張。
+ * - 全份歌詞統一字級，以最長原始歌詞行的可用寬度估計最大字級；可手動覆寫。
+ * - 自訂背景為呼叫端裁成 16:9 的圖片資料網址；輸出文字保持 PowerPoint 可編輯。
  */
 (function (root) {
   'use strict';
-
-  const SLIDE_W = 13.333, SLIDE_H = 7.5;           // LAYOUT_WIDE（PowerPoint 預設 16:9）
+  const W = 13.333, H = 7.5, MARGIN_X = 0.86, TOP = 0.60, BOTTOM = 0.72;
   const FONT = 'Microsoft JhengHei';
-  const BG = '0A0C10', FG = 'FFFFFF', LABEL_COLOR = '7FD6DF';
-  const MAX_PT = 48, PREF_MIN_PT = 34, MIN_PT = 28, ABS_MIN_PT = 20, TITLE_MAX_PT = 66;
-  const MAX_LINES = 4;                              // 每頁預設最多 4 行（2–4 行為目標）
-  const LINE_PITCH = 1.45;                          // 行距估算（偏保守，寧可多折頁也不超框）
-  const PARA_GAP_PT = 8;                            // 段落（歌詞行）間距
-  const WIDTH_SAFETY = 0.94;                        // 折行寬度安全係數
-  const MARGIN_X = 0.7, MARGIN_Y = 0.55;
-
-  function region(withLabel) {
-    const top = withLabel ? 1.0 : MARGIN_Y;
-    return { x: MARGIN_X, y: top, w: SLIDE_W - 2 * MARGIN_X, h: SLIDE_H - top - MARGIN_Y };
+  const WIDTH_SAFETY = 0.945;
+  const MIN_FONT = 30, MAX_FONT = 78;
+  const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
+  const clean = v => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+  const titleText = v => clean(v).replace(/^[【《〈<\[]\s*/, '').replace(/\s*[】》〉>\]]$/, '').trim();
+  const hex = (s, fallback) => /^#?[0-9a-f]{6}$/i.test(String(s || '')) ? String(s).replace('#', '').toUpperCase() : fallback;
+  function charEm(c) {
+    if (CJK.test(c)) return 1;
+    if (c === ' ') return .34;
+    if (/[MW@%]/.test(c)) return .95;
+    if (/[A-Z]/.test(c)) return .72;
+    if (/[a-z0-9]/.test(c)) return /[ijlft]/.test(c) ? .39 : .60;
+    if (/[.,;:'!|`]/.test(c)) return .33;
+    return .61;
   }
-
-  // ---- 文字寬度估算（單位：em；偏大估計 → 較保守）----
-  const CJK = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF\u3000-\u303F]/;
-  function charEm(ch) {
-    if (CJK.test(ch)) return 1.0;
-    if (ch === ' ') return 0.34;
-    if (/[mwMW@%]/.test(ch)) return 0.95;
-    if (/[A-Z]/.test(ch)) return 0.74;
-    if (/[a-z0-9]/.test(ch)) return /[ijlft]/.test(ch) ? 0.4 : 0.62;
-    if (/[.,;:'!|`]/.test(ch)) return 0.34;
-    if (/[‘’“”]/.test(ch)) return 0.5;
-    return 0.6;
-  }
-  const textEm = s => [...s].reduce((a, c) => a + charEm(c), 0);
-
-  /** 模擬自動折行：CJK 逐字可斷；英文以單字為單位，過長單字逐字元斷開。 */
-  function wrapLine(text, fontPt, widthPt) {
-    const maxEm = widthPt / fontPt;
+  const textEm = v => [...String(v)].reduce((n,c)=>n+charEm(c),0);
+  function wrapLine(input, pt, widthPt) {
+    const maxEm = Math.max(1, widthPt * WIDTH_SAFETY / pt);
     const tokens = [];
     let word = '';
-    const flush = () => { if (word) { tokens.push(word); word = ''; } };
-    for (const ch of String(text)) {
-      if (CJK.test(ch)) { flush(); tokens.push(ch); }
-      else if (ch === ' ') { flush(); tokens.push(' '); }
-      else word += ch;
+    const flush = () => { if (word) { tokens.push(word); word=''; } };
+    for (const c of clean(input)) {
+      if (CJK.test(c)) { flush(); tokens.push(c); }
+      else if (/\s/.test(c)) { flush(); tokens.push(' '); }
+      else word += c;
     }
     flush();
-    const lines = [];
-    let cur = '', curEm = 0;
-    const push = () => { lines.push(cur.replace(/\s+$/, '')); cur = ''; curEm = 0; };
-    for (const tk of tokens) {
-      const w = textEm(tk);
-      if (tk === ' ') { if (cur) { cur += ' '; curEm += w; } continue; }
-      if (w > maxEm) {                       // 單字本身比整行還長：逐字元斷開
-        if (cur) push();
-        for (const ch of tk) {
-          const cw = charEm(ch);
-          if (curEm + cw > maxEm && cur) push();
-          cur += ch; curEm += cw;
-        }
+    const rows=[]; let row='',used=0;
+    const put=()=>{if(row.trim())rows.push(row.trimEnd());row='';used=0;};
+    for (const tok of tokens) {
+      const em=textEm(tok);
+      if(tok===' '){if(row){row+=' ';used+=em;}continue;}
+      if(em>maxEm){
+        if(row)put();
+        for(const c of tok){const w=charEm(c);if(row&&used+w>maxEm)put();row+=c;used+=w;}
+      } else {if(row&&used+em>maxEm)put();row+=tok;used+=em;}
+    }
+    put();
+    return rows.length ? rows : [''];
+  }
+  const paperWidth = (W-2*MARGIN_X)*72;
+  function recommendFont(song) {
+    const lines=(song?.sections||[]).flatMap(s=>(s.lines||[]).map(clean)).filter(Boolean);
+    if(!lines.length) return 52;
+    // 歌詞原行優先保持完整：最長一行先估寬度。極長行至少保有 34pt，必要時自然換行。
+    const longest=Math.max(...lines.map(textEm));
+    const fit=Math.floor((paperWidth*WIDTH_SAFETY)/Math.max(1,longest));
+    return Math.max(34,Math.min(70,fit));
+  }
+  function metrics(fontPt, countVisualRows, origCount) {
+    return countVisualRows*fontPt*1.22 + Math.max(0,origCount-1)*4;
+  }
+  function titlePtFor(fontPt){return Math.max(23,Math.min(46,Math.round(fontPt*.77)));}
+  function lineY(hasTitle,fontPt){return hasTitle?TOP + (titlePtFor(fontPt)*1.24)/72+.14:TOP;}
+  function capacityY(hasTitle,fontPt){return (H-BOTTOM-lineY(hasTitle,fontPt))*72;}
+  function fitChunk(lines,fontPt,hasTitle){
+    const visual=lines.flatMap(l=>wrapLine(l,fontPt,paperWidth));
+    return metrics(fontPt,visual.length,lines.length)<=capacityY(hasTitle,fontPt);
+  }
+  function slidesForSection(lines,fontPt,hasTitleInitially) {
+    const slides=[]; let pos=0;
+    while(pos<lines.length){
+      const hasTitle=hasTitleInitially && slides.length===0;
+      let best=0;
+      for(let n=1;pos+n<=lines.length;n++){
+        if(fitChunk(lines.slice(pos,pos+n),fontPt,hasTitle))best=n;
+        else break;
+      }
+      if(best===0){
+        // 超長單一原始行，按畫面可容納的折行數分割，仍保持全份統一字級。
+        const segments=wrapLine(lines[pos],fontPt,paperWidth);
+        const maxRows=Math.max(1,Math.floor(capacityY(hasTitle,fontPt)/(fontPt*1.22)));
+        const first=segments.slice(0,maxRows);
+        slides.push({original:[lines[pos]],lines:first,hasTitle});
+        let rest=segments.slice(maxRows);
+        while(rest.length){const count=Math.max(1,Math.floor(capacityY(false,fontPt)/(fontPt*1.22)));slides.push({original:[],lines:rest.splice(0,count),hasTitle:false});}
+        pos++;
         continue;
       }
-      if (curEm + w > maxEm && cur) push();
-      cur += tk; curEm += w;
+      // 避免 4+1 這類孤立最後一行；若能調整，優先均衡成 3+2。
+      const remaining=lines.length-pos-best;
+      if(remaining===1 && best>=3 && fitChunk(lines.slice(pos,pos+best-1),fontPt,hasTitle))best--;
+      const group=lines.slice(pos,pos+best);
+      slides.push({original:group,lines:group.flatMap(l=>wrapLine(l,fontPt,paperWidth)),hasTitle});
+      pos+=best;
     }
-    if (cur || !lines.length) push();
-    return lines;
+    return slides;
   }
-
-  /** 這組歌詞行在 fontPt 下需要的高度（pt）與折行結果。 */
-  function measure(lines, fontPt, box) {
-    const widthPt = box.w * 72 * WIDTH_SAFETY;
-    let visual = 0;
-    for (const l of lines) visual += wrapLine(l, fontPt, widthPt).length;
-    const heightPt = visual * fontPt * LINE_PITCH + Math.max(0, lines.length - 1) * PARA_GAP_PT;
-    return { visual, heightPt, fits: heightPt <= box.h * 72 };
+  function plan(song,opts={}){
+    const title=titleText(song?.title), fontPt=opts.fontPt===undefined||opts.fontPt===null||opts.autoFont!==false
+      ?recommendFont(song):Math.max(MIN_FONT,Math.min(80,Number(opts.fontPt)||52));
+    const slides=[];
+    for(const sec of song?.sections||[]){
+      const lines=(sec.lines||[]).map(clean).filter(Boolean);
+      if(!lines.length)continue;
+      const pieces=slidesForSection(lines,fontPt,slides.length===0&&!!title);
+      pieces.forEach((piece,i)=>slides.push({
+        kind:'lyrics', label:clean(sec.label), lines:piece.lines,
+        sourceLines:piece.original, showTitle:piece.hasTitle && slides.length===0,
+        title:piece.hasTitle&&slides.length===0?title:'',fontPt,
+        y:lineY(piece.hasTitle&&slides.length===0,fontPt),
+        x:MARGIN_X,w:W-2*MARGIN_X,h:H-BOTTOM-lineY(piece.hasTitle&&slides.length===0,fontPt)
+      }));
+    }
+    return {title,fontPt,slides};
   }
-
-  function bestFont(lines, box, maxPt, minPt) {
-    for (let pt = maxPt; pt >= minPt; pt -= 2) if (measure(lines, pt, box).fits) return pt;
-    return null;
-  }
-
-  /** n 行平均分成每頁至多 max 行（5 → 3+2，避免 4+1 的孤行）。 */
-  function balancedSizes(n, max) {
-    const k = Math.ceil(n / max), base = Math.floor(n / k), extra = n % k;
-    return Array.from({ length: k }, (_, i) => base + (i < extra ? 1 : 0));
-  }
-
-  /** 把一段歌詞行排成多張投影片：[{ lines, fs }] */
-  function layoutLines(lines, box) {
-    const out = [];
-    const place = chunk => {
-      const fs = bestFont(chunk, box, MAX_PT, MIN_PT);
-      if (fs && (fs >= PREF_MIN_PT || chunk.length === 1)) { out.push({ lines: chunk, fs }); return; }
-      if (chunk.length > 1) {                        // 太擠：減少每頁行數，比縮小字級好讀
-        const h = Math.ceil(chunk.length / 2);
-        place(chunk.slice(0, h)); place(chunk.slice(h));
-        return;
+  function build(song,opts={},PptxGenJS){
+    const p=plan(song,opts);
+    if(!p.slides.length)throw new Error('目前沒有可輸出的歌詞。');
+    const pptx=new PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.title=p.title||'歌詞';pptx.author='';pptx.subject='詩歌歌詞投影片';
+    const mode=opts.mode||'dark';
+    const background=hex(opts.background,mode==='light'?'FFFFFF':'0A0C10');
+    const foreground=hex(opts.textColor,mode==='light'?'111111':'FFFFFF');
+    const accent=hex(opts.titleColor,mode==='light'?'4C915A':'7FD6DF');
+    for(const s of p.slides){
+      const slide=pptx.addSlide();
+      slide.background={color:background};
+      if(mode==='image'&&opts.backgroundData){
+        // 呼叫端先裁切為 16:9，再放滿整張投影片。
+        slide.addImage({data:opts.backgroundData,x:0,y:0,w:W,h:H});
+        const mask=Math.min(.75,Math.max(0,Number(opts.overlay)||0));
+        if(mask>0)slide.addShape(pptx.ShapeType.rect,{x:0,y:0,w:W,h:H,rectRadius:0,fill:{color:foreground==='111111'?'FFFFFF':'000000',transparency:Math.round((1-mask)*100)},line:{color:'000000',transparency:100}});
       }
-      const fs2 = bestFont(chunk, box, MIN_PT, ABS_MIN_PT);
-      if (fs2) { out.push({ lines: chunk, fs: fs2 }); return; }
-      // 極端過長的單行：依折行位置拆成幾張，仍保留全部文字。
-      const pieces = wrapLine(chunk[0], ABS_MIN_PT, box.w * 72 * WIDTH_SAFETY);
-      let group = [];
-      for (const piece of pieces) {
-        if (group.length && !measure([...group, piece], ABS_MIN_PT, box).fits) { out.push({ lines: group, fs: ABS_MIN_PT }); group = []; }
-        group.push(piece);
-      }
-      if (group.length) out.push({ lines: group, fs: ABS_MIN_PT });
-    };
-    let at = 0;
-    for (const size of balancedSizes(lines.length, MAX_LINES)) { place(lines.slice(at, at + size)); at += size; }
-    return out;
-  }
-
-  const cleanTitle = t => String(t || '').trim().replace(/^[【《〈<\[]\s*/, '').replace(/\s*[】》〉>\]]$/, '').trim();
-  const cleanText = t => String(t ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim();
-
-  /**
-   * 規劃投影片（純函式，不碰 PptxGenJS，方便測試）。
-   * opts: { showTitle = true, showLabels = false }
-   */
-  function plan(song, opts = {}) {
-    const showTitle = opts.showTitle !== false;
-    const showLabels = opts.showLabels === true;
-    const title = cleanTitle(song?.title);
-    const slides = [];
-    if (showTitle && title) {
-      const box = region(false);
-      const fs = bestFont([title], box, TITLE_MAX_PT, ABS_MIN_PT) || ABS_MIN_PT;
-      slides.push({ kind: 'title', lines: [title], fs, box });
-    }
-    const box = region(showLabels);
-    const body = [];
-    for (const sec of song?.sections || []) {
-      const lines = (sec.lines || []).map(cleanText).filter(Boolean);
-      if (!lines.length) continue;
-      for (const s of layoutLines(lines, box)) body.push({ kind: 'lyrics', label: showLabels ? cleanText(sec.label) : '', lines: s.lines, fs: s.fs, box });
-    }
-    // 整首歌字級一致：取各頁可用字級的最小值（但不低於 32pt；真的放不下的那幾頁才單獨縮小）。
-    if (body.length) {
-      const base = Math.max(32, Math.min(...body.map(s => s.fs)));
-      body.forEach(s => { s.fs = Math.min(s.fs, base); });
-    }
-    return { title, slides: slides.concat(body) };
-  }
-
-  const fileNameOf = title => (String(title || 'lyrics').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim() || 'lyrics') + '.pptx';
-
-  /** 產生 PptxGenJS 簡報物件（尚未寫出）。 */
-  function build(song, opts, PptxGenJS) {
-    const p = plan(song, opts);
-    if (!p.slides.length) throw new Error('目前沒有可輸出的歌詞。');
-    const pptx = new PptxGenJS();
-    pptx.layout = 'LAYOUT_WIDE';
-    pptx.title = p.title || 'lyrics';
-    pptx.author = 'CLC YA';
-    pptx.subject = '詩歌歌詞投影片';
-    pptx.defineSlideMaster({ title: 'CLC_WORSHIP_DARK', background: { color: BG } });
-    for (const s of p.slides) {
-      const slide = pptx.addSlide({ masterName: 'CLC_WORSHIP_DARK' });
-      if (s.label) {
-        slide.addText(s.label, {
-          x: MARGIN_X, y: 0.35, w: SLIDE_W - 2 * MARGIN_X, h: 0.5, margin: 0, isTextBox: true,
-          fontFace: FONT, fontSize: 18, color: LABEL_COLOR, align: 'center', valign: 'middle', lang: 'zh-TW'
+      if(s.showTitle){
+        slide.addText(p.title,{
+          x:MARGIN_X,y:TOP,w:W-2*MARGIN_X,h:(titlePtFor(p.fontPt)*1.25)/72,
+          margin:0,fontFace:FONT,fontSize:titlePtFor(p.fontPt),bold:true,color:accent,
+          align:'center',valign:'top',fit:'none',wrap:false,breakLine:false,lang:'zh-TW'
         });
       }
-      const runs = s.lines.map((text, i) => ({ text, options: i < s.lines.length - 1 ? { breakLine: true } : {} }));
-      slide.addText(runs, {
-        x: s.box.x, y: s.box.y, w: s.box.w, h: s.box.h, margin: 0, isTextBox: true,
-        fontFace: FONT, fontSize: s.fs, bold: true, color: FG, align: 'center', valign: 'middle',
-        paraSpaceAfter: PARA_GAP_PT, fit: 'none', wrap: true, lang: 'zh-TW'
+      slide.addText(s.lines.join('\n'),{
+        x:s.x,y:s.y,w:s.w,h:s.h,margin:0,fontFace:FONT,fontSize:p.fontPt,bold:true,color:foreground,
+        align:'center',valign:'top',fit:'none',wrap:false,lineSpacingMultiple:1.2,paraSpaceAfterPt:0,lang:'zh-TW'
       });
     }
-    return { pptx, plan: p };
+    return {pptx,plan:p};
   }
-
-  /** 瀏覽器端：產生並下載 .pptx。 */
-  async function download(song, opts) {
-    const Lib = root.PptxGenJS;
-    if (typeof Lib !== 'function') throw new Error('PPTX 套件尚未載入（需要連線至 jsDelivr CDN），請重新整理後再試。');
-    const { pptx, plan: p } = build(song, opts, Lib);
-    await pptx.writeFile({ fileName: fileNameOf(p.title) });
-    return { slides: p.slides.length, fileName: fileNameOf(p.title) };
+  const fileNameOf=title=>(String(title||'歌詞').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'').trim()||'歌詞')+'.pptx';
+  async function download(song,opts={}){
+    if(typeof root.PptxGenJS!=='function')throw new Error('PPTX 套件尚未載入，請確認網路後重新整理。');
+    const result=build(song,opts,root.PptxGenJS);
+    const name=fileNameOf(result.plan.title);
+    await result.pptx.writeFile({fileName:name});
+    return {slides:result.plan.slides.length,fileName:name};
   }
-
-  const api = { plan, build, download, wrapLine, measure, layoutLines, balancedSizes, fileNameOf, constants: { SLIDE_W, SLIDE_H, FONT, MAX_PT, MIN_PT, MAX_LINES } };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.HymnPptx = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+  const api={plan,build,download,recommendFont,wrapLine,fileNameOf,
+    constants:{SLIDE_W:W,SLIDE_H:H,FONT,MAX_PT:MAX_FONT,MIN_PT:MIN_FONT,MAX_LINES:4}};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  else root.HymnPptx=api;
+})(typeof window!=='undefined'?window:globalThis);
