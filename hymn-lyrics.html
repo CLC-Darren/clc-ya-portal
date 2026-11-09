@@ -178,6 +178,8 @@
       text-align: center;
     }
     .sheet-page .lyrics-section { width: 100%; min-width: 0; }
+    /* 文字以換行結尾時，在最後一行保留可見的空白行高度（不改動實際歌詞資料）。 */
+    .sheet-page .lyrics-block[data-trailing-break="1"]::after { content: "\200B"; }
     @media print {
       #printArea { margin: 0 !important; padding: 0 !important; }
       #printArea > .sheet-page { margin: 0 !important; }
@@ -362,7 +364,7 @@
         
         <div>
           <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">版面規格選擇 (排版全部置中)</h3>
-          <!-- 3 種版面規格：A4 直向、A3 直向、A2 雙拼 -->
+          <!-- 3 種版面規格：A4 直向、A3 直向、A3 橫向多拼（沿用 A2 內部代碼） -->
           <div class="grid grid-cols-3 gap-2 text-xs">
             <button id="btnModeA4" onclick="setLayoutFormat('A4')" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
               <span class="text-xs sm:text-sm font-black">A4 直向</span>
@@ -373,11 +375,16 @@
               <span class="text-[9px] opacity-80">小組大字 (56pt)</span>
             </button>
             <button id="btnModeA2" onclick="setLayoutFormat('A2')" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
-              <span class="text-xs sm:text-sm font-black">A2 雙拼</span>
-              <span class="text-[9px] opacity-80">2張A3橫 (86pt)</span>
+              <span class="text-xs sm:text-sm font-black">我要更大！A3多拚</span>
+              <span class="text-[9px] opacity-80">A3橫向・不限張數 (86pt)</span>
             </button>
           </div>
         </div>
+
+        <label class="flex items-start gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
+          <input id="keepSectionTogether" type="checkbox" checked onchange="setKeepSectionsTogether(this.checked)" class="mt-0.5 accent-[#007E8A] shrink-0">
+          <span>段落盡量維持在同一頁 <span class="font-normal text-slate-500">（預設；段落過長仍會自動跨頁）</span></span>
+        </label>
 
         <!-- 詩歌文字微調 -->
         <div class="space-y-3 pt-2 border-t border-slate-100 dark:border-white/5">
@@ -478,7 +485,7 @@
            class="hidden no-print w-full mb-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"></div>
       <div id="previewViewport" class="w-full overflow-x-auto overflow-y-hidden flex justify-center py-4 bg-slate-200/50 dark:bg-black/40 rounded-2xl border border-slate-300/50 dark:border-brand-border">
         <div id="previewStage"><div id="previewCanvas" class="preview-scaler">
-          <!-- 動態注入 A4 直向 / A3 直向 / A2 雙張橫向拼貼 -->
+          <!-- 動態注入 A4 直向 / A3 直向 / A3 橫向多拼（不限張數） -->
         </div></div>
       </div>
 
@@ -574,10 +581,11 @@
       ]
     };
 
-    let currentFormat = 'A3'; // 'A4' (直向) 或 'A3' (直向) 或 'A2' (兩張 A3 橫向拼貼)
+    let currentFormat = 'A3'; // A2 為相容舊版的內部代碼，畫面顯示 A3 橫向多拼
     let currentFontSizeA4 = 38; // pt (A4 直向版面最大值)
     let currentFontSizeA3 = 56; // pt (A3 直向版面最大值)
-    let currentFontSizeA2 = 86; // pt (A2 雙拼版面最大值)
+    let currentFontSizeA2 = 86; // pt (A3 橫向多拼預設值，張數不設限)
+    let keepSectionsTogether = true; // 優先整段同頁；關閉時可從目前頁剩餘空間直接續排
 
     // =========================================================================
     // 歌詞搜尋
@@ -1051,8 +1059,10 @@
     // 一個很長的段落可因版面分配而在多張紙出現；存檔仍維持 sections[].lines 格式。
     let blockReflowTimer = null;
     function blockText(el) {
-      return String(el.innerText || el.textContent || '').replace(/\r\n?/g, '\n')
-        .replace(/\u00a0/g, ' ').replace(/\n+$/, '');
+      // 原版會移除尾端換行，按 Enter 產生的空白行因此消失。
+      // 直接編輯的純文字節點需完整保留，包括連續 Enter 與尾端空白行。
+      const source = el.querySelector('div,p,br') ? el.innerText : el.textContent;
+      return String(source ?? '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
     }
     function blockLines(raw) {
       return String(raw).split('\n').map(line => line.trim());
@@ -1111,6 +1121,7 @@
       const lines = blockLines(blockText(el));
       sec.lines.splice(start, count, ...lines);
       el.dataset.lineCount=String(lines.length);
+      el.dataset.trailingBreak=blockText(el).endsWith('\n') ? '1' : '0';
       const delta=lines.length-count;
       if (delta) document.querySelectorAll(`.lyrics-block[data-section="${index}"]`).forEach(other=>{
         if (other===el)return;
@@ -1149,7 +1160,7 @@
     }
 
     // =========================================================================
-    // 統一分頁引擎：A4 / A3 可新增頁，A2 依兩張 A3 橫向實際高度分配。
+    // 統一分頁引擎：A4 / A3 / A3 橫向多拼皆依實際高度連續新增頁面。
     // 長句可以自動折行；已佔用的頁面高度由 DOM 實際測量，不再只看 Verse 數目。
     // =========================================================================
     let effectivePrintedFontSize = null;
@@ -1195,6 +1206,7 @@
       el.style.wordBreak='break-word';el.style.marginBottom='4px';
       el.style.minHeight='1.25em';
       el.textContent=section.lines.slice(start,start+count).join('\n');
+      el.dataset.trailingBreak=el.textContent.endsWith('\n') ? '1' : '0';
       el.contentEditable='plaintext-only';el.spellcheck=false;
       el.setAttribute('role','textbox');
       el.setAttribute('aria-multiline','true');
@@ -1218,6 +1230,27 @@
         if(wysiwygComposition)return;
         syncBlockFromDom(el);
         scheduleBlockReflow(el);
+      });
+      el.addEventListener('beforeinput',e=>{
+        if (wysiwygComposition || e.isComposing || !e.cancelable) return;
+        const lineBreak = e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak';
+        const sel=window.getSelection();
+        if(!sel?.rangeCount)return;
+        const range=sel.getRangeAt(0);
+        if(!el.contains(range.commonAncestorContainer))return;
+        // Chromium 的 plaintext-only 在尾端兩次 Enter 後輸入文字，可能吞掉一個空白行。
+        // 只在此狀況接管一般輸字，其餘文字與中文輸入法仍由瀏覽器處理。
+        const tailInsert = e.inputType === 'insertText' && !!e.data &&
+          blockText(el).endsWith('\n') && range.collapsed &&
+          caretCharacterOffset(el) >= blockText(el).length;
+        if(!lineBreak && !tailInsert)return;
+        e.preventDefault();
+        range.deleteContents();
+        const node=document.createTextNode(lineBreak ? '\n' : e.data);
+        range.insertNode(node);
+        range.setStartAfter(node);range.collapse(true);
+        sel.removeAllRanges();sel.addRange(range);
+        syncBlockFromDom(el);scheduleBlockReflow(el);
       });
       el.addEventListener('paste',e=>{
         // 保留使用者從 Word 複製過來的純文字換行，不讓外部字型汙染白紙。
@@ -1322,7 +1355,7 @@
         let item=addSection(s,0,total,false);
         if(fits(page))continue;
         item.wrap.remove();
-        if(hasContent(page)){
+        if(keepSectionsTogether && hasContent(page)){
           const old=page;
           const trial=makePage();
           page=trial;
@@ -1343,8 +1376,10 @@
           if(!fits(page))oversizeLine=true;
           while(last<total){
             item.block.textContent=sec.lines.slice(at,last+1).join('\n');
+            item.block.dataset.trailingBreak=item.block.textContent.endsWith('\n') ? '1' : '0';
             if(!fits(page)){
               item.block.textContent=sec.lines.slice(at,last).join('\n');
+              item.block.dataset.trailingBreak=item.block.textContent.endsWith('\n') ? '1' : '0';
               break;
             }
             last++;
@@ -1354,7 +1389,6 @@
           if(at<total){page=makePage();continued=true;}
         }
       }
-      if (currentFormat === 'A2' && pages.length === 1) makePage();
       return { pages, oversizeLine };
     }
 
@@ -1365,32 +1399,15 @@
         currentFormat === 'A3' ? currentFontSizeA3 : currentFontSizeA2;
       let result;
       let actual = requested;
-      if (currentFormat === 'A2') {
-        // 二分搜尋可在兩張 A3 橫式放下的最大字級；若仍不夠就把全部頁面印出、不丟字。
-        let low = 18, high = Math.max(18, requested), best = null;
-        while (low <= high) {
-          const mid = Math.floor((low + high) / 2);
-          const trial = paginatedLayout(canvas, mid);
-          if (trial.pages.length <= 2 && !trial.oversizeLine) {
-            best = mid;
-            low = mid + 1;
-          } else high = mid - 1;
-        }
-        actual = best === null ? 18 : best;
-        result = paginatedLayout(canvas, actual);
-      } else {
-        result = paginatedLayout(canvas, actual);
-      }
+      // 三種尺寸均可連續新增第 3、4…頁；A3 多拼不再強制壓回兩頁或縮字。
+      result = paginatedLayout(canvas, actual);
       effectivePrintedFontSize = actual;
       lastLayoutPageCount = result.pages.length;
       const notice = document.getElementById('paginationNotice');
       if (notice) {
         let message = '';
-        if (currentFormat === 'A2' && actual < requested) {
-          message = `A2 雙拼已將文字由 ${requested}pt 自動縮至 ${actual}pt，避免文字超頁。`;
-        }
-        if ((currentFormat === 'A2' && result.pages.length > 2) || result.oversizeLine) {
-          message = `⚠️ 目前內容需要 ${result.pages.length} 張 ${currentFormat === 'A2' ? 'A3 橫式' : currentFormat} 紙，無法維持原定版面；所有歌詞仍會保留。請減少字級或手動拆長句。`;
+        if (result.oversizeLine) {
+          message = '⚠️ 有單行歌詞超過整張紙的可用高度，請減少字級或手動拆成較短句子；其餘內容會繼續分頁。';
         }
         notice.textContent = message;
         notice.classList.toggle('hidden', !message);
@@ -1398,6 +1415,12 @@
       const display = document.getElementById('fontSizeDisplay');
       if (display) display.textContent = actual < requested ? `${requested} pt → 實際 ${actual} pt` : `${requested} pt`;
       autoFitPreview();
+    }
+
+    function setKeepSectionsTogether(checked) {
+      keepSectionsTogether = !!checked;
+      if (isPaperEditorActive()) document.activeElement.blur();
+      renderPreview();
     }
 
     function setLayoutFormat(format) {
@@ -1534,7 +1557,7 @@
             pdf.addImage(img, 'JPEG', 0, 0, size[0], size[1]);
           }
         }
-        pdf.save(`${currentSong.title.replace(/[【】\/:*?"<>|]/g, '').trim() || '歌詞'}_${currentFormat}.pdf`);
+        pdf.save(`${currentSong.title.replace(/[【】\/:*?"<>|]/g, '').trim() || '歌詞'}_${currentFormat === 'A2' ? 'A3多拚' : currentFormat}.pdf`);
       } catch (err) {
         console.error('PDF 匯出錯誤：', err);
         alert('匯出失敗，請點選「一鍵列印」並於印表機選單選擇「另存為 PDF」。');
