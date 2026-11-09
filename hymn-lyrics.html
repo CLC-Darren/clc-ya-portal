@@ -422,19 +422,10 @@
         </div>
       </div>
 
-      <!-- 單一白紙 WYSIWYG：Enter 新增歌詞行；段落用 Verse/Chorus/Bridge 選單。 -->
+      <!-- 單一白紙 WYSIWYG：Enter 新增歌詞行；新增段落直接輸入名稱（預設 Verse）。 -->
       <div id="wysiwygToolbar" class="w-full mb-3 no-print text-[11px] space-y-2">
         <div class="flex flex-wrap gap-2 items-center">
-          <details id="sectionOptions" class="relative rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5">
-            <summary class="cursor-pointer font-bold">＋新增段落</summary>
-            <div class="flex flex-wrap gap-2 mt-3 items-center">
-              <select id="sectionTypeSelect" aria-label="新增段落種類" onchange="toggleCustomSection()" class="bg-white dark:bg-[#11131B] border rounded-lg px-2 py-2 text-xs">
-                <option value="Verse">Verse 主歌</option><option value="Chorus">Chorus 副歌</option><option value="Bridge">Bridge 橋段</option><option value="custom">自行輸入</option>
-              </select>
-              <input id="sectionCustomLabel" class="hidden rounded-lg border px-2 py-2 bg-white dark:bg-[#11131B] w-32" maxlength="40" placeholder="例如 Pre-Chorus" />
-              <button type="button" onclick="insertChosenSection()" class="rounded-lg bg-[#007E8A] text-white px-3 py-2 font-bold">新增</button>
-            </div>
-          </details>
+          <button type="button" onclick="addWysiwygSection()" class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5 font-bold">＋新增段落</button>
           <details class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5">
             <summary class="cursor-pointer">進階編輯</summary>
             <div class="flex flex-wrap gap-2 mt-3">
