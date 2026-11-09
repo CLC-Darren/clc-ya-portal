@@ -77,11 +77,9 @@
   <style>
     /* V3 極小修正：不向一般使用者顯示內部搜尋順位；保留 DOM 節點供既有 JS 更新與後台設定使用。 */
     #sourceOrderList, #sourceBadge { display: none !important; }
-    /* 只有中性分享網址才隱藏共用 Header 和管理入口；正常網址完全不受影響。 */
+    /* 中性分享網址只隱藏品牌 Header 和署名；管理員齒輪及下拉選單照常可用。 */
     .neutral-attribution { display: none !important; }
     html.neutral-lyrics #clc-header,
-    html.neutral-lyrics #hymnAdminGear,
-    html.neutral-lyrics #hymnPageDropdown,
     html.neutral-lyrics .branded-attribution { display: none !important; }
     html.neutral-lyrics .neutral-attribution { display: block !important; }
     html { font-size: 15px; }
@@ -228,12 +226,13 @@
     #layoutSettingsCard, #pptControls { order:1; min-width:0; }
     #lyricsPreviewColumn, #pptPreviewColumn { order:2; min-width:0; }
     #downloadActions { order:3; min-width:0; }
+    #quickSongAdmin { order:4; min-width:0; }
     @media screen and (min-width:1024px) {
       #leftSidebar { display:flex; flex-direction:column; flex:0 0 410px; min-width:0; gap:16px; }
       #rightPreview { display:flex; flex:1; min-width:0; }
       #printWorkspace:not(.hidden), #pptWorkspace:not(.hidden) { display:flex; flex-direction:column; gap:16px; width:100%; }
       #printPreview:not(.hidden), #pptPreview:not(.hidden) { display:flex; flex:1; min-width:0; }
-      #layoutSettingsCard, #downloadActions, #pptControls, #lyricsPreviewColumn, #pptPreviewColumn { order:initial; }
+      #layoutSettingsCard, #downloadActions, #quickSongAdmin, #pptControls, #lyricsPreviewColumn, #pptPreviewColumn { order:initial; }
       #pptControls { width:100%; }
       #lyricsPreviewColumn, #pptPreviewColumn { width:100%; }
     }
@@ -375,8 +374,8 @@
               <span class="text-xs sm:text-sm font-black">A3 直向</span>
               <span class="text-[9px] opacity-80">小組大字 (56pt)</span>
             </button>
-            <button id="btnModeA2" onclick="setLayoutFormat('A2')" title="A3 橫向・不限張數（預設 86pt）" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
-              <span class="text-xs sm:text-sm font-black">我要更大！</span>
+            <button id="btnModeA2" onclick="setLayoutFormat('A2')" title="A3 橫向・不限張數（預設 86pt）" class="px-2 py-3 rounded-xl border border-amber-500/60 dark:border-amber-400/40 bg-amber-50 dark:bg-amber-400/10 text-amber-900 dark:text-amber-200 font-extrabold flex flex-col items-center justify-center hover:bg-amber-100 dark:hover:bg-amber-400/20 transition">
+              <span class="text-[15px] sm:text-base font-black">我要更大！</span>
               <span class="text-xs sm:text-sm font-black">A3 多拚</span>
             </button>
           </div>
@@ -414,6 +413,36 @@
             <span>📥 直接下載 PDF</span>
           </button>
         </div>
+  <!-- 只有已驗證 Admin 可見：列印控制欄下方快速新增歌曲，絕不覆蓋舊版。 -->
+  <section id="quickSongAdmin" class="hidden no-print w-full">
+    <div class="rounded-2xl bg-sky-50/70 dark:bg-[#18202A] border border-sky-200/80 dark:border-sky-300/15 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-extrabold text-sm">🔒 管理員｜將目前編輯的歌詞新增至資料庫</h2>
+        <a href="admin-hymns.html" class="text-xs text-teal-600 dark:text-teal-300 hover:underline">開啟歌詞管理</a>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">只會新增歌曲，不會覆蓋既有版本。與管理後台相同：同名歌曲必須有不同的版本備註。</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <label class="text-xs font-bold">歌名
+          <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+        <label class="text-xs font-bold">版本備註（同名時必填）
+          <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+        <label class="text-xs font-bold">分類
+          <select id="quickSongCategory" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm">
+            <option value="慢歌">慢歌</option><option value="快歌">快歌</option><option value="敬拜">敬拜</option><option value="英文歌">英文歌</option><option value="其他">其他</option>
+          </select>
+        </label>
+        <label class="text-xs font-bold">英文歌名／別名（選填）
+          <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+      </div>
+      <div class="flex flex-col gap-2 items-stretch">
+        <span id="quickSongSaveStatus" role="status" class="flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
+        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="w-full rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-3 text-white font-extrabold text-sm transition active:scale-[0.99]">＋新增目前歌詞至資料庫</button>
+      </div>
+    </div>
+  </section>
 </div>
 <div id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden">
 <div id="pptControls" class="w-full lg:w-[410px] shrink-0 rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 space-y-4 no-print">
@@ -510,37 +539,6 @@
 </div>
 
   </main>
-
-  <!-- 只有已驗證 Admin 可見：白紙編輯完畢後新增歌詞。絕不覆蓋已有歌曲。 -->
-  <section id="quickSongAdmin" class="hidden no-print max-w-7xl w-full mx-auto px-3 sm:px-6 pb-5">
-    <div class="rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 shadow-sm space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-extrabold text-sm">🔒 管理員｜將目前編輯的歌詞新增至資料庫</h2>
-        <a href="admin-hymns.html" class="text-xs text-teal-600 dark:text-teal-300 hover:underline">開啟歌詞管理</a>
-      </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">只會新增歌曲，不會覆蓋既有版本。與管理後台相同：同名歌曲必須有不同的版本備註。</p>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-        <label class="text-xs font-bold">歌名
-          <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
-        </label>
-        <label class="text-xs font-bold">版本備註（同名時必填）
-          <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
-        </label>
-        <label class="text-xs font-bold">分類
-          <select id="quickSongCategory" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm">
-            <option value="慢歌">慢歌</option><option value="快歌">快歌</option><option value="敬拜">敬拜</option><option value="英文歌">英文歌</option><option value="其他">其他</option>
-          </select>
-        </label>
-        <label class="text-xs font-bold">英文歌名／別名（選填）
-          <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
-        </label>
-      </div>
-      <div class="flex justify-end gap-2 items-center flex-wrap">
-        <span id="quickSongSaveStatus" role="status" class="flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
-        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-2.5 text-white font-extrabold text-xs">＋新增目前歌詞至資料庫</button>
-      </div>
-    </div>
-  </section>
 
   <footer class="border-t border-slate-200 dark:border-white/10 py-3 text-center text-xs text-slate-500 dark:text-brand-muted no-print">
     <p class="branded-attribution">© 2026 CLC Young Adults Ministry. 詩歌版權屬原創作者所有。</p>
@@ -1422,10 +1420,13 @@
 
       const activeClass = "px-2 py-2.5 rounded-xl border border-teal-500 bg-[#007E8A] text-white font-extrabold flex flex-col items-center justify-center transition";
       const inactiveClass = "px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition";
+      // 「我要更大！」使用淡琥珀色提示，選取時則提高對比；不影響其他排版邏輯。
+      const largeActiveClass = "px-2 py-3 rounded-xl border border-amber-500 bg-amber-500 text-slate-950 font-extrabold flex flex-col items-center justify-center shadow-sm transition";
+      const largeInactiveClass = "px-2 py-3 rounded-xl border border-amber-500/60 dark:border-amber-400/40 bg-amber-50 dark:bg-amber-400/10 text-amber-900 dark:text-amber-200 font-extrabold flex flex-col items-center justify-center hover:bg-amber-100 dark:hover:bg-amber-400/20 transition";
 
       btnA4.className = (format === 'A4') ? activeClass : inactiveClass;
       btnA3.className = (format === 'A3') ? activeClass : inactiveClass;
-      btnA2.className = (format === 'A2') ? activeClass : inactiveClass;
+      btnA2.className = (format === 'A2') ? largeActiveClass : largeInactiveClass;
 
       let currentVal = currentFontSizeA3;
       if (format === 'A4') currentVal = currentFontSizeA4;
