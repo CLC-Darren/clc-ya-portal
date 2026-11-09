@@ -374,9 +374,9 @@
               <span class="text-xs sm:text-sm font-black">A3 直向</span>
               <span class="text-[9px] opacity-80">小組大字 (56pt)</span>
             </button>
-            <button id="btnModeA2" onclick="setLayoutFormat('A2')" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
-              <span class="text-xs sm:text-sm font-black">我要更大！A3多拚</span>
-              <span class="text-[9px] opacity-80">A3橫向・不限張數 (86pt)</span>
+            <button id="btnModeA2" onclick="setLayoutFormat('A2')" title="A3 橫向・不限張數（預設 86pt）" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
+              <span class="text-xs sm:text-sm font-black">我要更大！</span>
+              <span class="text-xs sm:text-sm font-black">A3 多拚</span>
             </button>
           </div>
         </div>
@@ -1328,9 +1328,10 @@
         const el = document.createElement('div');
         el.className = 'lyrics-section';
         el.style.marginBottom = '12px';
-        if (sec.label.trim()) {
-          const label = makeEditableText('label', sec.label + (continued ? '（續）' : ''), labelFs, '1.2',
-            continued ? null : text => { currentSong.sections[secIndex].label = text; },
+        // 同一段跨頁時只接續歌詞，不重複顯示 Verse／Chorus 等段落標籤。
+        if (sec.label.trim() && !continued) {
+          const label = makeEditableText('label', sec.label, labelFs, '1.2',
+            text => { currentSong.sections[secIndex].label = text; },
             editTarget('label', secIndex));
           label.style.marginBottom = '5px';
           label.style.color = '#1e293b';
