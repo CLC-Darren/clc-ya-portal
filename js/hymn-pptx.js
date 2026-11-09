@@ -1,6 +1,6 @@
 /**
  * CLC YA 歌詞投影片匯出 V5 — 保留 V4 API。
- * 16:9、第一頁《歌名》+歌詞、後續只有歌詞、全份同字級。
+ * 16:9、第一頁【歌名】+歌詞、後續只有歌詞、全份同字級。
  * 自動字級以可用寬度為主；行距由 1.15 起可調，超出安全高度時自動分頁。
  * 中文微軟正黑體、英文 Arial，以獨立文字 runs 匯出（可編輯）。
  */
@@ -13,7 +13,7 @@
   const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
   const clean = v => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
   const unbox = v => clean(v).replace(/^[【《〈<\[]+\s*/, '').replace(/\s*[】》〉>\]]+$/, '').trim();
-  const showTitle = v => { const name=unbox(v); return name ? `《${name}》` : ''; };
+  const showTitle = v => { const name=unbox(v); return name ? `【${name}】` : ''; };
   const clampSpacing = v => Math.max(0.9, Math.min(2.2, Number(v) || DEFAULT_SPACING));
   const hex = (s, fallback) => /^#?[0-9a-f]{6}$/i.test(String(s || '')) ? String(s).replace('#', '').toUpperCase() : fallback;
   function charEm(c) {

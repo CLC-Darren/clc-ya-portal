@@ -465,18 +465,11 @@
         </div>
       </div>
 
-      <!-- 單一白紙 WYSIWYG：Enter 新增歌詞行；新增段落直接輸入名稱（預設 Verse）。 -->
+      <!-- 多行區塊 WYSIWYG：整段自由編輯，自動依紙張空間換頁。 -->
       <div id="wysiwygToolbar" class="w-full mb-3 no-print text-[11px] space-y-2">
         <div class="flex flex-wrap gap-2 items-center">
           <button type="button" onclick="addWysiwygSection()" class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5 font-bold">＋新增段落</button>
-          <details class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5">
-            <summary class="cursor-pointer">進階編輯</summary>
-            <div class="flex flex-wrap gap-2 mt-3">
-              <button type="button" onclick="removeWysiwygSelection()" class="rounded-lg border px-2.5 py-1.5">刪除所選</button>
-              <button type="button" id="restoreSongTitle" onclick="restoreWysiwygTitle()" class="hidden rounded-lg border px-2.5 py-1.5">＋歌名</button>
-            </div>
-          </details>
-          <span class="text-slate-500 dark:text-slate-400">點白紙修改；Enter 換行。修改不會覆蓋資料庫。</span>
+          <span class="text-slate-500 dark:text-slate-400">直接在白紙的一整段歌詞中跨行編輯、貼上或刪除；超出頁面會自動分頁。本次編輯不會自動修改資料庫。</span>
         </div>
       </div>
 
@@ -510,15 +503,47 @@
 
   </main>
 
+  <!-- 只有已驗證 Admin 可見：白紙編輯完畢後新增歌詞。絕不覆蓋已有歌曲。 -->
+  <section id="quickSongAdmin" class="hidden no-print max-w-7xl w-full mx-auto px-3 sm:px-6 pb-5">
+    <div class="rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-extrabold text-sm">🔒 管理員｜將目前編輯的歌詞新增至資料庫</h2>
+        <a href="admin-hymns.html" class="text-xs text-teal-600 dark:text-teal-300 hover:underline">開啟歌詞管理後台</a>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">只會新增歌曲，不會覆蓋既有版本。與管理後台相同：同名歌曲必須有不同的版本備註。</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <label class="text-xs font-bold">歌名
+          <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+        <label class="text-xs font-bold">版本備註（同名時必填）
+          <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+        <label class="text-xs font-bold">分類
+          <select id="quickSongCategory" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm">
+            <option value="慢歌">慢歌</option><option value="快歌">快歌</option><option value="敬拜">敬拜</option><option value="英文歌">英文歌</option><option value="其他">其他</option>
+          </select>
+        </label>
+        <label class="text-xs font-bold">英文歌名／別名（選填）
+          <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 items-center flex-wrap">
+        <span id="quickSongSaveStatus" role="status" class="flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
+        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-2.5 text-white font-extrabold text-xs">＋新增目前歌詞至資料庫</button>
+      </div>
+    </div>
+  </section>
+
   <footer class="border-t border-slate-200 dark:border-white/10 py-3 text-center text-xs text-slate-500 dark:text-brand-muted no-print">
     <p class="branded-attribution">© 2026 CLC Young Adults Ministry. 詩歌版權屬原創作者所有。</p>
     <p class="neutral-attribution hidden">詩歌歌詞工具 · 歌詞版權屬原創作者所有。</p>
   </footer>
 
   <script src="header.js?v=20261107-viewer-role"></script>
+  <script src="js/hymn-core.js?v=20261108-v3"></script>
   <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
-  <script src="js/hymn-pptx.js?v=20261109-title-spacing-v5"></script>
+  <script src="js/hymn-pptx.js?v=20261109-bracket-v6"></script>
 
   <script>
     // =========================================================================
@@ -962,6 +987,9 @@
     function syncSongBadge() {
       const el = document.getElementById('currentSongTitleBadge');
       if (el) el.textContent = currentSong.title || '（無歌名）';
+      const quickName=document.getElementById('quickSongTitle');
+      if(quickName && quickName.dataset.manual !== '1')
+        quickName.value=String(currentSong.title||'').replace(/^[【《〈\[\s]+|[】》〉\]\s]+$/g,'').trim();
       for (const id of ['restoreSongTitle', 'restoreSongTitleMobile']) {
         const restore = document.getElementById(id);
         if (restore) restore.classList.toggle('hidden', !!currentSong.title.trim());
@@ -983,7 +1011,9 @@
 
     function focusWysiwyg(target) {
       if (!target) return;
-      const sel = `[data-wysiwyg-kind="${target.kind}"][data-section="${target.sectionIndex}"][data-line="${target.lineIndex}"]`;
+      const sel = target.kind === 'block'
+        ? `.lyrics-block[data-section="${target.sectionIndex}"]`
+        : `[data-wysiwyg-kind="${target.kind}"][data-section="${target.sectionIndex}"]`;
       const el = document.querySelector(sel);
       if (!el) return;
       el.focus({ preventScroll: true });
@@ -1005,30 +1035,6 @@
       focusWysiwyg(target);
     }
 
-    function addWysiwygLine() {
-      const target = selectedWysiwyg;
-      const section = (target && target.sectionIndex >= 0 && currentSong.sections[target.sectionIndex])
-        ? target.sectionIndex : Math.max(0, currentSong.sections.length - 1);
-      if (!currentSong.sections.length) currentSong.sections.push({ label: 'Verse', lines: [] });
-      const lines = currentSong.sections[section].lines;
-      const index = target && target.kind === 'line' && target.sectionIndex === section
-        ? Math.min(lines.length, target.lineIndex + 1) : lines.length;
-      lines.splice(index, 0, '');
-      changeWysiwygAndFocus(editTarget('line', section, index));
-    }
-
-    function toggleCustomSection() {
-      const input = document.getElementById('sectionCustomLabel');
-      input.classList.toggle('hidden', document.getElementById('sectionTypeSelect').value !== 'custom');
-    }
-    function insertChosenSection() {
-      const selector = document.getElementById('sectionTypeSelect');
-      const label = selector.value === 'custom' ? document.getElementById('sectionCustomLabel').value.trim() : selector.value;
-      if (selector.value === 'custom' && !label) { alert('請先輸入段落名稱。'); return; }
-      addWysiwygSection(label);
-      document.getElementById('sectionOptions').open = false;
-    }
-
     function addWysiwygSection(chosenLabel) {
       const label = chosenLabel === undefined
         ? window.prompt('新增段落名稱（例如 Verse、Chorus、Bridge；若不需要標籤可留空）：', 'Verse')
@@ -1038,83 +1044,104 @@
       const index = target && target.sectionIndex >= 0
         ? Math.min(currentSong.sections.length, target.sectionIndex + 1) : currentSong.sections.length;
       currentSong.sections.splice(index, 0, { label: label.trim().replace(/\s+/g, ' '), lines: [''] });
-      changeWysiwygAndFocus(editTarget('line', index, 0));
+      changeWysiwygAndFocus(editTarget('block', index, 0));
     }
 
-    function removeWysiwygSelection() {
-      const target = selectedWysiwyg;
-      if (!target) { alert('請先點選白紙上的歌名、段落標籤或歌詞行。'); return; }
-      if (target.kind === 'title') {
-        currentSong.title = '';
-        selectedWysiwyg = null;
-        syncSongBadge(); renderPreview();
-        return;
-      }
-      const sec = currentSong.sections[target.sectionIndex];
-      if (!sec) return;
-      if (target.kind === 'label') {
-        sec.label = '';
-        selectedWysiwyg = null;
-        renderPreview();
-        return;
-      }
-      if (target.kind === 'line') {
-        sec.lines.splice(target.lineIndex, 1);
-        if (!sec.lines.length && currentSong.sections.length > 1) {
-          currentSong.sections.splice(target.sectionIndex, 1);
-          const s = Math.max(0, target.sectionIndex - 1);
-          const l = Math.max(0, currentSong.sections[s].lines.length - 1);
-          changeWysiwygAndFocus(editTarget('line', s, l));
-        } else {
-          if (!sec.lines.length) sec.lines.push('');
-          const l = Math.min(target.lineIndex, sec.lines.length - 1);
-          changeWysiwygAndFocus(editTarget('line', target.sectionIndex, l));
-        }
-      }
+    // 區塊編輯單位是完整的 Verse/Chorus，而非獨立的一行。
+    // 一個很長的段落可因版面分配而在多張紙出現；存檔仍維持 sections[].lines 格式。
+    let blockReflowTimer = null;
+    function blockText(el) {
+      return String(el.innerText || el.textContent || '').replace(/\r\n?/g, '\n')
+        .replace(/\u00a0/g, ' ').replace(/\n+$/, '');
     }
-
-    function restoreWysiwygTitle() {
-      const name = window.prompt('請輸入歌名：', '【歌名】');
-      if (name === null || !name.trim()) return;
-      currentSong.title = name.trim();
-      changeWysiwygAndFocus(editTarget('title'));
+    function blockLines(raw) {
+      return String(raw).split('\n').map(line => line.trim());
     }
-
     function caretCharacterOffset(el) {
       const selection = window.getSelection();
-      if (!selection || !selection.rangeCount) return el.innerText.length;
+      if (!selection || !selection.rangeCount) return blockText(el).length;
       const r = selection.getRangeAt(0);
-      if (!el.contains(r.startContainer)) return el.innerText.length;
+      if (!el.contains(r.startContainer)) return blockText(el).length;
       const before = r.cloneRange();
       before.selectNodeContents(el);
       before.setEnd(r.startContainer, r.startOffset);
       return before.toString().length;
     }
-
-    function commitWysiwygLine(target, raw) {
-      const sec = currentSong.sections[target.sectionIndex];
-      if (!sec || target.lineIndex >= sec.lines.length) return;
-      // 手機多行貼上也拆成真正的歌詞行，而不是一個含換行的巨大文字方塊。
-      const parts = String(raw).replace(/\r\n?/g, '\n').split('\n').map(x => x.trim());
-      sec.lines.splice(target.lineIndex, 1, ...parts);
+    function locateCaretWithinSection(el) {
+      const section = Number(el.dataset.section);
+      const start = Number(el.dataset.line);
+      const count = Number(el.dataset.lineCount || 1);
+      const raw = blockText(el);
+      const before = raw.slice(0, Math.min(raw.length, caretCharacterOffset(el)));
+      const lineDelta = before.split('\n').length - 1;
+      return {section, line: start + lineDelta, offset: before.split('\n').pop().length, count};
     }
-
-    function splitWysiwygLine(el, target) {
-      const sec = currentSong.sections[target.sectionIndex];
-      if (!sec) return;
-      const full = el.innerText.replace(/\r\n?/g, '\n').replace(/\n/g, '');
-      const offset = Math.min(full.length, caretCharacterOffset(el));
-      el.dataset.skipBlur = '1';
-      sec.lines.splice(target.lineIndex, 1, full.slice(0, offset).trimEnd(), full.slice(offset).trimStart());
-      changeWysiwygAndFocus(editTarget('line', target.sectionIndex, target.lineIndex + 1));
+    function restoreBlockCaret(where) {
+      if (!where) return;
+      const blocks = [...document.querySelectorAll('.lyrics-block[data-section]')]
+        .filter(el => Number(el.dataset.section) === where.section);
+      if (!blocks.length) return;
+      const el = blocks.find(b => {
+        const start = Number(b.dataset.line);
+        return where.line >= start && where.line < start + Number(b.dataset.lineCount);
+      }) || blocks[blocks.length - 1];
+      const start = Number(el.dataset.line);
+      const lines = blockText(el).split('\n');
+      const localIndex = Math.max(0, Math.min(lines.length - 1, where.line - start));
+      const want = lines.slice(0,localIndex).reduce((n,l)=>n+l.length+1,0) + Math.min(where.offset,lines[localIndex]?.length || 0);
+      el.focus({preventScroll: true});
+      const selection = window.getSelection(), range = document.createRange();
+      // 選區位移需支援 contentEditable 自動產生的 div、br 等子節點。
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node, remaining = want, placed = false;
+      while ((node = walker.nextNode())) {
+        const len = node.textContent.length;
+        if (remaining <= len) {range.setStart(node,remaining);placed=true;break;}
+        remaining -= len;
+      }
+      if (!placed) {range.selectNodeContents(el);range.collapse(false);} else range.collapse(true);
+      selection.removeAllRanges();selection.addRange(range);
+      el.scrollIntoView({block:'nearest',inline:'nearest'});
+      selectedWysiwyg=editTarget('block',where.section,Number(el.dataset.line));
     }
-
+    function syncBlockFromDom(el) {
+      const index = Number(el.dataset.section), start = Number(el.dataset.line);
+      const count = Number(el.dataset.lineCount || 1), sec = currentSong.sections[index];
+      if (!sec || !Number.isInteger(start) || start < 0 || start > sec.lines.length) return;
+      const lines = blockLines(blockText(el));
+      sec.lines.splice(start, count, ...lines);
+      el.dataset.lineCount=String(lines.length);
+      const delta=lines.length-count;
+      if (delta) document.querySelectorAll(`.lyrics-block[data-section="${index}"]`).forEach(other=>{
+        if (other===el)return;
+        const at=Number(other.dataset.line);
+        if (at>=start+count)other.dataset.line=String(at+delta);
+      });
+    }
+    function scheduleBlockReflow(el, force=false) {
+      clearTimeout(blockReflowTimer);
+      if (wysiwygComposition) return;
+      // 編輯時僅在實際超過頁面高度時換頁；其他時刻離開焦點再整理。
+      const page=el.closest('.sheet-page');
+      const body=page?.querySelector('.lyrics-page-inner');
+      const style=page?getComputedStyle(page):null;
+      const available=page? page.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-2 : 0;
+      if (!force && (!body || body.scrollHeight <= available)) return;
+      const where=locateCaretWithinSection(el);
+      blockReflowTimer=setTimeout(()=>{
+        if (!el.isConnected || wysiwygComposition) return;
+        syncBlockFromDom(el);
+        // 刪除舊 DOM 前標記，避免 blur 重複寫入。
+        el.dataset.skipBlur='1';
+        renderPreview();
+        restoreBlockCaret(where);
+      }, 220);
+    }
     function scheduleWysiwygRedraw() {
       clearTimeout(redrawAfterBlur);
-      redrawAfterBlur = setTimeout(() => {
-        // 使用者連續點選不同歌詞行時，不要把新的編輯焦點重新渲染掉。
+      redrawAfterBlur=setTimeout(()=>{
         if (!isPaperEditorActive()) renderPreview();
-      }, 60);
+      },75);
     }
 
     function escapeSongText(text) {
@@ -1129,64 +1156,90 @@
     let lastLayoutPageCount = 0;
 
     function makeEditableText(kind, text, fontPt, lineHeight, onChange, target) {
-      const el = document.createElement('div');
-      el.className = 'editable-focus lyrics-' + kind;
-      el.style.fontSize = fontPt + 'pt';
-      el.style.lineHeight = lineHeight;
-      el.style.fontWeight = '800';
-      el.style.textAlign = 'center';
-      el.style.whiteSpace = 'pre-wrap';
-      el.style.overflowWrap = 'anywhere';
-      el.style.wordBreak = 'break-word';
-      el.textContent = text;
+      // 歌名與段落標籤仍保持單行編輯；歌詞改由整段多行區塊處理。
+      const el=document.createElement('div');
+      el.className='editable-focus lyrics-'+kind;
+      el.style.fontSize=fontPt+'pt';el.style.lineHeight=lineHeight;
+      el.style.fontWeight='800';el.style.textAlign='center';
+      el.style.whiteSpace='pre-wrap';el.style.overflowWrap='anywhere';
+      el.style.wordBreak='break-word';el.textContent=text;
       if (onChange) {
-        el.contentEditable = 'true';
-        el.spellcheck = false;
-        el.setAttribute('role', 'textbox');
-        el.setAttribute('aria-label', kind === 'title' ? '編輯歌名' : kind === 'label' ? '編輯段落標籤' : '編輯歌詞行');
-        el.dataset.wysiwygKind = target.kind;
-        el.dataset.section = target.sectionIndex;
-        el.dataset.line = target.lineIndex;
-        el.addEventListener('focus', () => { selectedWysiwyg = target; });
-        el.addEventListener('compositionstart', () => { wysiwygComposition = true; });
-        el.addEventListener('compositionend', () => { wysiwygComposition = false; });
-        if (kind === 'line') {
-          const insertNewLine = event => {
-            if (event.isComposing || wysiwygComposition) return;
-            event.preventDefault();
-            splitWysiwygLine(el, target);
-          };
-          el.addEventListener('keydown', event => {
-            if (event.key === 'Enter') insertNewLine(event);
-            if (event.key === 'Backspace' && !event.isComposing && !wysiwygComposition &&
-                !el.innerText.trim() && currentSong.sections[target.sectionIndex]?.lines.length > 1) {
-              event.preventDefault();
-              el.dataset.skipBlur = '1';
-              currentSong.sections[target.sectionIndex].lines.splice(target.lineIndex, 1);
-              const l = Math.max(0, target.lineIndex - 1);
-              changeWysiwygAndFocus(editTarget('line', target.sectionIndex, l));
-            }
-          });
-          // Android 軟鍵盤可能只送 beforeinput、沒有 keydown。
-          el.addEventListener('beforeinput', event => {
-            if ((event.inputType === 'insertParagraph' || event.inputType === 'insertLineBreak') &&
-                !event.isComposing && !wysiwygComposition) insertNewLine(event);
-          });
-        } else {
-          // 歌名／段落標籤維持單行。需要新歌詞行請用歌詞區的 Enter。
-          el.addEventListener('keydown', event => {
-            if (event.key === 'Enter' && !event.isComposing && !wysiwygComposition) { event.preventDefault(); el.blur(); }
-          });
-        }
-        el.addEventListener('blur', () => {
-          if (el.dataset.skipBlur === '1' || !el.isConnected) return;
-          const raw = el.innerText.trim();
-          if (kind === 'line') commitWysiwygLine(target, raw);
-          else onChange(raw.replace(/\s*\n\s*/g, ' '));
-          syncSongBadge();
-          scheduleWysiwygRedraw();
+        el.contentEditable='true';el.spellcheck=false;
+        el.setAttribute('role','textbox');
+        el.setAttribute('aria-label',kind==='title'?'編輯歌名':'編輯段落標籤');
+        el.dataset.wysiwygKind=target.kind;
+        el.dataset.section=target.sectionIndex;
+        el.dataset.line=target.lineIndex;
+        el.addEventListener('focus',()=>{selectedWysiwyg=target;});
+        el.addEventListener('compositionstart',()=>{wysiwygComposition=true;});
+        el.addEventListener('compositionend',()=>{wysiwygComposition=false;});
+        el.addEventListener('keydown',e=>{
+          if(e.key==='Enter'&&!e.isComposing&&!wysiwygComposition){e.preventDefault();el.blur();}
+        });
+        el.addEventListener('blur',()=>{
+          if(!el.isConnected)return;
+          onChange(el.innerText.trim().replace(/\s*\n\s*/g,' '));
+          syncSongBadge();scheduleWysiwygRedraw();
         });
       }
+      return el;
+    }
+
+    function makeEditableBlock(sectionIndex,start,count,fontPt) {
+      const section=currentSong.sections[sectionIndex];
+      const el=document.createElement('div');
+      el.className='editable-focus lyrics-line lyrics-block';
+      el.style.fontSize=fontPt+'pt';el.style.lineHeight='1.25';
+      el.style.fontWeight='800';el.style.textAlign='center';
+      el.style.whiteSpace='pre-wrap';el.style.overflowWrap='anywhere';
+      el.style.wordBreak='break-word';el.style.marginBottom='4px';
+      el.style.minHeight='1.25em';
+      el.textContent=section.lines.slice(start,start+count).join('\n');
+      el.contentEditable='plaintext-only';el.spellcheck=false;
+      el.setAttribute('role','textbox');
+      el.setAttribute('aria-multiline','true');
+      el.setAttribute('aria-label',`${section.label||'歌詞'}：可連續編輯多行`);
+      el.dataset.wysiwygKind='block';
+      el.dataset.section=String(sectionIndex);
+      el.dataset.line=String(start);
+      el.dataset.lineCount=String(count);
+      el.addEventListener('focus',()=>{
+        selectedWysiwyg=editTarget('block',sectionIndex,start);
+      });
+      el.addEventListener('compositionstart',()=>{
+        wysiwygComposition=true;clearTimeout(blockReflowTimer);
+      });
+      el.addEventListener('compositionend',()=>{
+        wysiwygComposition=false;
+        syncBlockFromDom(el);
+        scheduleBlockReflow(el);
+      });
+      el.addEventListener('input',()=>{
+        if(wysiwygComposition)return;
+        syncBlockFromDom(el);
+        scheduleBlockReflow(el);
+      });
+      el.addEventListener('paste',e=>{
+        // 保留使用者從 Word 複製過來的純文字換行，不讓外部字型汙染白紙。
+        const txt=e.clipboardData?.getData('text/plain');
+        if(!txt)return;
+        e.preventDefault();
+        const sel=window.getSelection();
+        if(!sel?.rangeCount)return;
+        const range=sel.getRangeAt(0);
+        range.deleteContents();
+        const node=document.createTextNode(txt.replace(/\r\n?/g,'\n'));
+        range.insertNode(node);
+        range.setStartAfter(node);range.collapse(true);
+        sel.removeAllRanges();sel.addRange(range);
+        syncBlockFromDom(el);scheduleBlockReflow(el);
+      });
+      el.addEventListener('blur',()=>{
+        clearTimeout(blockReflowTimer);
+        if(el.dataset.skipBlur==='1'||!el.isConnected)return;
+        syncBlockFromDom(el);
+        scheduleWysiwygRedraw();
+      });
       return el;
     }
 
@@ -1252,60 +1305,53 @@
         }
         return el;
       };
-      const makeLine = (sectionIndex, lineIndex) => {
-        const text = currentSong.sections[sectionIndex].lines[lineIndex];
-        const line = makeEditableText('line', text, fs, '1.25', updated => {
-          currentSong.sections[sectionIndex].lines[lineIndex] = updated;
-        }, editTarget('line', sectionIndex, lineIndex));
-        if (!text) line.style.minHeight = '1.25em';
-        line.style.marginBottom = '4px';
-        return line;
+      let oversizeLine=false;
+      const hasContent=p=>!!innerOf(p).querySelector('.lyrics-title, .lyrics-section');
+      const addSection=(secIndex,first,last,continued=false)=>{
+        const wrap=makeSection(secIndex,continued);
+        const block=makeEditableBlock(secIndex,first,last-first,fs);
+        wrap.appendChild(block);
+        innerOf(page).appendChild(wrap);
+        return {wrap,block};
       };
-      let oversizeLine = false;
-      for (let s = 0; s < currentSong.sections.length; s++) {
-        const section = currentSong.sections[s];
-        // 優先完整保留一個段落；只有整段超過一張紙才拆到行與行之間。
-        let full = makeSection(s, false);
-        for (let l = 0; l < section.lines.length; l++) full.appendChild(makeLine(s, l));
-        innerOf(page).appendChild(full);
-        if (fits(page)) continue;
-        full.remove();
-        // 當本頁已有其他歌詞（或首頁標題）而放不下時，先移到下一頁。
-        // 如仍超出，表示這個段落本身太長，改為逐行分頁。
-        if (innerOf(page).querySelector('.lyrics-section') || innerOf(page).querySelector('.lyrics-title')) {
-          // 先測試完整段落能否在新頁容納；如果仍不行，回原頁逐行填滿。
-          // 避免 A2 第一張只剩標題、第二張才開始塞整段長歌詞。
-          const previousPage = page;
-          const trialPage = makePage();
-          innerOf(trialPage).appendChild(full);
-          if (fits(trialPage)) { page = trialPage; continue; }
-          full.remove();
-          trialPage.remove();
-          pages.pop();
-          page = previousPage;
+      for(let s=0;s<currentSong.sections.length;s++){
+        const sec=currentSong.sections[s];
+        if(!sec.lines.length)sec.lines=[''];
+        const total=sec.lines.length;
+        // 一段先試完整放在目前頁；放不下則嘗試移動整段到下一頁。
+        let item=addSection(s,0,total,false);
+        if(fits(page))continue;
+        item.wrap.remove();
+        if(hasContent(page)){
+          const old=page;
+          const trial=makePage();
+          page=trial;
+          const all=addSection(s,0,total,false);
+          if(fits(trial))continue;
+          all.wrap.remove();trial.remove();pages.pop();page=old;
         }
-        let part = makeSection(s, false);
-        innerOf(page).appendChild(part);
-        for (let l = 0; l < section.lines.length; l++) {
-          const line = makeLine(s, l);
-          part.appendChild(line);
-          if (fits(page)) continue;
-          line.remove();
-          if (l === 0 && innerOf(page).querySelector('.lyrics-title')) {
-            part.remove();
-            page = makePage();
-            part = makeSection(s, false);
-            innerOf(page).appendChild(part);
-          } else if (part.querySelectorAll('.lyrics-line').length > 0 ||
-                     innerOf(page).querySelectorAll('.lyrics-section').length > 1) {
-            if (!part.querySelector('.lyrics-line')) part.remove();
-            page = makePage();
-            part = makeSection(s, true);
-            innerOf(page).appendChild(part);
+        // 整段超過一頁：依「實際 DOM 高度」把邏輯段落切成多個可編輯的多行區塊。
+        let at=0,continued=false,safety=0;
+        while(at<total&&safety++<total+5){
+          // 如果本頁第一行都放不下，換到新紙；避免產生孤立段落標籤。
+          item=addSection(s,at,at+1,continued);
+          if(!fits(page)&&hasContent(page)&&innerOf(page).children.length>1){
+            item.wrap.remove();page=makePage();
+            item=addSection(s,at,at+1,continued);
           }
-          part.appendChild(line);
-          // 一條原始歌詞極端過長時不隱藏；後續在提示中要求調小字級或拆行。
-          if (!fits(page)) oversizeLine = true;
+          let last=at+1;
+          if(!fits(page))oversizeLine=true;
+          while(last<total){
+            item.block.textContent=sec.lines.slice(at,last+1).join('\n');
+            if(!fits(page)){
+              item.block.textContent=sec.lines.slice(at,last).join('\n');
+              break;
+            }
+            last++;
+          }
+          item.block.dataset.lineCount=String(last-at);
+          at=last;
+          if(at<total){page=makePage();continued=true;}
         }
       }
       if (currentFormat === 'A2' && pages.length === 1) makePage();
@@ -1501,6 +1547,11 @@
     function renderAll() {
       selectedWysiwyg = null;
       syncSongBadge();
+      const name=document.getElementById('quickSongTitle');
+      if(name){
+        name.dataset.manual='0';
+        name.value=String(currentSong.title||'').replace(/^[【《〈\[\s]+|[】》〉\]\s]+$/g,'').trim();
+      }
       renderPreview();
       if (!document.getElementById('pptWorkspace')?.classList.contains('hidden')) renderPptPreview();
     }
@@ -1666,9 +1717,104 @@
       finally{URL.revokeObjectURL(url);}
     }
 
+    // ------------------------------------------------------------------ 管理員頁尾：只新增，不覆蓋，交易式寫入歌曲、歷史與搜尋索引。
+    function updateQuickAdminVisibility() {
+      const pane=document.getElementById('quickSongAdmin');
+      if(!pane)return;
+      const granted=!!(window.isAdmin && window.auth?.currentUser);
+      pane.classList.toggle('hidden',!granted);
+    }
+    window.addEventListener('clc-admin-changed',updateQuickAdminVisibility);
+    function quickSongStatus(message,error=false){
+      const el=document.getElementById('quickSongSaveStatus');
+      if(!el)return;
+      el.textContent=message;
+      el.className='flex-1 text-xs '+(error?'text-rose-500':'text-slate-500 dark:text-slate-400');
+    }
+    function quickRandomId(){
+      const bytes=new Uint8Array(12);crypto.getRandomValues(bytes);
+      return [...bytes].map(n=>n.toString(16).padStart(2,'0')).join('');
+    }
+    async function saveCurrentSongAsNew(){
+      if(!window.isAdmin || !window.auth?.currentUser || !window.db){
+        quickSongStatus('請先使用有編輯權限的管理員帳號登入。',true);return;
+      }
+      const H=window.HymnCore;
+      if(!H?.versionConflict || !H?.analyze){
+        quickSongStatus('缺少歌詞格式檢查模組，請更新 js/hymn-core.js 後重新整理。',true);return;
+      }
+      if(isPaperEditorActive())document.activeElement.blur(); // 先將白紙上最後一次輸入同步到資料模型
+      clearTimeout(blockReflowTimer);
+      const name=document.getElementById('quickSongTitle').value.trim();
+      const title=H.stripBrackets(name);
+      const note=document.getElementById('quickSongNote').value.trim();
+      const category=document.getElementById('quickSongCategory').value;
+      const aliases=H.parseAliases(document.getElementById('quickSongAliases').value,title);
+      const source=currentSong.sections.map(sec=>[sec.label,...sec.lines].join('\n')).join('\n\n');
+      const a=H.analyze(title,source,{aliases});
+      if(a.errors.length){quickSongStatus(a.errors.join(' '),true);return;}
+      if(note.length>80){quickSongStatus('備註最多 80 字。',true);return;}
+      const btn=document.getElementById('quickSongSaveBtn');
+      if(btn.disabled)return;
+      btn.disabled=true;btn.textContent='檢查及儲存中…';
+      try{
+        // 靜態 Word 歌詞庫與 Firestore 索引都要檢查；缺任何一種來源時禁止新增。
+        const token=await window.auth.currentUser.getIdToken();
+        const res=await fetch('/api/hymn-admin-list',{
+          headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
+        if(!res.ok || !(res.headers.get('content-type')||'').includes('json'))
+          throw new Error('無法核對原始歌詞庫，請稍後重試或改從歌詞管理後台新增。');
+        const body=await res.json();
+        if(!body.available || !Array.isArray(body.songs))
+          throw new Error('原始歌詞庫尚不可用，為避免同名，已取消新增。');
+        const statics=body.songs;
+        const idxRef=window.db.collection('hymn_meta').doc('index');
+        // 先提供即時重複提醒，交易內還會再次驗證，避免同時新增兩首相同版本。
+        const before=await idxRef.get();
+        const indexed=((before.data()||{}).songs||[]).map(e=>({id:e.i,title:e.t,note:e.m||''}));
+        const activeIds=new Set(indexed.map(e=>e.id));
+        const rows=[...indexed,...statics.filter(e=>!activeIds.has(e.id))];
+        const conflict=H.versionConflict(title,note,rows);
+        if(conflict.error)throw new Error(conflict.error);
+        if(conflict.matches.length && !confirm(`「${title}」已有其他版本。確定新增備註「${note}」的新版本，而不覆蓋原歌嗎？`))return;
+        if(!confirm(`確定將「${title}」${note?'（'+note+'）':''}新增到共用歌詞資料庫嗎？\n新增後會出現在 YA／中性版的搜尋結果中。`))return;
+        const id=quickRandomId();
+        const songRef=window.db.collection('hymn_songs').doc(id);
+        const email=window.auth.currentUser.email;
+        const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
+        await window.db.runTransaction(async tx=>{
+          const idxSnap=await tx.get(idxRef);
+          const songSnap=await tx.get(songRef);
+          if(songSnap.exists)throw new Error('歌曲 ID 衝突，請再試一次。');
+          const entries=((idxSnap.data()||{}).songs||[]);
+          const usedIds=new Set(entries.map(e=>e.i));
+          const all=[...entries.map(e=>({id:e.i,title:e.t,note:e.m||''})),...statics.filter(e=>!usedIds.has(e.id))];
+          const dup=H.versionConflict(title,note,all,id);
+          if(dup.error)throw new Error(dup.error);
+          const doc={title,aliases,category,note,lyrics:a.normalized,active:true,origin:'custom',
+            version:1,createdAt:ts(),createdBy:email,updatedAt:ts(),updatedBy:email};
+          tx.set(songRef,doc);
+          tx.set(songRef.collection('revisions').doc(),{
+            title,aliases,category,note,lyrics:a.normalized,active:true,
+            action:'create',version:1,editedAt:ts(),editedBy:email});
+          const songs=[...entries,{i:id,t:title,a:aliases,c:category,m:note,
+            lc:H.charCount(a.normalized),on:true,b:'',bt:'',v:Date.now()}];
+          tx.set(idxRef,{songs,rev:Math.max(Date.now(),Number(idxSnap.data()?.rev||0)+1),
+            count:songs.length,updatedAt:ts(),updatedBy:email});
+        });
+        quickSongStatus(`✅ 已新增「${title}」${note?'（'+note+'）':''}；搜尋索引同步完成。`);
+        document.getElementById('quickSongSaveBtn').textContent='✅ 已儲存，可繼續新增';
+      }catch(e){
+        console.error('頁尾新增歌詞失敗',e);
+        quickSongStatus('新增失敗：'+(e?.code==='permission-denied'?'目前 Firebase 權限不足，請確認 admin 權限及 hymn_songs／revisions／hymn_meta 規則。':e.message||e),true);
+      }finally{btn.disabled=false;btn.textContent='＋新增目前歌詞至資料庫';}
+    }
+
     window.addEventListener('resize', () => { if (!isPaperEditorActive()) autoFitPreview(); if (!document.getElementById('pptWorkspace').classList.contains('hidden')) paintPptPage(); });
     document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('quickSongTitle')?.addEventListener('input',e=>{e.target.dataset.manual='1';});
       renderAll();
+      updateQuickAdminVisibility();
       initPptBackgroundUpload();
       renderPptPreview();
       setTimeout(autoFitPreview, 100);
