@@ -47,14 +47,15 @@ if (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode:
 
 // 取得當前頁面類型
 function getCurrentPageType() {
-  const path = window.location.pathname.toLowerCase();
+  // Cloudflare Pages 的 pretty URL 可能不含 .html，兩種網址需辨識為同一頁。
+  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '').replace(/\.html$/, '');
   if (path.includes('admin-users')) return 'admin-users';
   if (path.includes('admin-venues')) return 'admin-venues';
-  if (path.endsWith('/hymn-lyrics.html')) return 'hymn-lyrics';
-  if (path.endsWith('/admin-hymns.html')) return 'admin-hymns';
+  if (path.endsWith('/hymn-lyrics')) return 'hymn-lyrics';
+  if (path.endsWith('/admin-hymns')) return 'admin-hymns';
   if (path.includes('venue')) return 'venue';
   if (path.includes('signup')) return 'signup';
-  if (path === '/' || path.endsWith('/index.html')) return 'index';
+  if (path === '' || path.endsWith('/index')) return 'index';
   return 'other';
 }
 
@@ -69,7 +70,7 @@ function renderHeaderComponent() {
     style.id = 'clc-header-fixed-style';
     style.textContent = `
       #clc-header { box-sizing: border-box !important; border-bottom-width: 1px !important; }
-      #clc-header > div { max-width: 1024px !important; height: 46px !important; min-height: 46px !important; padding-left: 14px !important; padding-right: 14px !important; box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: space-between !important; }
+      #clc-header > div { width: 100% !important; max-width: none !important; height: 46px !important; min-height: 46px !important; padding-left: 14px !important; padding-right: 14px !important; box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: space-between !important; }
       #clc-header > div > a { display: flex !important; align-items: center !important; text-decoration: none !important; }
       #clc-header > div > a > div { font-size: 13.5px !important; height: 34px !important; line-height: 34px !important; box-sizing: border-box !important; padding: 0 12px !important; border-radius: 9px !important; letter-spacing: 0.05em !important; font-weight: 800 !important; }
       #clc-header > div > div { gap: 6px !important; display: flex !important; align-items: center !important; }
@@ -117,6 +118,12 @@ function renderHeaderComponent() {
         #clc-header a[title="查看場地總表"] { width: 36px !important; height: 36px !important; min-width: 36px !important; border-radius: 10px !important; font-size: 16px !important; }
         #clc-header #installAppBtn { height: 36px !important; font-size: 13px !important; padding: 0 12px !important; border-radius: 10px !important; }
       }
+      @media (min-width: 1024px) {
+        #clc-header > div { padding-left: 24px !important; padding-right: 24px !important; }
+      }
+      @media (min-width: 1440px) {
+        #clc-header > div { padding-left: 32px !important; padding-right: 32px !important; }
+      }
 `;
     document.head.appendChild(style);
   }
@@ -135,7 +142,7 @@ function renderHeaderComponent() {
 
   headerContainer.className = "border-b border-slate-200 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-[#090A0F]/70 sticky top-0 z-40";
   headerContainer.innerHTML = `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex items-center justify-between">
+    <div class="w-full mx-auto px-4 sm:px-6 flex items-center justify-between">
       
       <!-- Logo 區塊 -->
       <a href="index.html" class="flex items-center group">
@@ -256,14 +263,17 @@ function setHymnPageMenuOpen(open) {
 }
 
 window.toggleHymnPageMenu = async function() {
+  // 若齒輪比初始化更晚出現在頁面，按下時也能補建選單。
+  renderHymnPageMenu();
+  const menu = document.getElementById('hymnPageDropdown');
+  if (!menu) return;
   if (!window.canViewAdmin) {
-    // 保留原本齒輪可啟動 Google 管理員登入的行為，但登入後改為展開選單。
+    // 未登入沿用既有 Google 管理員登入流程；登入成功後再展開。
     if (typeof triggerAdminLogin !== 'function') return;
     await triggerAdminLogin();
     if (!window.canViewAdmin) return;
   }
-  const menu = document.getElementById('hymnPageDropdown');
-  if (menu) setHymnPageMenuOpen(menu.classList.contains('hidden'));
+  setHymnPageMenuOpen(menu.classList.contains('hidden'));
 };
 
 document.addEventListener('click', function(event) {
@@ -391,6 +401,10 @@ async function triggerAdminLogin() {
     }
   } catch (error) {
     console.error("登入錯誤:", error);
+    // 使用者自行關閉登入視窗不用提示；其他錯誤避免讓齒輪看起來「沒有反應」。
+    if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error?.code)) {
+      alert('管理員登入未完成，請確認網路連線與瀏覽器是否允許 Google 登入彈出視窗。');
+    }
   }
 }
 
