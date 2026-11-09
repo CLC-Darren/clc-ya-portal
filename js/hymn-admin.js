@@ -173,6 +173,16 @@
       const songSnap = await tx.get(songRef);
       const idxSnap = await tx.get(idxRef);
       const prev = songSnap.exists ? songSnap.data() : null;
+      // 批次覆蓋只可更新使用者剛剛指定的既有歌曲；若其他管理員已修改，停止覆蓋。
+      if (d.expectedOverwrite) {
+        if (d.origin === 'static-override' && !prev && d.expectedVersion === 0) {
+          // 原始靜態歌：第一次覆寫是新增同 ID 的 Firestore 覆寫文件。
+        } else if (!prev || H.normKey(prev.title) !== H.normKey(d.title) ||
+                   H.normKey(prev.note || '') !== H.normKey(d.note || '') ||
+                   Number(prev.version || 0) !== d.expectedVersion) {
+          throw new Error('覆蓋目標已被其他管理員更新或變更；本首尚未覆蓋，請重新載入清單確認。');
+        }
+      }
       // 以同一筆 hymn_meta/index 交易檢查同名+備註，避免兩位管理員同時新增重複版本。
       const indexed = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== d.id)
         .map(e => ({ id: e.i, title: e.t, note: e.m || '' }));
@@ -182,11 +192,24 @@
       const isGrandfathered = (prev && H.normKey(prev.title) === H.normKey(d.title) &&
         H.normKey(prev.note || '') === H.normKey(d.note || '')) ||
         (d.origin === 'static-override' && H.normKey(d.baseTitle) === H.normKey(d.title) && !d.note);
-      if (conflict.error && !isGrandfathered) throw new Error(conflict.error);
+      if (d.expectedOverwrite) {
+        // 覆蓋是沿用既有 ID，不允許在寫入途中冒出另一筆同名同備註歌曲。
+        const othersWithSameVersion = versions.filter(r => H.normKey(r.title) === H.normKey(d.title) &&
+          H.normKey(r.note || '') === H.normKey(d.note || ''));
+        if (othersWithSameVersion.length) throw new Error('覆蓋時發現其他相同歌名＋備註的資料，已取消本首覆蓋，請重新檢查。');
+      } else if (conflict.error && !isGrandfathered) throw new Error(conflict.error);
       const version = (prev ? prev.version || 0 : 0) + 1;
       const doc = { title: d.title, aliases: d.aliases, category: d.category, note: d.note || '', lyrics: d.lyrics, active: d.active, origin: d.origin, version,
         updatedAt: ts(), updatedBy: email, createdAt: prev ? prev.createdAt : ts(), createdBy: prev ? prev.createdBy : email };
       if (d.origin === 'static-override') { doc.baseId = d.baseId; doc.baseTitle = d.baseTitle; }
+      if (prev && d.expectedOverwrite) {
+        // 覆蓋前再保存完整歌詞快照，即使原曲是舊版手動匯入也可在修改紀錄找回。
+        tx.set(songRef.collection('revisions').doc(), {
+          title: prev.title, aliases: prev.aliases || [], category: prev.category || '', note: prev.note || '',
+          lyrics: prev.lyrics, active: prev.active !== false, action: 'before-bulk-overwrite',
+          version: prev.version || 0, editedAt: ts(), editedBy: email
+        });
+      }
       if (!prev && d.origin === 'static-override' && d.originalLyrics) {
         tx.set(songRef.collection('revisions').doc(), { title: d.baseTitle, aliases: [], category: '', note: '', lyrics: d.originalLyrics, active: true, action: 'original', version: 0, editedAt: ts(), editedBy: email });
       }
@@ -398,36 +421,80 @@
     } catch (e) { showError('Word 匯入失敗：' + (e.message || e)); }
   }
 
-  // ------------------------------------------------------------------ 多個 Word 匯入：僅解析與預覽；確認後逐首寫入。
-  function validateBulkItem(item) {
-    if (item.error || item.done) return item.error || '';
-    const a = H.analyze(item.title, item.lyrics, { aliases: [] });
-    if (a.errors.length) return a.errors[0];
-    const others = [...S.rows, ...S.bulk.filter(x => !x.error && !x.done && x.id !== item.id)];
-    return H.versionConflict(item.title, item.note, others, item.id).error;
+  // ------------------------------------------------------------------ 多個 Word 匯入：待匯入項目可略過或安全覆蓋同名同備註版本。
+  const sameVersion = (a, b) => H.normKey(a.title) === H.normKey(b.title) &&
+    H.normKey(a.note || '') === H.normKey(b.note || '');
+
+  function bulkCheck(item) {
+    if (item.done) return { error: '', mode: 'done' };
+    if (item.error) return { error: item.error, mode: 'error' };
+    const analyzed = H.analyze(item.title, item.lyrics, { aliases: [] });
+    if (analyzed.errors.length) return { error: analyzed.errors[0], mode: 'error' };
+
+    // 同批多個 Word 若歌名＋備註都一樣，先移除或重新命名，不能不明確地互相覆蓋。
+    const queued = S.bulk.filter(x => x.id !== item.id && !x.done && !x.error && sameVersion(x, item));
+    if (queued.length) return { error: '本次上傳清單內有相同「歌名＋備註」的另一份 Word；請按「✕ 不匯入」移除其一，或修改版本備註。', mode: 'error' };
+
+    const exact = S.rows.filter(r => sameVersion(r, item));
+    if (exact.length > 1) return { error: '資料庫中已有多筆相同歌名與備註，無法安全判定覆蓋對象；請先到歌曲清單整理。', mode: 'error' };
+    if (exact.length === 1) {
+      const target = exact[0];
+      if (item.mode === 'overwrite') {
+        if (item.overwriteId && item.overwriteId !== target.id) return { error: '原本指定的覆蓋對象已改變，請取消覆蓋後重新選擇。', mode: 'error' };
+        return { error: '', mode: 'overwrite', target };
+      }
+      return {
+        error: '已有完全相同的歌名＋版本備註。可選「✕ 不匯入」或「覆蓋現有版（需雙重確認）」。',
+        mode: 'duplicate', target
+      };
+    }
+    if (item.mode === 'overwrite') return { error: '找不到原本指定的覆蓋對象，已取消覆蓋資格，請重新檢查。', mode: 'error' };
+    // 同歌名但不同備註，遵守既有新增版本規則（包括本批次的其他歌曲）。
+    const others = [...S.rows, ...S.bulk.filter(x => x.id !== item.id && !x.done && !x.error)];
+    const conflict = H.versionConflict(item.title, item.note, others);
+    return { error: conflict.error || '', mode: conflict.error ? 'error' : 'create' };
   }
+
+  function validateBulkItem(item) { return bulkCheck(item).error; }
 
   function renderBulk() {
     const panel = $('bulkPanel');
     panel.classList.toggle('hidden', !S.bulk.length);
-    if (!S.bulk.length) return;
-    let valid = 0, invalid = 0, done = 0;
+    if (!S.bulk.length) {
+      $('bulkRows').innerHTML = '';
+      $('bulkStatus').textContent = '';
+      $('bulkSave').disabled = true;
+      return;
+    }
+    let create = 0, overwrite = 0, invalid = 0, done = 0;
     $('bulkRows').innerHTML = S.bulk.map((item, i) => {
-      const error = validateBulkItem(item);
-      if (item.done) done++; else if (error) invalid++; else valid++;
+      const check = bulkCheck(item);
+      if (item.done) done++;
+      else if (check.error) invalid++;
+      else if (check.mode === 'overwrite') overwrite++;
+      else create++;
+      const status = item.done ? '✅ 已匯入' : check.mode === 'overwrite' && !check.error ? '🟠 待覆蓋' : check.error ? '⚠️ 需處理' : '✅ 可新增';
+      const statusClass = item.done || (!check.error && check.mode === 'create') ? 'text-emerald-600' : check.mode === 'overwrite' && !check.error ? 'text-amber-600' : 'text-rose-600';
+      const shownCategory = item.mode === 'overwrite' && check.target ? check.target.category : item.category;
+      const categoriesForRow = [...new Set([...CATS, shownCategory].filter(Boolean))];
+      const actions = !item.done ? `<button type="button" class="btn btn-danger shrink-0" data-remove-bulk="${i}" aria-label="不匯入 ${esc(item.fileName)}" title="只移除待匯入的這筆，不刪除資料庫歌曲">✕ 不匯入</button>
+        ${check.mode === 'duplicate' && check.target ? `<button type="button" class="btn btn-ghost shrink-0 !border-amber-500 !text-amber-600" data-overwrite-bulk="${i}" title="保留原歌曲 ID、分類及修改紀錄，只取代歌詞，正式匯入前仍需雙重確認">覆蓋現有版</button>` : ''}
+        ${item.mode === 'overwrite' ? `<button type="button" class="btn btn-ghost shrink-0" data-cancel-overwrite="${i}">取消覆蓋</button>` : ''}` : '';
       return `<div class="rounded-xl border border-slate-200 dark:border-white/10 p-2 space-y-1.5 text-xs" data-bulk-row="${i}">
-        <div class="flex items-center justify-between gap-2"><b class="truncate">${esc(item.fileName)}</b><span class="shrink-0 ${item.done ? 'text-emerald-600' : error ? 'text-rose-600' : 'text-emerald-600'}">${item.done ? '✅ 已匯入' : error ? '⚠️ 需處理' : '✅ 可匯入'}</span></div>
+        <div class="flex flex-wrap items-center justify-between gap-2"><b class="min-w-0 flex-1 truncate" title="${esc(item.fileName)}">${esc(item.fileName)}</b>
+          <span class="shrink-0 ${statusClass}">${status}</span>${actions}</div>
         ${!item.done ? `<div class="grid grid-cols-1 sm:grid-cols-[1fr_150px_110px] gap-2">
           <input class="field" aria-label="歌名" data-bulk="${i}" data-field="title" maxlength="100" value="${esc(item.title)}" placeholder="歌名">
           <input class="field" aria-label="版本備註" data-bulk="${i}" data-field="note" maxlength="80" value="${esc(item.note || '')}" placeholder="台語版／CLC版">
-          <select class="field" data-bulk="${i}" data-field="category">${CATS.map(c => `<option value="${esc(c)}" ${c === item.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+          <select class="field" data-bulk="${i}" data-field="category" ${item.mode === 'overwrite' ? 'disabled title="覆蓋時保留原有分類"' : ''}>${categoriesForRow.map(c => `<option value="${esc(c)}" ${c === shownCategory ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
           </div>` : ''}
-        ${error && !item.done ? `<div class="text-rose-600">${esc(error)}</div>` : ''}
+        ${check.error && !item.done ? `<div class="text-rose-600">${esc(check.error)}</div>` : ''}
+        ${item.mode === 'overwrite' && check.target && !check.error ? `<div class="text-amber-600">將覆蓋資料庫「${esc(check.target.title)}${check.target.note ? '｜' + esc(check.target.note) : ''}」的歌詞；保留原 ID、分類、別名、啟用狀態及修改紀錄。正式儲存前還會再確認。</div>` : ''}
         ${item.warnings?.length ? `<div class="text-amber-600">${esc(item.warnings.join('；'))}</div>` : ''}
       </div>`;
     }).join('');
-    $('bulkStatus').textContent = `已解析 ${S.bulk.length} 份｜可匯入 ${valid}｜待修正／無法讀取 ${invalid}｜已匯入 ${done}。`;
-    $('bulkSave').disabled = !S.canEdit || !valid || S.busy;
+    $('bulkStatus').textContent = `已解析 ${S.bulk.length} 份｜可新增 ${create}｜待覆蓋 ${overwrite}｜待處理／無法讀取 ${invalid}｜已匯入 ${done}。`;
+    $('bulkSave').disabled = !S.canEdit || !(create + overwrite) || S.busy;
   }
 
   async function ingestBulk(files) {
@@ -438,7 +505,7 @@
     $('bulkPanel').classList.remove('hidden');
     $('bulkStatus').textContent = '正在本機解析 Word 檔案…';
     for (const file of incoming) {
-      const item = { id: randomId(), fileName: file.name, title: '', note: '', category: '慢歌', lyrics: '', warnings: [], error: '', done: false };
+      const item = { id: randomId(), fileName: file.name, title: '', note: '', category: '慢歌', lyrics: '', warnings: [], error: '', done: false, mode: 'create', overwriteId: '' };
       try {
         if (file.size > 5 * 1024 * 1024) throw new Error('單一檔案不可超過 5 MB');
         const result = await H.readWord(await file.arrayBuffer(), file.name, window.JSZip, window.docToText);
@@ -446,35 +513,72 @@
       } catch (e) { item.error = e.message || String(e); }
       S.bulk.push(item); renderBulk();
     }
-    const dup = S.bulk.filter(x => !x.error && !x.done && H.versionConflict(x.title, x.note,
-      [...S.rows, ...S.bulk.filter(y => y.id !== x.id && !y.error)], x.id).matches.length).length;
-    if (dup) alert(`偵測到 ${dup} 首同名歌曲。請在匯入清單的「版本備註」填入台語版、CLC版等不同名稱；相同歌名＋相同備註無法儲存。`);
+    const dup = S.bulk.filter(x => !x.error && !x.done && S.rows.some(r => sameVersion(x, r))).length;
+    if (dup) alert(`發現 ${dup} 首與資料庫「歌名＋備註」完全相同的歌曲。每筆可按「✕ 不匯入」，或選擇「覆蓋現有版」，覆蓋前須經雙重確認。`);
     renderBulk();
+  }
+
+  async function overwriteBulkSong(item, target, a) {
+    // 保留既有歌曲的所有辨識資訊及狀態，批次 Word 只替換歌詞。
+    const prior = S.fs.get(target.id);
+    const origin = prior?.origin || (target.kind === 'static' || target.kind === 'override' ? 'static-override' : 'custom');
+    if (origin === 'custom' && !prior) throw new Error('找不到原來的後台歌曲，已停止覆蓋。');
+    let originalLyrics = '';
+    if (origin === 'static-override' && !prior) {
+      // 靜態歌曲不修改原始檔，只寫同 ID 的覆寫文件；原歌詞另存為 v0 修改紀錄。
+      originalLyrics = await fetchOriginalLyrics(target.id);
+    }
+    await writeSong({
+      id: target.id, title: target.title, aliases: (prior?.aliases || target.aliases || []).slice(),
+      category: prior?.category || target.category || '其他', note: prior?.note || target.note || '',
+      lyrics: a.normalized, active: prior ? prior.active !== false : target.active !== false,
+      origin, baseId: prior?.baseId || (origin === 'static-override' ? target.id : ''),
+      baseTitle: prior?.baseTitle || (origin === 'static-override' ? target.baseTitle || target.title : ''),
+      originalLyrics, action: 'bulk-overwrite', expectedOverwrite: true,
+      expectedVersion: Number(target.version || 0)
+    });
   }
 
   async function saveBulk() {
     if (!S.canEdit || S.busy) return;
     const ready = S.bulk.filter(x => !x.done && !validateBulkItem(x));
-    if (!ready.length) { alert('沒有合格的歌曲可以匯入；請先修改重複歌名的版本備註。'); return; }
-    if (!confirm(`將 ${ready.length} 首合格歌曲新增到 Firestore？失敗的歌曲會留在清單供修正。`)) return;
+    if (!ready.length) { alert('沒有合格的歌曲可以匯入。請按「✕ 不匯入」移除重複歌曲，或選擇覆蓋／修改備註。'); return; }
+    const toOverwrite = ready.filter(x => bulkCheck(x).mode === 'overwrite');
+    const toCreate = ready.length - toOverwrite.length;
+    const names = toOverwrite.slice(0, 12).map(x => `「${x.title}${x.note ? '｜' + x.note : ''}」`).join('、');
+    // 第一次確認：清楚列出新歌與即將取代的既有歌詞。
+    if (!confirm(`即將新增 ${toCreate} 首，覆蓋既有歌詞 ${toOverwrite.length} 首。\n${toOverwrite.length ? '覆蓋對象：' + names + (toOverwrite.length > 12 ? ' 等' : '') + '\n' : ''}\n覆蓋會取代原歌詞，保留原歌曲 ID、分類與修改紀錄。確定繼續？`)) return;
+    // 第二次確認：有任何覆蓋時必須手動輸入指定文字；取消即整批不寫入。
+    if (toOverwrite.length) {
+      const answer = prompt(`【覆蓋二次確認】\n即將取代 ${toOverwrite.length} 首既有歌曲的歌詞。\n請輸入「覆蓋 ${toOverwrite.length}」才會開始上傳，其他輸入均取消。`, '');
+      if (answer !== `覆蓋 ${toOverwrite.length}`) { alert('已取消本次匯入，原有資料沒有被更動。'); return; }
+    }
     S.busy = true;
-    let success = 0;
+    let created = 0, replaced = 0;
     const failures = [];
     $('bulkSave').disabled = true;
     try {
       for (const item of ready) {
         try {
+          const check = bulkCheck(item);
+          if (check.error) throw new Error(check.error);
           const a = H.analyze(item.title, item.lyrics);
           if (a.errors.length) throw new Error(a.errors[0]);
-          await writeSong({ id: item.id, title: item.title.trim(), aliases: [], category: item.category,
-            note: item.note.trim(), lyrics: a.normalized, active: true, origin: 'custom', action: 'create' });
-          item.done = true; success++;
+          if (check.mode === 'overwrite') {
+            await overwriteBulkSong(item, check.target, a);
+            replaced++;
+          } else {
+            await writeSong({ id: item.id, title: item.title.trim(), aliases: [], category: item.category,
+              note: item.note.trim(), lyrics: a.normalized, active: true, origin: 'custom', action: 'create' });
+            created++;
+          }
+          item.done = true;
         } catch (e) { item.error = friendly(e); failures.push(item.fileName + '：' + item.error); }
-        $('bulkStatus').textContent = `已儲存 ${success}/${ready.length} 首…`;
+        $('bulkStatus').textContent = `已儲存 ${created + replaced}/${ready.length} 首…`;
       }
       await loadAll(); verifySync();
       renderBulk();
-      alert(`成功匯入 ${success} 首。${failures.length ? '另有 ' + failures.length + ' 首失敗，請查看清單。' : ''}`);
+      alert(`完成：新增 ${created} 首、覆蓋 ${replaced} 首。${failures.length ? '另有 ' + failures.length + ' 首未完成，仍留在清單。' : ''}`);
     } finally { S.busy = false; renderBulk(); }
   }
 
@@ -490,18 +594,42 @@
       const target = e.target.closest('[data-field]'); if (!target) return;
       const item = S.bulk[Number(target.dataset.bulk)]; if (!item) return;
       item[target.dataset.field] = target.value; item.error = '';
-      // 保持輸入焦點：輸入中只更新狀態，不重建整個輸入列。
-      const status = H.versionConflict(item.title, item.note,
-        [...S.rows, ...S.bulk.filter(x => x.id !== item.id && !x.error)], item.id);
+      if (target.dataset.field === 'title' || target.dataset.field === 'note') { item.mode = 'create'; item.overwriteId = ''; }
+      const status = bulkCheck(item);
       $('bulkStatus').textContent = status.error || '正在調整匯入資料；離開欄位後會更新檢查結果。';
     });
     $('bulkRows').addEventListener('change', () => renderBulk());
+    $('bulkRows').addEventListener('click', e => {
+      const rm = e.target.closest('[data-remove-bulk]');
+      if (rm && S.canEdit && !S.busy) {
+        const i = Number(rm.dataset.removeBulk);
+        if (Number.isInteger(i) && i >= 0 && i < S.bulk.length && !S.bulk[i].done) { S.bulk.splice(i, 1); renderBulk(); }
+        return;
+      }
+      const choose = e.target.closest('[data-overwrite-bulk]');
+      if (choose && S.canEdit && !S.busy) {
+        const item = S.bulk[Number(choose.dataset.overwriteBulk)];
+        if (!item || item.done) return;
+        const check = bulkCheck(item);
+        if (check.mode !== 'duplicate' || !check.target) return;
+        item.mode = 'overwrite'; item.overwriteId = check.target.id;
+        renderBulk();
+        return;
+      }
+      const cancel = e.target.closest('[data-cancel-overwrite]');
+      if (cancel && S.canEdit && !S.busy) {
+        const item = S.bulk[Number(cancel.dataset.cancelOverwrite)];
+        if (!item || item.done) return;
+        item.mode = 'create'; item.overwriteId = '';
+        renderBulk();
+      }
+    });
     $('bulkSave').addEventListener('click', saveBulk);
     $('bulkClear').addEventListener('click', () => { if (!S.busy) { S.bulk = []; renderBulk(); } });
   }
 
   // ------------------------------------------------------------------ 修改紀錄
-  const ACTION = { category: '調整分類', create: '新增', update: '修改', enable: '啟用', disable: '停用', original: '原始版本（覆寫前）', 'revert-to-static': '還原為靜態原始', delete: '刪除' };
+  const ACTION = { category: '調整分類', create: '新增', update: '修改', enable: '啟用', disable: '停用', original: '原始版本（覆寫前）', 'revert-to-static': '還原為靜態原始', 'bulk-overwrite': '批次覆蓋歌詞', 'before-bulk-overwrite': '覆蓋前備份', delete: '刪除' };
   async function openHistory() {
     if (!S.ed || !S.ed.existing) return;
     $('historyModal').classList.remove('hidden');
