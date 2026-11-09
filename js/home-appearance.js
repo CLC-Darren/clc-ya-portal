@@ -4,14 +4,13 @@
 
   const MAX_SIZE = 10 * 1024 * 1024;
   const MAX_DURATION = 30;
-  const SDK_URL = 'https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js';
+  // Fixed GitHub repo path, served by Cloudflare Pages. Uploads use the existing _worker.js.
+  const VIDEO_PATH = '/home-background.mp4';
   const DEFAULT = Object.freeze({ enabled: false, videoUrl: '', storagePath: '', overlayOpacity: 0.7 });
-  let storageLoading;
 
   function start() {
     if (!document.querySelector('main') || document.getElementById('homeAppearanceBackground')) return;
-    if (!window.db || !window.auth || !window.firebase || !window.firebaseConfig) return;
-    const bucket = String(window.firebaseConfig.storageBucket || '');
+    if (!window.db || !window.auth || !window.firebase) return;
     const settingsRef = window.db.collection('system_config').doc('home_appearance');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let saved = { ...DEFAULT };
@@ -29,7 +28,6 @@
     let playbackVersion = 0;
     let currentSource = '';
     let activeVideo = null;
-    let uploadTask = null;
     let originalFocus = null;
 
     const background = document.createElement('div');
@@ -88,7 +86,6 @@
     const opacityValue = panel.querySelector('output');
     const filename = panel.querySelector('[data-home-filename]');
     const status = panel.querySelector('[data-home-status]');
-    const progress = panel.querySelector('[data-home-progress]');
     const saveButton = panel.querySelector('[data-home-action="save"]');
 
     function authorized() {
@@ -100,14 +97,9 @@
       status.dataset.error = String(error);
     }
 
-    function storageLocationIsValid(url, path) {
-      if (!/^home-backgrounds\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}\.mp4$/.test(path)) return false;
-      try {
-        const parsed = new URL(url);
-        if (parsed.protocol !== 'https:' || parsed.hostname !== 'firebasestorage.googleapis.com' || parsed.port || parsed.username || parsed.password) return false;
-        const prefix = '/v0/b/' + encodeURIComponent(bucket) + '/o/';
-        return parsed.pathname.startsWith(prefix) && decodeURIComponent(parsed.pathname.slice(prefix.length)) === path && parsed.searchParams.get('alt') === 'media';
-      } catch (_) { return false; }
+    function videoLocationIsValid(url, path) {
+      // A same-origin, fixed asset prevents Firestore content from injecting arbitrary video URLs.
+      return path === '' && (url === VIDEO_PATH || /^\/home-background\.mp4\?v=\d{13}$/.test(url));
     }
 
     function normalize(value) {
@@ -115,7 +107,7 @@
       const opacity = typeof value.overlayOpacity === 'number' && Number.isFinite(value.overlayOpacity)
         ? Math.min(1, Math.max(0, value.overlayOpacity)) : DEFAULT.overlayOpacity;
       if (!value.videoUrl && !value.storagePath) return { ...DEFAULT, overlayOpacity: opacity };
-      if (typeof value.videoUrl !== 'string' || typeof value.storagePath !== 'string' || !storageLocationIsValid(value.videoUrl, value.storagePath)) return { ...DEFAULT };
+      if (typeof value.videoUrl !== 'string' || typeof value.storagePath !== 'string' || !videoLocationIsValid(value.videoUrl, value.storagePath)) return { ...DEFAULT, overlayOpacity: opacity };
       return { enabled: value.enabled === true, videoUrl: value.videoUrl, storagePath: value.storagePath, overlayOpacity: opacity };
     }
 
@@ -180,18 +172,17 @@
       if (playing && typeof playing.catch === 'function') playing.catch(playbackFailed);
     }
 
-    function renderDraft() { applyAppearance(draft, previewUrl); }
+    function renderDraft() { applyAppearance(draft, previewUrl || draft.videoUrl || VIDEO_PATH); }
 
     function updateControls() {
       enabledInput.checked = draft.enabled;
       opacityInput.value = String(Math.round(draft.overlayOpacity * 100));
       opacityValue.value = opacityInput.value + '%';
       opacityValue.textContent = opacityInput.value + '%';
-      filename.textContent = pendingFile ? pendingFile.name : (draft.videoUrl ? '已設定背景影片' : '尚未設定影片');
+      filename.textContent = pendingFile ? pendingFile.name + '（儲存時自動上傳）' : (draft.videoUrl ? '已設定 GitHub 背景影片' : '尚未設定影片');
       panel.querySelectorAll('input, [data-home-action="reset"]').forEach(el => { el.disabled = busy; });
       saveButton.disabled = busy || validating || !loaded || !authorized();
       panel.querySelectorAll('[data-home-action="cancel"], [data-home-action="close"]').forEach(el => { el.disabled = committing; });
-      progress.hidden = !busy || committing || !uploadTask;
     }
 
     function clearPreviewFile() {
@@ -207,10 +198,6 @@
       operationVersion++;
       selectionVersion++;
       validating = false;
-      if (uploadTask) {
-        try { uploadTask.cancel(); } catch (_) { /* Already completed. */ }
-        uploadTask = null;
-      }
       busy = false;
       panel.hidden = true;
       editButton.setAttribute('aria-expanded', 'false');
@@ -294,7 +281,7 @@
         dirty = true;
         renderDraft();
         if (oldUrl) URL.revokeObjectURL(oldUrl);
-        statusText('正在預覽新影片。拖曳滑桿調整遮罩，滿意後儲存。');
+        statusText('影片已可預覽；按「儲存套用」將自動上傳 GitHub，部署完成後首頁就會更新。');
       } catch (error) {
         URL.revokeObjectURL(candidate);
         if (editing && version === selectionVersion) statusText(error.message, true);
@@ -303,87 +290,73 @@
       }
     }
 
-    function ensureStorage() {
-      if (typeof window.firebase.storage === 'function') return Promise.resolve(window.firebase.storage());
-      if (!storageLoading) {
-        storageLoading = new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = SDK_URL;
-          script.async = true;
-          const timer = setTimeout(() => fail(), 15000);
-          function fail() {
-            clearTimeout(timer);
-            script.remove();
-            storageLoading = null;
-            reject(new Error('影片上傳服務載入失敗，請確認網路後重試。'));
-          }
-          script.onerror = fail;
-          script.onload = () => {
-            clearTimeout(timer);
-            if (typeof window.firebase.storage !== 'function') { fail(); return; }
-            resolve(window.firebase.storage());
-          };
-          document.head.appendChild(script);
-        });
-      }
-      return storageLoading;
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('讀取影片失敗，請重新選擇檔案。'));
+        reader.onabort = () => reject(new Error('已取消讀取影片。'));
+        reader.onload = () => {
+          const value = String(reader.result || '');
+          const marker = 'base64,';
+          const offset = value.indexOf(marker);
+          if (offset < 0) reject(new Error('無法準備 MP4 上傳資料。'));
+          else resolve(value.slice(offset + marker.length));
+        };
+        reader.readAsDataURL(file);
+      });
     }
 
-    function uuid() {
-      if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-      const bytes = crypto.getRandomValues(new Uint8Array(16));
-      bytes[6] = (bytes[6] & 15) | 64;
-      bytes[8] = (bytes[8] & 63) | 128;
-      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-      return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
-    }
-
-    async function removeUnusedUpload(ref) {
-      if (!ref) return;
-      try {
-        const latest = await settingsRef.get({ source: 'server' });
-        if (!latest.exists || latest.data().storagePath !== ref.fullPath) await ref.delete();
-      } catch (_) { /* Keep an uncertain upload rather than risk deleting a published video. */ }
+    async function uploadVideoToGitHub(file, user) {
+      const token = await user.getIdToken();
+      const payload = await fileToBase64(file);
+      const res = await fetch('/api/home-video-upload', {
+        method: 'POST',
+        headers: {
+          'authorization': 'Bearer ' + token,
+          'content-type': 'text/plain; charset=US-ASCII',
+          'x-home-video-size': String(file.size)
+        },
+        body: payload,
+        cache: 'no-store'
+      });
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok || data.ok !== true) throw new Error(data.error || '上傳 GitHub 失敗，請稍後再試。');
     }
 
     async function saveAppearance() {
       if (!editing || busy || validating || !loaded || !authorized()) return;
-      if (draft.enabled && !pendingFile && !draft.videoUrl) { statusText('請先選擇背景影片，或取消啟用。', true); return; }
       const version = ++operationVersion;
       const user = window.auth.currentUser;
-      const canContinue = () => version === operationVersion && editing && authorized() && window.auth.currentUser.uid === user.uid;
-      let newRef = null;
-      let committed = false;
+      const canContinue = () => version === operationVersion && editing && authorized() && window.auth.currentUser?.uid === user.uid;
       busy = true;
-      progress.value = 0;
-      statusText(pendingFile ? '正在準備上傳影片…' : '正在儲存設定…');
+      // 上傳可能有數秒的網路延遲。不可在上傳進行時按取消而以為已撤銷 GitHub 提交。
+      committing = true;
+      let committedVideo = false;
+      statusText(pendingFile ? '正在把影片上傳至 GitHub…' : (draft.enabled ? '正在確認背景影片…' : '正在儲存設定…'));
       updateControls();
       try {
         const next = { ...draft };
         if (pendingFile) {
-          const storage = await ensureStorage();
+          await uploadVideoToGitHub(pendingFile, user);
+          committedVideo = true;
           if (!canContinue()) return;
-          newRef = storage.ref('home-backgrounds/' + user.uid + '/' + uuid() + '.mp4');
-          uploadTask = newRef.put(pendingFile, { contentType: 'video/mp4', cacheControl: 'public,max-age=31536000,immutable' });
-          updateControls();
-          await new Promise((resolve, reject) => {
-            uploadTask.on('state_changed', snapshot => {
-              if (!canContinue()) return;
-              const percent = snapshot.totalBytes ? Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100) : 0;
-              progress.value = percent;
-              statusText('正在上傳影片… ' + percent + '%');
-            }, reject, resolve);
-          });
-          uploadTask = null;
-          if (!canContinue()) { await removeUnusedUpload(newRef); return; }
-          next.videoUrl = await newRef.getDownloadURL();
-          next.storagePath = newRef.fullPath;
-          if (!storageLocationIsValid(next.videoUrl, next.storagePath)) throw new Error('影片網址驗證失敗，未套用設定。');
+          next.videoUrl = VIDEO_PATH + '?v=' + Date.now();
+          next.storagePath = '';
+          next.enabled = true;
+          statusText('GitHub 已接收影片，正在儲存首頁設定…');
+        } else if (next.enabled) {
+          // 無選新檔時，仍需確認原本影片確實已部署。
+          const result = await fetch(VIDEO_PATH + '?check=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+          if (!canContinue()) return;
+          if (!result.ok || !(result.headers.get('content-type') || '').toLowerCase().startsWith('video/mp4')) {
+            throw new Error('目前沒有可播放的 GitHub 影片。請先選擇 MP4 並儲存上傳。');
+          }
+          next.videoUrl = VIDEO_PATH + '?v=' + Date.now();
+          next.storagePath = '';
         }
-        if (!canContinue()) { await removeUnusedUpload(newRef); return; }
-        committing = true;
+        if (!canContinue()) return;
         statusText('正在儲存設定…');
-        updateControls();
         await settingsRef.set({
           enabled: next.enabled,
           videoUrl: next.videoUrl,
@@ -392,24 +365,28 @@
           updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
           updatedBy: user.email
         });
-        committed = true;
         saved = normalize(next);
         committing = false;
         if (version === operationVersion) closeEditor();
         else if (!editing) applyAppearance(saved);
       } catch (error) {
-        if (!committed && newRef) await removeUnusedUpload(newRef);
         if (version === operationVersion && editing) {
-          const code = String(error?.code || '');
-          if (code.includes('unauthorized') || code.includes('permission-denied')) statusText('儲存失敗：請確認管理員權限與影片上傳服務設定，原有首頁未變更。', true);
-          else if (code.includes('bucket-not-found') || code.includes('project-not-found') || code.includes('unknown') || code.includes('retry-limit-exceeded')) statusText('影片儲存空間尚未就緒或無法連線，請確認 Firebase Storage 已完成設定；原有首頁未變更。', true);
-          else statusText('儲存未完成，請確認連線及影片儲存服務後重試；原有首頁未變更。', true);
+          const message = String(error?.message || '儲存未完成，請稍後重試。');
+          if (committedVideo) {
+            statusText('影片已上傳 GitHub，但首頁設定儲存失敗；部署後可能取代舊影片。請確認權限並重新儲存。', true);
+            // 上傳已成功，重新按儲存時不要再次提交同一影片。
+            clearPreviewFile();
+            draft.videoUrl = VIDEO_PATH + '?v=' + Date.now();
+            draft.storagePath = '';
+            updateControls();
+          } else if (String(error?.code || '').includes('permission-denied')) {
+            statusText('儲存失敗：請確認 Firestore 管理員權限；原有設定未變更。', true);
+          } else statusText(message, true);
         }
       } finally {
         if (version === operationVersion) {
           busy = false;
           committing = false;
-          uploadTask = null;
           updateControls();
         }
       }
