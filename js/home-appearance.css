@@ -107,7 +107,16 @@ body.home-appearance-playing > footer { border-color: rgb(255 255 255 / .15); }
   cursor: pointer;
 }
 #homeAppearancePanel button[data-home-action="save"] { background: #007e8a; border-color: #007e8a; color: #fff; font-weight: 700; }
-#homeAppearancePanel button[data-home-action="close"] { padding: 1px 7px; font-size: 20px; line-height: 1.4; }
+#homeAppearancePanel button[data-home-action="close"] {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  font-family: Arial, sans-serif;
+  font-size: 20px;
+  line-height: 1;
+}
 #homeAppearancePanel button:disabled,
 #homeAppearancePanel input:disabled { opacity: .5; cursor: wait; }
 #homeAppearancePanel [data-home-status] { min-height: 20px; margin-bottom: 0; color: #a7e1e4; overflow-wrap: anywhere; }
