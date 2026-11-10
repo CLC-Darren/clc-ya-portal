@@ -593,6 +593,7 @@ async function legacyHomeVideo(request, env) {
           const value = result.headers.get(name);
           if (value !== null) outgoing.set(name, value);
         }
+        outgoing.set('x-home-video-source', 'assets');
         return new Response(request.method === 'HEAD' ? null : result.body, { status: result.status, headers: outgoing });
       }
       try { await result.body?.cancel(); } catch (_) {}

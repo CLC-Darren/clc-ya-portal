@@ -219,6 +219,7 @@ await check('status rejects bad versions, commits, arbitrary URLs and wrong meth
 await check('legacy bridge streams the fixed external file and ignores query',async()=>{
   const {result,bytes,state}=await bridge({}, {headers:{authorization:'Bearer must-not-leak',cookie:'session=must-not-leak'}});
   assert.equal(result.status,200);assert.deepEqual(bytes,mp4);assert.equal(result.headers.get('etag'),'"legacy-version"');assert.equal(state.local.length,0);
+  assert.equal(result.headers.get('x-home-video-source'),'assets');
   assert.equal(state.calls[0].url,assets+'/videos/home-background.mp4');assert.equal(state.calls[0].options.headers.authorization,undefined);assert.equal(state.calls[0].options.headers.cookie,undefined);
 });
 await check('legacy bridge preserves HEAD and Range / If-Range',async()=>{
@@ -228,6 +229,7 @@ await check('legacy bridge preserves HEAD and Range / If-Range',async()=>{
 await check('legacy bridge falls back on missing config, 404, redirect, non-video or fetch error',async()=>{
   for(const mode of [{env:{HOME_VIDEO_ASSETS_ORIGIN:''}},{assetStatus:404},{assetStatus:302},{assetHtml:true},{assetHtml:true,fakeMime:true},{assetError:true}]) {
     const {result,state}=await bridge(mode);assert.equal(result.headers.get('x-source'),'main-fallback');assert.equal(state.local.length,1);
+    assert.equal(result.headers.get('x-home-video-source'),null);
   }
 });
 await check('unrelated static files and lyrics blocking are unchanged',async()=>{

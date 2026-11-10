@@ -31,3 +31,5 @@ Token 不貼到聊天、不寫入 GitHub 或前端程式。素材 Pages 不需�
 ## 正式切換檢查
 
 素材站 `https://clc-assets.pages.dev/videos/home-background.mp4` 已確認與原影片相同。部署分支只檢查設定讀取與素材讀取；Preview 與 Production 共用現有 Firestore，正式站仍用舊網址驗證時，不在 Preview 儲存新背景。正式程式上線後，才從正式首頁登入管理員測試上傳與儲存。
+
+刪除主 repo 舊影片前，確認正式 `/home-background.mp4` 回應標頭為 `X-Home-Video-Source: assets`，再比對原影片雜湊。只有內容一致不能證明來源已搬移。
