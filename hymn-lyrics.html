@@ -184,7 +184,7 @@
       #printArea > .sheet-page { margin: 0 !important; }
     }
 
-    /* 一鍵列印樣式 */
+    /* 一鍵列印樣式（快捷鍵 Ctrl+P 容錯保護） */
     @media print {
       body {
         background: #ffffff !important;
@@ -213,7 +213,11 @@
         page-break-after: always !important;
         break-after: page !important;
       }
-      .sheet-page:last-child { page-break-after: auto !important; break-after: auto !important; }
+      .sheet-page:last-child {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+        margin-bottom: 0 !important;
+      }
     }
     /* V5：桌面為左控制欄＋右預覽；手機為搜尋→設定→預覽→下載。 */
     .mode-tab[aria-selected="true"] { background:#007E8A; color:#fff; border-color:#007E8A; }
@@ -800,7 +804,7 @@
               }
             }
           }
-        }, 200);
+        } , 200);
       });
 
       input.addEventListener('keydown', e => {
@@ -1480,20 +1484,128 @@
       if (isPaperEditorActive()) document.activeElement.blur();
       clearTimeout(redrawAfterBlur);
       renderPreview();
-      let printStyle = document.getElementById('dynamicPrintPageStyle');
-      if (!printStyle) {
-        printStyle = document.createElement('style');
-        printStyle.id = 'dynamicPrintPageStyle';
-        document.head.appendChild(printStyle);
+
+      const printArea = document.getElementById('printArea');
+      if (!printArea) {
+        window.print();
+        return;
       }
-      if (currentFormat === 'A4') {
-        printStyle.textContent = `@page { size: A4 portrait; margin: 0; }`;
-      } else if (currentFormat === 'A3') {
-        printStyle.textContent = `@page { size: A3 portrait; margin: 0; }`;
-      } else {
-        printStyle.textContent = `@page { size: A3 landscape; margin: 0; }`;
-      }
-      window.print();
+
+      // 決定目前尺寸對應的 @page 規則
+      let pageSizeRule = 'A3 portrait';
+      if (currentFormat === 'A4') pageSizeRule = 'A4 portrait';
+      else if (currentFormat === 'A2') pageSizeRule = 'A3 landscape';
+
+      // 建立隱藏 iframe 在背景進行列印，防止主畫面閃爍變白與多出尾頁空白
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <meta charset="UTF-8">
+            <title>${escapeSongText(currentSong.title || '詩歌歌詞')}</title>
+            <style>
+              @page {
+                size: ${pageSizeRule};
+                margin: 0;
+              }
+              html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                height: auto !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+              .sheet-page {
+                background: #ffffff !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+                position: relative !important;
+                margin: 0 !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                box-sizing: border-box !important;
+                font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif !important;
+                text-align: center !important;
+              }
+              .sheet-page:last-child {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+                margin-bottom: 0 !important;
+              }
+              .sheet-a4-portrait {
+                width: 210mm !important;
+                min-height: 297mm !important;
+                max-height: 297mm !important;
+                padding: 12.7mm !important;
+                overflow: hidden !important;
+              }
+              .sheet-a3-portrait {
+                width: 297mm !important;
+                min-height: 420mm !important;
+                max-height: 420mm !important;
+                padding: 12.7mm !important;
+                overflow: hidden !important;
+              }
+              .sheet-a3-landscape-split {
+                width: 420mm !important;
+                min-height: 297mm !important;
+                max-height: 297mm !important;
+                padding: 12.7mm 4.1mm 4.1mm 4.1mm !important;
+                overflow: hidden !important;
+              }
+              .lyrics-line, .lyrics-label, .lyrics-title {
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+                white-space: pre-wrap !important;
+                overflow-wrap: anywhere !important;
+                word-break: break-word !important;
+                text-align: center !important;
+              }
+              .lyrics-section {
+                width: 100% !important;
+                min-width: 0 !important;
+              }
+              .lyrics-block[data-trailing-break="1"]::after {
+                content: "\\200B" !important;
+              }
+              .editable-focus {
+                outline: none !important;
+                background: transparent !important;
+                box-shadow: none !important;
+              }
+            </style>
+          </head>
+          <body>
+            ${printArea.innerHTML}
+          </body>
+        </html>
+      `);
+      doc.close();
+
+      iframe.contentWindow.focus();
+      setTimeout(() => {
+        iframe.contentWindow.print();
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1500);
+      }, 100);
     }
 
     async function exportToPdfFile() {
