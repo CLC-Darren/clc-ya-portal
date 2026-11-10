@@ -23,6 +23,27 @@ body.home-appearance-host { isolation: isolate; }
   background: #000;
   opacity: var(--home-overlay-opacity, .7);
 }
+
+/* YouTube 滿版樣式：等比例放大至 130% 並置中，將 YouTube Logo 與控制項擠到可視範圍外 */
+#homeAppearanceBackground iframe.home-appearance-youtube-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 130vw;
+  height: 73.125vw; /* 130 * 9 / 16 (16:9 比例) */
+  min-height: 130vh;
+  min-width: 231.11vh; /* 130 * 16 / 9 (16:9 比例) */
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: none;
+  opacity: 0;
+  transition: opacity 0.6s ease-in-out;
+  z-index: 0;
+}
+#homeAppearanceBackground[data-playing="true"] iframe.home-appearance-youtube-frame {
+  opacity: 1;
+}
+
 /* Only colors change while a video is actually playing, including in light mode. */
 body.home-appearance-playing > main > div > div:first-child > h1 { color: #fff; }
 body.home-appearance-playing > main > div > div:first-child > p:first-child { color: #61dbe2; }
@@ -96,6 +117,23 @@ body.home-appearance-playing > footer { border-color: rgb(255 255 255 / .15); }
   color: #fff;
   cursor: pointer;
 }
+
+/* 支援網路串流網址 (URL) 輸入框樣式 */
+#homeAppearancePanel input[type="url"] {
+  width: 100%;
+  padding: 7px 10px;
+  background-color: #090a0f;
+  border: 1px solid #465366;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.8rem;
+  box-sizing: border-box;
+}
+#homeAppearancePanel input[type="url"]:focus {
+  outline: 2px solid #007e8a;
+  border-color: #007e8a;
+}
+
 #homeAppearancePanel .home-appearance-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 #homeAppearancePanel button {
   padding: 7px 10px;
@@ -107,6 +145,8 @@ body.home-appearance-playing > footer { border-color: rgb(255 255 255 / .15); }
   cursor: pointer;
 }
 #homeAppearancePanel button[data-home-action="save"] { background: #007e8a; border-color: #007e8a; color: #fff; font-weight: 700; }
+
+/* 修正「×」關閉鈕垂直水平置中 */
 #homeAppearancePanel button[data-home-action="close"] {
   display: grid;
   place-items: center;
@@ -117,6 +157,7 @@ body.home-appearance-playing > footer { border-color: rgb(255 255 255 / .15); }
   font-size: 20px;
   line-height: 1;
 }
+
 #homeAppearancePanel button:disabled,
 #homeAppearancePanel input:disabled { opacity: .5; cursor: wait; }
 #homeAppearancePanel [data-home-status] { min-height: 20px; margin-bottom: 0; color: #a7e1e4; overflow-wrap: anywhere; }
