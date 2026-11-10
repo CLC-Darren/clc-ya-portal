@@ -103,18 +103,18 @@
           社青小組長控台
         </h1>
         <p class="text-sm lg:text-base text-slate-600 dark:text-[#8A92A6] font-normal leading-relaxed max-w-lg mx-auto">
-          社青小組控制台，相關功能將陸續整合。
+          社青牧區服事管理系統，相關功能將陸續整合。
         </p>
       </div>
 
-      <!-- 核心功能區：四個正方形圓角卡片 (2x2 Grid) -->
-      <div class="pt-2 grid grid-cols-2 gap-3 sm:gap-4 w-full max-w-[300px] sm:max-w-[390px] mx-auto">
+      <!-- 核心功能區：四個正方形圓角卡片（手機 2x2；電腦版 4 個一排，最右為虛線預留位置） -->
+      <div class="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full max-w-[300px] sm:max-w-[700px] mx-auto">
         
         <!-- 按鈕 1：週六小組場地 (正方形圓角) -->
         <div class="relative w-full aspect-square">
-          <button id="venueMenuBtn" onclick="document.getElementById('venueDropdown').classList.toggle('hidden')" class="w-full h-full flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
+          <button id="venueMenuBtn" onclick="document.getElementById('venueDropdown').classList.toggle('hidden')" class="w-full h-full flex flex-col items-center justify-center p-3 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
             <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">📅</span>
-            <span class="text-sm sm:text-base font-extrabold tracking-tight flex items-center whitespace-nowrap">
+            <span class="text-sm lg:text-base font-extrabold tracking-tight flex items-center whitespace-nowrap">
               週六小組場地
               <svg class="w-3.5 h-3.5 ml-1 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -134,19 +134,19 @@
         </div>
 
         <!-- 按鈕 2：小組人數登記 (正方形圓角) -->
-        <a href="form_embed.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
+        <a href="form_embed.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
           <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">📝</span>
-          <span class="text-sm sm:text-base font-extrabold tracking-tight whitespace-nowrap">小組人數登記</span>
+          <span class="text-sm lg:text-base font-extrabold tracking-tight whitespace-nowrap">小組人數登記</span>
         </a>
 
         <!-- 按鈕 3：詩歌歌詞下載 (正方形圓角) -->
-        <a href="hymn-lyrics.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
+        <a href="hymn-lyrics.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
           <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">🎵</span>
-          <span class="text-sm sm:text-base font-extrabold tracking-tight whitespace-nowrap">詩歌歌詞下載</span>
+          <span class="text-sm lg:text-base font-extrabold tracking-tight whitespace-nowrap">詩歌歌詞下載</span>
         </a>
 
         <!-- 按鈕 4：虛線正方形圓角 + 號 (預留位置) -->
-        <div class="w-full aspect-square flex flex-col items-center justify-center p-3 sm:p-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#007E8A] dark:hover:border-teal-500/50 bg-slate-50/50 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 hover:text-[#007E8A] dark:hover:text-teal-400 transition-all duration-300 cursor-default select-none">
+        <div class="w-full aspect-square flex flex-col items-center justify-center p-3 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#007E8A] dark:hover:border-teal-500/50 bg-slate-50/50 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 hover:text-[#007E8A] dark:hover:text-teal-400 transition-all duration-300 cursor-default select-none">
           <span class="text-4xl sm:text-5xl font-light leading-none">+</span>
         </div>
 
