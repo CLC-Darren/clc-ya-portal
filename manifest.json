@@ -6,7 +6,7 @@
   "start_url": "/index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#018293",
+  "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
     {
