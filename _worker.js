@@ -312,15 +312,27 @@ async function adminStaticList(env, request) {
 }
 
 // ---------------------------------------------------------------------------
-// 首頁背景影片：管理員選檔 -> 本站 Worker 安全代理 -> GitHub repo 同一路徑覆寫。
-// GitHub Token 僅存在 Cloudflare Pages 加密 Secret，絕不傳回前端。
-// 接收瀏覽器已編碼的 Base64，以串流封裝成 GitHub JSON，避免在 Workers Free
-// 10ms CPU 限額內對 10 MiB 的影片重新編碼。
+// 首頁影片只寫入獨立素材 repo；不接受瀏覽器指定 owner、repo、branch 或檔案路徑。
+// Secret 只送往固定 GitHub API。公開影片來源必須是單一 Cloudflare Pages 正式域名。
+// Base64 逐塊檢查後才轉送，避免對整支影片重新編碼或在記憶體中組裝大型 JSON。
 // ---------------------------------------------------------------------------
 const HOME_VIDEO_MAX_SIZE = 10 * 1024 * 1024;
-const HOME_VIDEO_REPO_API = 'https://api.github.com/repos/CLC-Darren/clc-ya-portal/contents/home-background.mp4';
+const HOME_VIDEO_REPO_API = 'https://api.github.com/repos/CLC-Darren/clc-assets/contents/';
 const HOME_VIDEO_BRANCH = 'main';
 const HOME_VIDEO_MAX_BASE64 = Math.ceil(HOME_VIDEO_MAX_SIZE / 3) * 4;
+const HOME_VIDEO_UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
+function homeVideoAssetsOrigin(env) {
+  const value = typeof env?.HOME_VIDEO_ASSETS_ORIGIN === 'string' ? env.HOME_VIDEO_ASSETS_ORIGIN : '';
+  // 不接受 preview 子網域、自訂網域、路徑、port、帳密或 query；不依賴 URL 的正規化放寬設定。
+  return /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev$/.test(value) ? value : '';
+}
+
+function homeVideoConfig(request, env) {
+  if (request.method !== 'GET') return response({ error: '只接受 GET。' }, 405);
+  const assetsOrigin = homeVideoAssetsOrigin(env);
+  return response({ ok: true, assetsOrigin, uploadConfigured: !!env.GITHUB_ASSETS_TOKEN && !!assetsOrigin });
+}
 
 function githubVideoHeaders(token) {
   return {
@@ -331,65 +343,23 @@ function githubVideoHeaders(token) {
   };
 }
 
-function videoCommitStream(base64Body, beginning, ending, expectedLength) {
-  const reader = base64Body.getReader();
-  const encoder = new TextEncoder();
-  let stage = 0;
-  let size = 0;
-  let first = '';
-  return new ReadableStream({
-    async pull(controller) {
-      try {
-        if (stage === 0) {
-          stage = 1;
-          controller.enqueue(encoder.encode(beginning));
-          return;
-        }
-        if (stage === 1) {
-          const { done, value } = await reader.read();
-          if (done) {
-            if (size !== expectedLength || first.length < 24) throw new Error('Encoded MP4 data invalid');
-            stage = 2;
-            controller.enqueue(encoder.encode(ending));
-            return;
-          }
-          size += value.byteLength;
-          if (size > expectedLength || size > HOME_VIDEO_MAX_BASE64) throw new Error('Video exceeds maximum size');
-          if (first.length < 24) {
-            // 一般 MP4 第一個 box 為 ftyp；只需確認檔頭，避免上傳誤選的檔案。
-            const needed = 24 - first.length;
-            first += new TextDecoder().decode(value.subarray(0, needed));
-            if (first.length >= 24) {
-              if (!/^[A-Za-z0-9+/]{24}$/.test(first)) throw new Error('Invalid Base64 header');
-              const binary = atob(first);
-              if (binary.slice(4, 8) !== 'ftyp') throw new Error('Not an MP4 file');
-            }
-          }
-          controller.enqueue(value);
-          return;
-        }
-        controller.close();
-        stage = 3;
-      } catch (err) {
-        controller.error(err);
-        try { await reader.cancel(err); } catch (_) {}
-      }
-    },
-    async cancel(reason) {
-      try { await reader.cancel(reason); } catch (_) {}
+async function homeVideoAdminError(request, env, allowRead = false) {
+  const ownOrigin = new URL(request.url).origin;
+  const origin = request.headers.get('origin');
+  let sameOrigin = origin === ownOrigin;
+  // 同源 GET fetch 通常不帶 Origin；Sec-Fetch-Site / Referer 仍須證明是本站請求。
+  if (allowRead && !origin) {
+    const site = request.headers.get('sec-fetch-site');
+    sameOrigin = site === 'same-origin';
+    if (!site) {
+      try { sameOrigin = new URL(request.headers.get('referer')).origin === ownOrigin; } catch (_) {}
     }
-  });
-}
-
-async function uploadHomeVideo(request, env) {
-  if (request.method !== 'POST') return response({ error: '只接受 POST 上傳。' }, 405);
-  if (request.headers.get('origin') !== new URL(request.url).origin) {
-    return response({ error: '請從正式網站進行操作。' }, 403);
   }
-  // 既有 adminRole 透過 Firestore + Firebase ID Token 驗證 Email 與管理員角色。
-  const role = await adminRole(request, env);
-  if (role !== 'admin') return response({ error: '只有已驗證 Email 的 Admin / Superuser 可以上傳。' }, 403);
-  // 不接受停用或未標示 active=true 的動態管理員。
+  if (!sameOrigin) return response({ error: '請從正式網站進行操作。' }, 403);
+  // adminRole 保持與歌詞後台共用；下方另外要求動態管理員明確標示 active=true。
+  if (await adminRole(request, env) !== 'admin') {
+    return response({ error: '只有已驗證 Email 的 Admin / Superuser 可以管理影片。' }, 403);
+  }
   try {
     const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     const claims = JSON.parse(b64urlText(token.split('.')[1]));
@@ -403,13 +373,94 @@ async function uploadHomeVideo(request, env) {
     }
     if (r.status !== 200 && r.status !== 404) return response({ error: '無法確認管理員權限。' }, 503);
   } catch (_) { return response({ error: '無法確認登入權限。' }, 403); }
+  return null;
+}
 
-  if (!env.GITHUB_VIDEO_TOKEN) return response({ error: '尚未在 Cloudflare 設定 GITHUB_VIDEO_TOKEN Secret。' }, 503);
+function videoCommitStream(base64Body, beginning, ending, expectedLength, decodedSize) {
+  const reader = base64Body.getReader();
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const padding = (3 - decodedSize % 3) % 3;
+  const paddingStart = expectedLength - padding;
+  let stage = 0;
+  let size = 0;
+  let first = '';
+  let tail = '';
+  let invalid = null;
+  let finish;
+  let reject;
+  const validated = new Promise((resolve, fail) => { finish = resolve; reject = fail; });
+  // GitHub 可在讀完 request body 前拒絕請求；避免此時出現未處理的 Promise rejection。
+  validated.catch(() => {});
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        if (stage === 0) {
+          stage = 1;
+          controller.enqueue(encoder.encode(beginning));
+          return;
+        }
+        if (stage === 1) {
+          const { done, value } = await reader.read();
+          if (done) {
+            if (size !== expectedLength || first.length !== 24 || tail.length !== 4) throw new Error('Encoded MP4 size invalid');
+            if (padding) {
+              const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+              const last = alphabet.indexOf(tail[3 - padding]);
+              if (last < 0 || (last & (padding === 2 ? 15 : 3)) !== 0) throw new Error('Non-canonical Base64 padding');
+            }
+            finish();
+            stage = 2;
+            controller.enqueue(encoder.encode(ending));
+            return;
+          }
+          const before = size;
+          size += value.byteLength;
+          if (size > expectedLength || size > HOME_VIDEO_MAX_BASE64) throw new Error('Video exceeds maximum size');
+          const text = decoder.decode(value);
+          const dataLength = Math.max(0, Math.min(text.length, paddingStart - before));
+          if (!/^[A-Za-z0-9+/]*$/.test(text.slice(0, dataLength)) || !/^=*$/.test(text.slice(dataLength))) {
+            throw new Error('Invalid Base64 characters or padding');
+          }
+          tail = (tail + text).slice(-4);
+          if (first.length < 24) {
+            first += text.slice(0, 24 - first.length);
+            if (first.length === 24 && atob(first).slice(4, 8) !== 'ftyp') throw new Error('Not an MP4 file');
+          }
+          controller.enqueue(value);
+          return;
+        }
+        controller.close();
+        stage = 3;
+      } catch (err) {
+        invalid = err;
+        reject(err);
+        controller.error(err);
+        try { await reader.cancel(err); } catch (_) {}
+      }
+    },
+    async cancel(reason) {
+      reject(new Error('Upload cancelled'));
+      try { await reader.cancel(reason); } catch (_) {}
+    }
+  });
+  return { body, validated, error: () => invalid };
+}
+
+async function uploadHomeVideo(request, env) {
+  if (request.method !== 'POST') return response({ error: '只接受 POST 上傳。' }, 405);
+  const accessError = await homeVideoAdminError(request, env);
+  if (accessError) return accessError;
+  if (new URL(request.url).search) return response({ error: '影片上傳不接受自訂儲存位置。' }, 400);
+  const assetsOrigin = homeVideoAssetsOrigin(env);
+  if (!env.GITHUB_ASSETS_TOKEN || !assetsOrigin) {
+    return response({ error: '請先設定獨立影片素材站台與 GITHUB_ASSETS_TOKEN Secret。' }, 503);
+  }
   const declaredSize = request.headers.get('x-home-video-size') || '';
   const rawLength = request.headers.get('content-length') || '';
   if (!/^\d+$/.test(declaredSize)) return response({ error: '影片大小資訊無效。' }, 400);
   const size = Number(declaredSize);
-  if (size <= 0 || size > HOME_VIDEO_MAX_SIZE) return response({ error: '請使用不超過 10 MiB 的 MP4。' }, 413);
+  if (size < 24 || size > HOME_VIDEO_MAX_SIZE) return response({ error: '請使用含完整檔頭且不超過 10 MiB 的 MP4。' }, 413);
   const encodedLength = Math.ceil(size / 3) * 4;
   if (rawLength && (!/^\d+$/.test(rawLength) || Number(rawLength) !== encodedLength)) {
     return response({ error: '上傳資料大小不符。' }, 400);
@@ -418,47 +469,137 @@ async function uploadHomeVideo(request, env) {
     return response({ error: '影片傳輸格式錯誤。' }, 415);
   }
 
-  const apiUrl = HOME_VIDEO_REPO_API + '?ref=' + encodeURIComponent(HOME_VIDEO_BRANCH);
-  const headers = githubVideoHeaders(env.GITHUB_VIDEO_TOKEN);
+  const version = crypto.randomUUID();
+  const storagePath = 'videos/' + version + '.mp4';
+  const apiUrl = HOME_VIDEO_REPO_API + storagePath;
+  const json = JSON.stringify({ message: 'Add homepage background video via CLC YA admin', branch: HOME_VIDEO_BRANCH, content: '' });
+  const transfer = videoCommitStream(request.body, json.slice(0, -2), '"}', encodedLength, size);
   try {
-    // 先查舊檔 SHA。GitHub PUT 加上 SHA 即覆寫，不產生第二支影片。
-    const existing = await fetch(apiUrl, { headers });
-    let oldSha = '';
-    if (existing.status === 200) {
-      oldSha = String((await existing.json()).sha || '');
-      if (!/^[a-f0-9]{40}$/.test(oldSha)) return response({ error: '無法取得 GitHub 原影片版本。' }, 502);
-    } else if (existing.status !== 404) {
-      return response({ error: '無法查詢 GitHub 影片（HTTP ' + existing.status + '）。請檢查 Token 的 Contents 權限。' }, 502);
-    }
-    const beginning = JSON.stringify({
-      message: 'Update homepage background video via CLC YA admin',
-      branch: HOME_VIDEO_BRANCH,
-      ...(oldSha ? { sha: oldSha } : {}),
-      content: ''
-    });
-    // JSON.stringify 後最後一定是 '"content":""}'；用串流在其中插入 Base64。
-    const prefix = beginning.slice(0, -2);
-    const suffix = '"}';
-    const body = videoCommitStream(request.body, prefix, suffix, encodedLength);
-    const uploaded = await fetch(HOME_VIDEO_REPO_API, {
+    // 不查詢或傳入舊檔 SHA：新 UUID 路徑只能 create，碰撞時 GitHub 會拒絕，不覆寫既有版本。
+    const uploaded = await fetch(apiUrl, {
       method: 'PUT',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body,
-      duplex: 'half'
+      headers: { ...githubVideoHeaders(env.GITHUB_ASSETS_TOKEN), 'content-type': 'application/json' },
+      body: transfer.body,
+      duplex: 'half',
+      redirect: 'error',
+      signal: AbortSignal.timeout(45000)
     });
-    if (!uploaded.ok) {
+    if (uploaded.status !== 201) {
       const code = uploaded.status;
-      const message = code === 401 || code === 403 ? 'GitHub Token 無效或缺少 Contents 寫入權限。'
-        : code === 409 ? '影片剛被其他人更新，請重新儲存一次。'
-          : code === 404 ? '找不到指定 GitHub Repository 或 main 分支。'
-            : 'GitHub 更新失敗（HTTP ' + code + '）。';
+      const message = code === 401 || code === 403 ? '獨立素材 Repository 的 Token 無效或缺少 Contents 寫入權限。'
+        : code === 409 || code === 422 ? '素材版本建立失敗，請重新上傳。'
+          : code === 404 ? '找不到獨立素材 Repository 或 main 分支。'
+            : '素材上傳失敗（HTTP ' + code + '）。';
       return response({ error: message }, 502);
     }
-    return response({ ok: true, videoPath: '/home-background.mp4', deploying: true });
-  } catch (error) {
-    console.error('Home video upload failed', String(error?.message || error).slice(0, 180));
-    return response({ error: '連線 GitHub 上傳失敗，請稍後重試。' }, 502);
+    await transfer.validated;
+    const commitSha = String((await uploaded.json()).commit?.sha || '');
+    if (!/^[a-f0-9]{40}$/.test(commitSha)) return response({ error: '無法確認素材提交版本，請稍後重試。' }, 502);
+    return response({ ok: true, videoUrl: assetsOrigin + '/' + storagePath, storagePath, commitSha, deploying: true });
+  } catch (_) {
+    if (transfer.error()) return response({ error: '影片 Base64 資料、檔頭或宣告大小無效。' }, 400);
+    return response({ error: '連線獨立素材 Repository 上傳失敗，請稍後重試。' }, 502);
   }
+}
+
+function homeVideoResponseMetadata(result, exactPrefix = false) {
+  if (![200, 206].includes(result.status) || !/^video\/mp4(?:\s*;|$)/i.test(result.headers.get('content-type') || '')) return null;
+  const length = result.headers.get('content-length') || '';
+  if (!/^\d+$/.test(length)) return null;
+  const bodySize = Number(length);
+  let total = bodySize;
+  if (result.status === 206) {
+    const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(result.headers.get('content-range') || '');
+    if (!range) return null;
+    const start = Number(range[1]), end = Number(range[2]);
+    total = Number(range[3]);
+    if (end < start || end >= total || end - start + 1 !== bodySize) return null;
+    if (exactPrefix && (start !== 0 || end !== 23)) return null;
+  }
+  return total >= 24 && total <= HOME_VIDEO_MAX_SIZE && bodySize > 0 && bodySize <= total ? { total, bodySize } : null;
+}
+
+async function homeVideoPrefix(result) {
+  if (!result.body) return false;
+  const reader = result.body.getReader();
+  const prefix = new Uint8Array(24);
+  let length = 0;
+  try {
+    while (length < 24) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      const part = value.subarray(0, 24 - length);
+      prefix.set(part, length);
+      length += part.length;
+    }
+    return String.fromCharCode(...prefix.subarray(4, 8)) === 'ftyp';
+  } finally {
+    try { await reader.cancel(); } catch (_) {}
+  }
+}
+
+async function homeVideoStatus(request, env) {
+  if (request.method !== 'GET') return response({ error: '只接受 GET。' }, 405);
+  const accessError = await homeVideoAdminError(request, env, true);
+  if (accessError) return accessError;
+  const assetsOrigin = homeVideoAssetsOrigin(env);
+  if (!assetsOrigin) return response({ error: '尚未設定有效的獨立素材站台。' }, 503);
+  const params = new URL(request.url).searchParams;
+  const version = params.get('version') || '';
+  const commit = params.get('commit');
+  if (!HOME_VIDEO_UUID.test(version) || (commit !== null && !/^[a-f0-9]{40}$/.test(commit)) ||
+      [...params.keys()].some(key => !['version', 'commit'].includes(key)) ||
+      params.getAll('version').length !== 1 || params.getAll('commit').length > 1) {
+    return response({ error: '素材版本資訊無效。' }, 400);
+  }
+  const storagePath = 'videos/' + version + '.mp4';
+  const videoUrl = assetsOrigin + '/' + storagePath;
+  return response({ ok: true, ready: await homeVideoReady(videoUrl), videoUrl, storagePath });
+}
+
+async function homeVideoReady(videoUrl) {
+  let ready = false;
+  try {
+    // 僅讀取固定白名單來源的 MP4 檔頭；不把 GitHub Secret 或使用者 Authorization 送到素材站。
+    const result = await fetch(videoUrl, {
+      method: 'GET',
+      headers: { range: 'bytes=0-23', accept: 'video/mp4', 'cache-control': 'no-cache' },
+      redirect: 'manual',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(6000)
+    });
+    if (homeVideoResponseMetadata(result, true)) ready = await homeVideoPrefix(result);
+    else try { await result.body?.cancel(); } catch (_) {}
+  } catch (_) {}
+  return ready;
+}
+
+async function legacyHomeVideo(request, env) {
+  const assetsOrigin = homeVideoAssetsOrigin(env);
+  if (assetsOrigin && await homeVideoReady(assetsOrigin + '/videos/home-background.mp4')) {
+    try {
+      const headers = { accept: 'video/mp4' };
+      for (const name of ['range', 'if-range']) {
+        const value = request.headers.get(name);
+        if (value) headers[name] = value;
+      }
+      // 舊 Firestore URL 可維持原樣；query 不轉送，來源與路徑固定，絕不轉送登入或 GitHub 憑證。
+      const result = await fetch(assetsOrigin + '/videos/home-background.mp4', {
+        method: request.method, headers, redirect: 'manual', signal: AbortSignal.timeout(6000)
+      });
+      if (homeVideoResponseMetadata(result)) {
+        const outgoing = new Headers();
+        for (const name of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'expires']) {
+          const value = result.headers.get(name);
+          if (value !== null) outgoing.set(name, value);
+        }
+        outgoing.set('x-home-video-source', 'assets');
+        return new Response(request.method === 'HEAD' ? null : result.body, { status: result.status, headers: outgoing });
+      }
+      try { await result.body?.cancel(); } catch (_) {}
+    } catch (_) {}
+  }
+  return env.ASSETS.fetch(request);
 }
 
 // ---------------------------------------------------------------------------
@@ -929,7 +1070,10 @@ export default {
       return new Response('Not found', { status: 404 });
     }
 
+    if (url.pathname === '/api/home-video-config') return homeVideoConfig(request, env);
     if (url.pathname === '/api/home-video-upload') return uploadHomeVideo(request, env);
+    if (url.pathname === '/api/home-video-status') return homeVideoStatus(request, env);
+    if (url.pathname === '/home-background.mp4' && ['GET', 'HEAD'].includes(request.method)) return legacyHomeVideo(request, env);
 
     if (url.pathname === '/api/hymn-health') {
       const catalog = await readCatalog(env, request);
@@ -1022,3 +1166,4 @@ export default {
     }
   }
 };
+

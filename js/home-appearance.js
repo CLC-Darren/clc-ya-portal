@@ -4,8 +4,12 @@
 
   const MAX_SIZE = 10 * 1024 * 1024;
   const MAX_DURATION = 30;
-  // Fixed GitHub repo path, served by Cloudflare Pages. Uploads use the existing _worker.js.
+  // Legacy videos remain playable while uploads move to the isolated assets project.
   const VIDEO_PATH = '/home-background.mp4';
+  const VIDEO_VERSION = '[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}';
+  const VIDEO_STORAGE_PATH = new RegExp('^videos/(' + VIDEO_VERSION + ')\\.mp4$');
+  const DEPLOYMENT_POLL_INTERVAL = 2500;
+  const DEPLOYMENT_TIMEOUT = 180000;
   const DEFAULT = Object.freeze({ enabled: false, videoUrl: '', storagePath: '', overlayOpacity: 0.7 });
 
   function start() {
@@ -29,6 +33,11 @@
     let currentSource = '';
     let activeVideo = null;
     let originalFocus = null;
+    let assetsOrigin = '';
+    let uploadConfigured = false;
+    let pendingRevision = null;
+    let requestController = null;
+    let settingsLoadError = '';
 
     const background = document.createElement('div');
     background.id = 'homeAppearanceBackground';
@@ -98,8 +107,9 @@
     }
 
     function videoLocationIsValid(url, path) {
-      // A same-origin, fixed asset prevents Firestore content from injecting arbitrary video URLs.
-      return path === '' && (url === VIDEO_PATH || /^\/home-background\.mp4\?v=\d{13}$/.test(url));
+      if (path === '' && (url === VIDEO_PATH || /^\/home-background\.mp4\?v=\d{13}$/.test(url))) return true;
+      // Only the exact configured project and an immutable video revision are trusted.
+      return !!assetsOrigin && VIDEO_STORAGE_PATH.test(path) && url === assetsOrigin + '/' + path;
     }
 
     function normalize(value) {
@@ -189,6 +199,7 @@
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewUrl = '';
       pendingFile = null;
+      pendingRevision = null;
       fileInput.value = '';
     }
 
@@ -196,6 +207,8 @@
       if (committing) return;
       editing = false;
       operationVersion++;
+      if (requestController) requestController.abort();
+      requestController = null;
       selectionVersion++;
       validating = false;
       busy = false;
@@ -217,7 +230,7 @@
       draft = { ...saved };
       panel.hidden = false;
       editButton.setAttribute('aria-expanded', 'true');
-      statusText(loaded ? '調整會立即預覽，按「儲存套用」才會發布。' : '正在讀取目前設定…');
+      statusText(settingsLoadError || (loaded ? '調整會立即預覽，按「儲存套用」才會發布。' : '正在讀取目前設定…'), !!settingsLoadError);
       updateControls();
       renderDraft();
       enabledInput.focus();
@@ -275,6 +288,7 @@
         await validateFile(file, candidate);
         if (!editing || version !== selectionVersion || !authorized()) { URL.revokeObjectURL(candidate); return; }
         const oldUrl = previewUrl;
+        pendingRevision = null;
         pendingFile = file;
         previewUrl = candidate;
         draft.enabled = true;
@@ -290,26 +304,70 @@
       }
     }
 
-    function fileToBase64(file) {
+    function abortIfNeeded(signal) {
+      if (signal?.aborted) throw new DOMException('已取消操作。', 'AbortError');
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeout = 10000) {
+      const controller = new AbortController();
+      const outerSignal = options.signal;
+      const abort = () => controller.abort();
+      let timedOut = false;
+      abortIfNeeded(outerSignal);
+      outerSignal?.addEventListener('abort', abort, { once: true });
+      const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeout);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } catch (error) {
+        if (timedOut && !outerSignal?.aborted) throw new Error('連線逾時，請稍後重試。');
+        throw error;
+      } finally {
+        clearTimeout(timer);
+        outerSignal?.removeEventListener('abort', abort);
+      }
+    }
+
+    async function loadVideoConfiguration() {
+      try {
+        const response = await fetchWithTimeout('/api/home-video-config', { cache: 'no-store' }, 8000);
+        const data = await response.json();
+        if (!response.ok || data.ok !== true) return;
+        if (typeof data.assetsOrigin !== 'string' || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev$/.test(data.assetsOrigin)) return;
+        assetsOrigin = data.assetsOrigin;
+        uploadConfigured = data.uploadConfigured === true;
+      } catch (_) { /* A failed configuration request must not disable legacy videos. */ }
+    }
+
+    function fileToBase64(file, signal) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onerror = () => reject(new Error('讀取影片失敗，請重新選擇檔案。'));
-        reader.onabort = () => reject(new Error('已取消讀取影片。'));
+        const abort = () => reader.abort();
+        const finish = (error, value) => {
+          signal?.removeEventListener('abort', abort);
+          if (error) reject(error); else resolve(value);
+        };
+        if (signal?.aborted) { reject(new DOMException('已取消操作。', 'AbortError')); return; }
+        signal?.addEventListener('abort', abort, { once: true });
+        reader.onerror = () => finish(new Error('讀取影片失敗，請重新選擇檔案。'));
+        reader.onabort = () => finish(new DOMException('已取消讀取影片。', 'AbortError'));
         reader.onload = () => {
           const value = String(reader.result || '');
           const marker = 'base64,';
           const offset = value.indexOf(marker);
-          if (offset < 0) reject(new Error('無法準備 MP4 上傳資料。'));
-          else resolve(value.slice(offset + marker.length));
+          if (offset < 0) finish(new Error('無法準備 MP4 上傳資料。'));
+          else finish(null, value.slice(offset + marker.length));
         };
         reader.readAsDataURL(file);
       });
     }
 
-    async function uploadVideoToGitHub(file, user) {
+    async function uploadVideoToGitHub(file, user, signal) {
+      if (!uploadConfigured || !assetsOrigin) throw new Error('影片素材服務尚未完成設定，暫時無法上傳新影片；原有首頁未變更。');
       const token = await user.getIdToken();
-      const payload = await fileToBase64(file);
-      const res = await fetch('/api/home-video-upload', {
+      abortIfNeeded(signal);
+      const payload = await fileToBase64(file, signal);
+      abortIfNeeded(signal);
+      const res = await fetchWithTimeout('/api/home-video-upload', {
         method: 'POST',
         headers: {
           'authorization': 'Bearer ' + token,
@@ -317,46 +375,116 @@
           'x-home-video-size': String(file.size)
         },
         body: payload,
-        cache: 'no-store'
-      });
+        cache: 'no-store',
+        signal
+      }, 120000);
       let data = {};
       try { data = await res.json(); } catch (_) {}
       if (!res.ok || data.ok !== true) throw new Error(data.error || '上傳 GitHub 失敗，請稍後再試。');
+      if (!videoLocationIsValid(data.videoUrl, data.storagePath) || !VIDEO_STORAGE_PATH.test(data.storagePath) || !/^[a-f0-9]{40}$/.test(data.commitSha)) {
+        throw new Error('影片版本資訊不完整，未套用首頁設定。');
+      }
+      return { videoUrl: data.videoUrl, storagePath: data.storagePath, commitSha: data.commitSha };
+    }
+
+    async function videoDeploymentStatus(revision, user, signal, timeout = 10000) {
+      const match = VIDEO_STORAGE_PATH.exec(revision.storagePath);
+      if (!match || !videoLocationIsValid(revision.videoUrl, revision.storagePath)) throw new Error('影片版本資訊無效，未套用首頁設定。');
+      const token = await user.getIdToken();
+      abortIfNeeded(signal);
+      const query = new URLSearchParams({ version: match[1] });
+      if (revision.commitSha) query.set('commit', revision.commitSha);
+      const response = await fetchWithTimeout('/api/home-video-status?' + query, {
+        headers: { authorization: 'Bearer ' + token },
+        cache: 'no-store',
+        signal
+      }, timeout);
+      let data = {};
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok || data.ok !== true) throw new Error(data.error || '無法確認影片部署狀態，請稍後重試。');
+      if (data.videoUrl !== revision.videoUrl || data.storagePath !== revision.storagePath || typeof data.ready !== 'boolean') {
+        throw new Error('影片部署版本不一致，未套用首頁設定。');
+      }
+      return data.ready;
+    }
+
+    function pauseBeforeStatusCheck(milliseconds, signal) {
+      return new Promise((resolve, reject) => {
+        if (signal.aborted) { reject(new DOMException('已取消操作。', 'AbortError')); return; }
+        const abort = () => {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', abort);
+          reject(new DOMException('已取消操作。', 'AbortError'));
+        };
+        const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, milliseconds);
+        signal.addEventListener('abort', abort, { once: true });
+      });
+    }
+
+    async function waitForDeployment(revision, user, signal, canContinue) {
+      const deadline = Date.now() + DEPLOYMENT_TIMEOUT;
+      while (Date.now() < deadline) {
+        abortIfNeeded(signal);
+        if (!canContinue()) throw new DOMException('已取消操作。', 'AbortError');
+        const ready = await videoDeploymentStatus(revision, user, signal, Math.min(10000, deadline - Date.now()));
+        if (!canContinue()) throw new DOMException('已取消操作。', 'AbortError');
+        if (ready) return;
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        statusText('影片已上傳，正在等待素材部署完成；原有首頁仍維持不變…');
+        await pauseBeforeStatusCheck(Math.min(DEPLOYMENT_POLL_INTERVAL, remaining), signal);
+      }
+      throw new Error('影片已上傳，但部署尚未完成。請稍後再按「儲存套用」重試，不會重複上傳。');
     }
 
     async function saveAppearance() {
       if (!editing || busy || validating || !loaded || !authorized()) return;
       const version = ++operationVersion;
       const user = window.auth.currentUser;
-      const canContinue = () => version === operationVersion && editing && authorized() && window.auth.currentUser?.uid === user.uid;
+      const controller = new AbortController();
+      requestController = controller;
+      const canContinue = () => version === operationVersion && editing && !controller.signal.aborted && authorized() && window.auth.currentUser?.uid === user.uid;
       busy = true;
-      // 上傳可能有數秒的網路延遲。不可在上傳進行時按取消而以為已撤銷 GitHub 提交。
-      committing = true;
-      let committedVideo = false;
+      // Immutable assets do not replace the public video until settings are committed.
+      committing = false;
       statusText(pendingFile ? '正在把影片上傳至 GitHub…' : (draft.enabled ? '正在確認背景影片…' : '正在儲存設定…'));
       updateControls();
       try {
         const next = { ...draft };
         if (pendingFile) {
-          await uploadVideoToGitHub(pendingFile, user);
-          committedVideo = true;
-          if (!canContinue()) return;
-          next.videoUrl = VIDEO_PATH + '?v=' + Date.now();
-          next.storagePath = '';
-          next.enabled = true;
-          statusText('GitHub 已接收影片，正在儲存首頁設定…');
-        } else if (next.enabled) {
-          // 無選新檔時，仍需確認原本影片確實已部署。
-          const result = await fetch(VIDEO_PATH + '?check=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
-          if (!canContinue()) return;
-          if (!result.ok || !(result.headers.get('content-type') || '').toLowerCase().startsWith('video/mp4')) {
-            throw new Error('目前沒有可播放的 GitHub 影片。請先選擇 MP4 並儲存上傳。');
+          const file = pendingFile;
+          const selection = selectionVersion;
+          let revision = pendingRevision;
+          if (!revision || revision.file !== file || revision.selection !== selection) {
+            const uploaded = await uploadVideoToGitHub(file, user, controller.signal);
+            if (!canContinue()) return;
+            revision = { ...uploaded, file, selection };
+            pendingRevision = revision;
           }
-          next.videoUrl = VIDEO_PATH + '?v=' + Date.now();
-          next.storagePath = '';
+          statusText('影片已上傳，正在確認素材部署狀態…');
+          await waitForDeployment(revision, user, controller.signal, canContinue);
+          if (!canContinue()) return;
+          next.videoUrl = revision.videoUrl;
+          next.storagePath = revision.storagePath;
+        } else if (next.enabled) {
+          if (VIDEO_STORAGE_PATH.test(next.storagePath) && videoLocationIsValid(next.videoUrl, next.storagePath)) {
+            const ready = await videoDeploymentStatus(next, user, controller.signal);
+            if (!ready) throw new Error('目前影片尚未部署完成，請稍後重試；原有首頁設定未變更。');
+          } else {
+            // Legacy videos remain available even before the assets service is configured.
+            const result = await fetchWithTimeout(VIDEO_PATH + '?check=' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: controller.signal });
+            if (!canContinue()) return;
+            if (!result.ok || !(result.headers.get('content-type') || '').toLowerCase().startsWith('video/mp4')) {
+              throw new Error('目前沒有可播放的 GitHub 影片。請先選擇 MP4 並儲存上傳。');
+            }
+            next.videoUrl = next.videoUrl || VIDEO_PATH + '?v=' + Date.now();
+            next.storagePath = '';
+          }
         }
         if (!canContinue()) return;
+        committing = true;
         statusText('正在儲存設定…');
+        updateControls();
         await settingsRef.set({
           enabled: next.enabled,
           videoUrl: next.videoUrl,
@@ -372,15 +500,10 @@
       } catch (error) {
         if (version === operationVersion && editing) {
           const message = String(error?.message || '儲存未完成，請稍後重試。');
-          if (committedVideo) {
-            statusText('影片已上傳 GitHub，但首頁設定儲存失敗；部署後可能取代舊影片。請確認權限並重新儲存。', true);
-            // 上傳已成功，重新按儲存時不要再次提交同一影片。
-            clearPreviewFile();
-            draft.videoUrl = VIDEO_PATH + '?v=' + Date.now();
-            draft.storagePath = '';
-            updateControls();
-          } else if (String(error?.code || '').includes('permission-denied')) {
+          if (String(error?.code || '').includes('permission-denied')) {
             statusText('儲存失敗：請確認 Firestore 管理員權限；原有設定未變更。', true);
+          } else if (pendingRevision && pendingRevision.file === pendingFile && pendingRevision.selection === selectionVersion) {
+            statusText(message + ' 影片版本已保留，可再次儲存；原有首頁設定未變更。', true);
           } else statusText(message, true);
         }
       } finally {
@@ -389,6 +512,7 @@
           committing = false;
           updateControls();
         }
+        if (requestController === controller) requestController = null;
       }
     }
 
@@ -446,9 +570,22 @@
       loadTimedOut = true;
       if (editing) statusText('讀取設定逾時，請重新整理後再編輯。原有首頁仍可使用。', true);
     }, 15000);
-    settingsRef.get({ source: 'server' }).then(snapshot => {
+    // Resolve the trusted origin before normalizing remote URLs. A slow config response
+    // must not silently turn a valid saved assets revision into an empty setting.
+    Promise.all([settingsRef.get({ source: 'server' }), loadVideoConfiguration()]).then(([snapshot]) => {
       clearTimeout(loadTimer);
-      saved = normalize(snapshot.exists ? snapshot.data() : null);
+      const raw = snapshot.exists ? snapshot.data() : null;
+      if (raw && (raw.videoUrl || raw.storagePath) &&
+          (typeof raw.videoUrl !== 'string' || typeof raw.storagePath !== 'string' || !videoLocationIsValid(raw.videoUrl, raw.storagePath))) {
+        // An unavailable trusted-origin config is not proof that a published revision
+        // is empty. Keep writes disabled instead of overwriting it with defaults.
+        loaded = false;
+        settingsLoadError = '目前的影片設定尚未完整讀取，請稍後重新整理再編輯；原有首頁設定未變更。';
+        if (editing) { statusText(settingsLoadError, true); updateControls(); }
+        return;
+      }
+      settingsLoadError = '';
+      saved = normalize(raw);
       loaded = true;
       if (editing) {
         if (!dirty) {
@@ -460,10 +597,12 @@
       } else applyAppearance(saved);
     }).catch(() => {
       clearTimeout(loadTimer);
-      if (editing) statusText('無法讀取目前設定，請重新整理後再試；原有首頁仍可使用。', true);
+      settingsLoadError = '無法讀取目前設定，請重新整理後再試；原有首頁仍可使用。';
+      if (editing) statusText(settingsLoadError, true);
     });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
 })();
+

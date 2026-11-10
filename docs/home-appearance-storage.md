@@ -1,21 +1,35 @@
-# YA 首頁背景影片：後台直接上傳 GitHub
+# COCYA 首頁影片：獨立素材 repository
 
-**介面完全不變**。管理員在首頁「首頁風格調整」選 MP4 → 本機預覽 → 按「儲存套用」，即由 Cloudflare Pages Worker 安全上傳至 `CLC-Darren/clc-ya-portal` 的 `main` 分支根目錄 `home-background.mp4`。已存在的影片直接覆寫同一路徑，不會多出另一個檔案；舊版本仍保存在 Git 歷史中。Cloudflare Pages 從 GitHub 收到 commit 後自動部署，訪客重新載入即可播放新版。
+首頁編輯圖示、預覽、遮罩、取消、儲存及既有 layout 維持原樣。影片只寫入 `CLC-Darren/clc-assets/main`，Firebase 登入與 Firestore `system_config/home_appearance` 繼續沿用。
 
-## 第一次使用：需要完成兩項設定
+新影片使用 `videos/<UUID>.mp4`，部署就緒後才更新首頁設定。現有影片直接使用素材 repo 的 **`videos/home-background.mp4`**，不改檔名，也不需要再上傳一次。
 
-1. **建立 GitHub fine-grained Personal Access Token**：到 https://github.com/settings/personal-access-tokens/new ，Repository access 選 **Only select repositories**，只勾選 `CLC-Darren/clc-ya-portal`，Repository permissions 的 **Contents** 選 **Read and write**，其他權限保持預設。建議設定有效期限，屆時需要更新權杖。
-2. **將 Token 加入 Cloudflare Pages 的加密 Secret**：開啟 https://dash.cloudflare.com/ → Workers & Pages → YA 專案（對應 `clc-ya-portal.pages.dev`）→ Settings → Variables and Secrets → Add。名稱必須是 `GITHUB_VIDEO_TOKEN`，類型選 **Secret / Encrypt**，值貼上剛生成的 Token。存檔後確認此 Secret 已套用至 **Production**；必要時重新部署。**Token 不要加入 `header.js`、GitHub 程式碼或任何公開檔案，也不要貼在對話中。**
+## 手動設定
 
-接著把更新包內的檔案按原路徑覆蓋上傳 GitHub。新影片在網站後台選檔並儲存，不需再次進 GitHub 操作。預計需等 Cloudflare 部署完成後，新訪客／重新整理頁面才會播放新影片。
+1. 在 Cloudflare 建立或連接獨立 Pages 專案，來源選 **`CLC-Darren/clc-assets`、`main` 分支**。Framework 選 None、Build command 填 `exit 0`、Build output directory 選根目錄 `.`。讓 Cloudflare GitHub 應用程式可以讀取此 repo。
+2. 在 GitHub 建立 fine-grained Token：Resource owner 選 `CLC-Darren`，Only select repositories **僅選 `clc-assets`**，Contents 設為 Read and write，其餘維持預設。在 **YA 主網站**的 Cloudflare Pages Production 環境，將此值存為加密 Secret **`GITHUB_ASSETS_TOKEN`**；不要沿用可寫入主 repo 的舊 Token。
+3. 從素材 Pages 專案取得**實際公開 origin**，填入 YA 主網站環境變數 **`HOME_VIDEO_ASSETS_ORIGIN`**。格式須為 `https://<實際專案名稱>.pages.dev`，不加路徑、query 或結尾 `/`；以實際建立的網址為準，不假定 `https://clc-assets.pages.dev` 已存在。測試分支需設定相同的 Preview 環境，變更後重新部署對應版本。
 
-## 設計與限制
+Token 不貼到聊天、不寫入 GitHub 或前端程式。素材 Pages 不需要放 Token。
 
-- 固定路徑：`/home-background.mp4`，大小 **0–10 MiB（不含 0）**、MP4、30 秒以內；前端檢查影片可播放，後端檢查大小及 MP4 檔頭。
-- GitHub 更新覆寫的是目前檔案，**Git 歷史仍保留舊版本**，不會真正永久清除過去的影片內容；只放可公開的首頁背景。
-- 由 Firebase ID Token + Firestore `admin_users` 驗證已驗證 Email 的 Admin（兩位 bootstrap 管理員亦適用），Viewer、已停用管理員與未登入者均不得上傳。
-- 只有 Worker 知道 GitHub Token；不開放前端直接寫入 GitHub。新影片上傳成功後才寫 Firestore 的 `system_config/home_appearance`。
-- GitHub commit 完成不代表 Cloudflare 已部署：新影片可能需要片刻才更新。在部署完成前，舊影片可能繼續播放，首次上傳可能暫時顯示原背景。
-- **重要限制**：因覆寫相同公開檔案，如果 GitHub 上傳成功、但 Firestore 設定寫入失敗，部署後仍可能換成新影片。網站會提示此情況，請重新儲存設定；這是採用固定檔名與最少改動方案的限制。
-- 本次未更改 Firebase Storage、Firestore Rules、CSS、其他後台頁面或歌詞搜尋。
-- Cloudflare Workers Free 每次請求有 CPU 配額；本實作由瀏覽器轉 Base64、Worker 以串流代理至 GitHub，避免伺服器端大型編碼，但仍需在真實 Pages 環境測試。若遇到 CPU 限制須再調整架構，不能保證所有 10 MiB 影片都會成功。
+## 部署與清理順序
+
+1. 先確認素材 Pages 的 `/videos/home-background.mp4` 可讀取，MP4 MIME、Range 與原影片雜湊一致。
+2. 完成 YA Pages 的新 Secret、實際 origin 及測試分支部署，再測試管理員上傳。Worker 僅接受原有 Admin／Superuser 與同源請求，不接受使用者指定 repo、分支或任意來源。
+3. 新 UUID 影片確實可播放後，前端才寫入 Firestore；上傳、部署或儲存失敗維持原公開設定，重試沿用已上傳版本。
+4. 原 Firestore URL `/home-background.mp4` 保持相容。Worker 只從素材站的固定 `/videos/home-background.mp4` 串流，不轉送 Authorization；素材未就緒時仍退回主 repo 舊片。
+5. 確認 legacy 代理及新影片上傳都正常後，才刪主 repo 目前分支的舊影片、移除舊 `GITHUB_VIDEO_TOKEN` Secret，並在 GitHub 撤銷先前授權主 repo 的舊 PAT。保留 Git 歷史，不撤銷新 Token 或其他專案共用憑證。
+
+前置設定與驗證完成前，不刪舊影片、不停用正式上傳、不撤銷舊 Token，也不提前切換公開設定。
+
+## 驗證
+
+- `node --test tests/home-video-assets.test.mjs`：23 項，包含管理員權限、固定素材 repo、拒用舊 Secret、Base64、10 MiB 邊界、素材檔頭與 legacy 代理。
+- 既有 Chromium／Playwright 驗證含版型、WYSIWYG、實際 MP4 播放、部署門檻、重試、取消、權限撤銷及設定讀取失敗防誤寫；Auth／Firestore／上傳 API 使用模擬，不操作正式資料。
+- 真實 Cloudflare 配額、帳號權限、影片上傳與素材部署，需在上述手動設定完成後驗證。
+
+## 正式切換檢查
+
+素材站 `https://clc-assets.pages.dev/videos/home-background.mp4` 已確認與原影片相同。部署分支只檢查設定讀取與素材讀取；Preview 與 Production 共用現有 Firestore，正式站仍用舊網址驗證時，不在 Preview 儲存新背景。正式程式上線後，才從正式首頁登入管理員測試上傳與儲存。
+
+刪除主 repo 舊影片前，確認正式 `/home-background.mp4` 回應標頭為 `X-Home-Video-Source: assets`，再比對原影片雜湊。只有內容一致不能證明來源已搬移。
