@@ -6,7 +6,7 @@
 
 ## 手動設定
 
-1. 在 Cloudflare 建立或連接獨立 Pages 專案，來源選 **`CLC-Darren/clc-assets`、`main` 分支**。Framework 選 None、Build command 留空、Build output directory 選根目錄 `.`。讓 Cloudflare GitHub 應用程式可以讀取此 repo。
+1. 在 Cloudflare 建立或連接獨立 Pages 專案，來源選 **`CLC-Darren/clc-assets`、`main` 分支**。Framework 選 None、Build command 填 `exit 0`、Build output directory 選根目錄 `.`。讓 Cloudflare GitHub 應用程式可以讀取此 repo。
 2. 在 GitHub 建立 fine-grained Token：Resource owner 選 `CLC-Darren`，Only select repositories **僅選 `clc-assets`**，Contents 設為 Read and write，其餘維持預設。在 **YA 主網站**的 Cloudflare Pages Production 環境，將此值存為加密 Secret **`GITHUB_ASSETS_TOKEN`**；不要沿用可寫入主 repo 的舊 Token。
 3. 從素材 Pages 專案取得**實際公開 origin**，填入 YA 主網站環境變數 **`HOME_VIDEO_ASSETS_ORIGIN`**。格式須為 `https://<實際專案名稱>.pages.dev`，不加路徑、query 或結尾 `/`；以實際建立的網址為準，不假定 `https://clc-assets.pages.dev` 已存在。測試分支需設定相同的 Preview 環境，變更後重新部署對應版本。
 
@@ -27,3 +27,7 @@ Token 不貼到聊天、不寫入 GitHub 或前端程式。素材 Pages 不需�
 - `node --test tests/home-video-assets.test.mjs`：23 項，包含管理員權限、固定素材 repo、拒用舊 Secret、Base64、10 MiB 邊界、素材檔頭與 legacy 代理。
 - 既有 Chromium／Playwright 驗證含版型、WYSIWYG、實際 MP4 播放、部署門檻、重試、取消、權限撤銷及設定讀取失敗防誤寫；Auth／Firestore／上傳 API 使用模擬，不操作正式資料。
 - 真實 Cloudflare 配額、帳號權限、影片上傳與素材部署，需在上述手動設定完成後驗證。
+
+## 正式切換檢查
+
+素材站 `https://clc-assets.pages.dev/videos/home-background.mp4` 已確認與原影片相同。部署分支只檢查設定讀取與素材讀取；Preview 與 Production 共用現有 Firestore，正式站仍用舊網址驗證時，不在 Preview 儲存新背景。正式程式上線後，才從正式首頁登入管理員測試上傳與儲存。
