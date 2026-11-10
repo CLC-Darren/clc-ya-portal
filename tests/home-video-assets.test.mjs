@@ -5,7 +5,7 @@ import test from 'node:test';
 const source = await readFile(new URL('../_worker.js', import.meta.url), 'utf8');
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const site = 'https://clc-ya-portal.pages.dev';
-const assets = 'https://clc-ya-assets.pages.dev';
+const assets = 'https://clc-assets.pages.dev';
 const uuid = '6d34c9b3-81b4-4ae2-a2aa-27f87f098751';
 const sha = 'a'.repeat(40);
 const json = (data,status=200) => new Response(JSON.stringify(data), {status,headers:{'content-type':'application/json'}});
@@ -40,7 +40,7 @@ function mock(mode={}) {
       return json({fields});
     }
     if(address.startsWith('https://api.github.com/')) {
-      assert.match(address,/^https:\/\/api\.github\.com\/repos\/CLC-Darren\/clc-ya-assets\/contents\/videos\/[a-f0-9-]{36}\.mp4$/);
+      assert.match(address,/^https:\/\/api\.github\.com\/repos\/CLC-Darren\/clc-assets\/contents\/videos\/[a-f0-9-]{36}\.mp4$/);
       assert.equal(options.method,'PUT');
       assert.equal(options.headers.authorization,'Bearer new-assets-only-secret');
       assert.equal(options.redirect,'error');
@@ -121,7 +121,7 @@ await check('only new secret enables upload',async()=>{
   assert.equal(result.status,503);assert.equal(state.commits.length,0);
 });
 await check('strict Pages origin whitelist rejects URL bypasses',async()=>{
-  for(const origin of ['', 'http://clc-ya-assets.pages.dev', assets+'/', assets+':443',assets+'/path',assets+'?x=1',assets+'#x','https://preview.clc-ya-assets.pages.dev','https://u:p@clc-ya-assets.pages.dev','https://clc-ya-assets.pages.dev.evil.test',' '+assets,'https://-bad.pages.dev']) {
+  for(const origin of ['', 'http://clc-assets.pages.dev', assets+'/', assets+':443',assets+'/path',assets+'?x=1',assets+'#x','https://preview.clc-assets.pages.dev','https://u:p@clc-assets.pages.dev','https://clc-assets.pages.dev.evil.test',' '+assets,'https://-bad.pages.dev']) {
     const {data}=await config({HOME_VIDEO_ASSETS_ORIGIN:origin});assert.equal(data.assetsOrigin,'',origin);assert.equal(data.uploadConfigured,false,origin);
   }
 });
@@ -219,7 +219,7 @@ await check('status rejects bad versions, commits, arbitrary URLs and wrong meth
 await check('legacy bridge streams the fixed external file and ignores query',async()=>{
   const {result,bytes,state}=await bridge({}, {headers:{authorization:'Bearer must-not-leak',cookie:'session=must-not-leak'}});
   assert.equal(result.status,200);assert.deepEqual(bytes,mp4);assert.equal(result.headers.get('etag'),'"legacy-version"');assert.equal(state.local.length,0);
-  assert.equal(state.calls[0].url,assets+'/videos/legacy-home-background.mp4');assert.equal(state.calls[0].options.headers.authorization,undefined);assert.equal(state.calls[0].options.headers.cookie,undefined);
+  assert.equal(state.calls[0].url,assets+'/videos/home-background.mp4');assert.equal(state.calls[0].options.headers.authorization,undefined);assert.equal(state.calls[0].options.headers.cookie,undefined);
 });
 await check('legacy bridge preserves HEAD and Range / If-Range',async()=>{
   const head=await bridge({}, {method:'HEAD'});assert.equal(head.bytes.length,0);assert.equal(head.result.headers.get('content-length'),String(mp4.length));assert.equal(head.state.calls.at(-1).options.method,'HEAD');

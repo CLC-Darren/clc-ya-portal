@@ -317,7 +317,7 @@ async function adminStaticList(env, request) {
 // Base64 逐塊檢查後才轉送，避免對整支影片重新編碼或在記憶體中組裝大型 JSON。
 // ---------------------------------------------------------------------------
 const HOME_VIDEO_MAX_SIZE = 10 * 1024 * 1024;
-const HOME_VIDEO_REPO_API = 'https://api.github.com/repos/CLC-Darren/clc-ya-assets/contents/';
+const HOME_VIDEO_REPO_API = 'https://api.github.com/repos/CLC-Darren/clc-assets/contents/';
 const HOME_VIDEO_BRANCH = 'main';
 const HOME_VIDEO_MAX_BASE64 = Math.ceil(HOME_VIDEO_MAX_SIZE / 3) * 4;
 const HOME_VIDEO_UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -576,7 +576,7 @@ async function homeVideoReady(videoUrl) {
 
 async function legacyHomeVideo(request, env) {
   const assetsOrigin = homeVideoAssetsOrigin(env);
-  if (assetsOrigin && await homeVideoReady(assetsOrigin + '/videos/legacy-home-background.mp4')) {
+  if (assetsOrigin && await homeVideoReady(assetsOrigin + '/videos/home-background.mp4')) {
     try {
       const headers = { accept: 'video/mp4' };
       for (const name of ['range', 'if-range']) {
@@ -584,7 +584,7 @@ async function legacyHomeVideo(request, env) {
         if (value) headers[name] = value;
       }
       // 舊 Firestore URL 可維持原樣；query 不轉送，來源與路徑固定，絕不轉送登入或 GitHub 憑證。
-      const result = await fetch(assetsOrigin + '/videos/legacy-home-background.mp4', {
+      const result = await fetch(assetsOrigin + '/videos/home-background.mp4', {
         method: request.method, headers, redirect: 'manual', signal: AbortSignal.timeout(6000)
       });
       if (homeVideoResponseMetadata(result)) {
