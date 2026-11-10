@@ -87,7 +87,10 @@
       <!-- 方式二：網路串流或 YouTube 超連結 -->
       <label class="home-appearance-field">或輸入網路影片 / YouTube 網址
         <input type="url" data-home-url placeholder="支援 YouTube 連結或 MP4 網址" spellcheck="false">
-        <span class="home-appearance-hint">支援 YouTube 網址、直連 MP4、WebM 或 CDN 串流。</span>
+        <span class="home-appearance-hint">
+          支援 YouTube 網址、直連 MP4。
+          <button type="button" data-home-action="copy-url" style="background:none;border:none;padding:0;margin:0;color:#38bdf8;font:inherit;cursor:pointer;text-decoration:underline;" hidden>複製目前背景連結</button>
+        </span>
       </label>
 
       <p class="home-appearance-hint">MP4 最多 50 MB、30 秒。影片會靜音循環播放；建議使用 720p 的短片。</p>
@@ -110,6 +113,7 @@
     const opacityInput = panel.querySelector('[data-home-opacity]');
     const opacityValue = panel.querySelector('output');
     const filename = panel.querySelector('[data-home-filename]');
+    const copyBtn = panel.querySelector('[data-home-action="copy-url"]');
     const status = panel.querySelector('[data-home-status]');
     const saveButton = panel.querySelector('[data-home-action="save"]');
 
@@ -227,13 +231,25 @@
       opacityValue.value = opacityInput.value + '%';
       opacityValue.textContent = opacityInput.value + '%';
 
-      if (!pendingFile && draft.videoUrl && !draft.videoUrl.includes('clc-assets')) {
-        urlInput.value = draft.videoUrl;
+      const isAssetRepo = draft.videoUrl && draft.videoUrl.includes('clc-assets');
+      const isCustomUrl = draft.videoUrl && !isAssetRepo;
+
+      if (pendingFile) {
+        filename.textContent = pendingFile.name + '（儲存時自動上傳）';
+      } else if (isAssetRepo) {
+        filename.textContent = '目前設定：clc-assets/videos/ya';
+      } else {
+        filename.textContent = '尚未設定影片';
       }
 
-      filename.textContent = pendingFile
-        ? pendingFile.name + '（儲存時自動上傳）'
-        : (draft.videoUrl ? '目前設定：' + (parseYouTubeId(draft.videoUrl) ? 'YouTube 影片' : (draft.videoUrl.includes('clc-assets') ? 'clc-assets/videos/ya' : '自訂直連網址')) : '尚未設定影片');
+      // 控制複製按鈕顯示
+      if (isCustomUrl) {
+        copyBtn.hidden = false;
+        copyBtn.dataset.url = draft.videoUrl;
+      } else {
+        copyBtn.hidden = true;
+        copyBtn.removeAttribute('data-url');
+      }
 
       panel.querySelectorAll('input, [data-home-action="reset"]').forEach(el => { el.disabled = busy; });
       saveButton.disabled = busy || validating || !loaded || !authorized();
@@ -273,6 +289,11 @@
       panel.hidden = false;
       editButton.setAttribute('aria-expanded', 'true');
       statusText(loaded ? '調整會立即預覽，按「儲存套用」才會發布。' : '正在讀取目前設定…');
+
+      // 每次打開時輸入框保持清空乾淨
+      urlInput.value = '';
+      clearPreviewFile();
+
       updateControls();
       renderDraft();
       enabledInput.focus();
@@ -430,12 +451,15 @@
     urlInput.addEventListener('input', () => {
       const val = urlInput.value.trim();
       clearPreviewFile();
-      draft.videoUrl = val;
       if (val) {
+        draft.videoUrl = val;
         draft.enabled = true;
         enabledInput.checked = true;
+      } else {
+        draft.videoUrl = saved.videoUrl;
       }
       renderDraft();
+      updateControls();
     });
 
     editButton.addEventListener('click', () => { if (editing) closeEditor(); else openEditor(); });
@@ -451,7 +475,7 @@
       updateControls();
       renderDraft();
     });
-    panel.addEventListener('click', event => {
+    panel.addEventListener('click', async event => {
       const action = event.target.closest('[data-home-action]')?.dataset.homeAction;
       if (action === 'cancel' || action === 'close') closeEditor();
       if (action === 'save') saveAppearance();
@@ -461,6 +485,18 @@
         renderDraft();
         clearPreviewFile();
         updateControls();
+      }
+      if (action === 'copy-url') {
+        const link = copyBtn.dataset.url || '';
+        if (!link) return;
+        try {
+          await navigator.clipboard.writeText(link);
+          const original = copyBtn.textContent;
+          copyBtn.textContent = '已複製！';
+          setTimeout(() => { copyBtn.textContent = original; }, 2000);
+        } catch (_) {
+          statusText('複製失敗，請手動複製。', true);
+        }
       }
     });
     document.addEventListener('keydown', event => {
