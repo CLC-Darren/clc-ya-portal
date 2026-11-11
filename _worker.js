@@ -627,7 +627,7 @@ function prepareIndex(index) {
 }
 
 async function suggestSongs(q, env, request, sort = 'relevance') {
-  let index = await assetJson('/lyrics-db/index.json', env, request);
+  let index = STATIC_LIBRARY_RETIRED ? null : await assetJson('/lyrics-db/index.json', env, request);
   const fsIdx = await firestoreIndex(env, request);
   if (index?.schema_version !== 1 || !Array.isArray(index.songs)) {
     const catalog = await readCatalog(env, request);
@@ -689,7 +689,10 @@ async function suggestSongs(q, env, request, sort = 'relevance') {
     exact: x.score >= 995 }));
 }
 
+// 靜態 Word 歌詞庫已全部搬入 Firestore 並停用：即使舊部署或快取仍留有 catalog.json，也一律不讀取。
+const STATIC_LIBRARY_RETIRED = true;
 async function readCatalog(env, request) {
+  if (STATIC_LIBRARY_RETIRED) return null;
   const db = await assetJson('/lyrics-db/catalog.json', env, request);
   return db?.schema_version === 1 && Array.isArray(db.songs) ? db : null;
 }
@@ -866,7 +869,7 @@ export default {
 
     if (url.pathname === '/api/hymn-health') {
       const catalog = await readCatalog(env, request);
-      const idx = await assetJson('/lyrics-db/index.json', env, request);
+      const idx = STATIC_LIBRARY_RETIRED ? { songs: [] } : await assetJson('/lyrics-db/index.json', env, request);
       const py = await assetJson('/lyrics-db/pinyin-map.json', env, request);
       const fi = await firestoreIndex(env, request);
       return response({
