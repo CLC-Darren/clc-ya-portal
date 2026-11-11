@@ -1,0 +1,9 @@
+{
+  "name": "CLC YA",
+  "firebase": {
+    "apiKey": "AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA",
+    "authDomain": "clc-ya-portal.firebaseapp.com",
+    "projectId": "clc-ya-portal",
+    "appId": "1:503602694661:web:3cc621cd62a21c50556a6c"
+  }
+}
