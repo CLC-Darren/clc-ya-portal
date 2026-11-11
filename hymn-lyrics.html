@@ -299,8 +299,6 @@
           </h2>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="sourceBadge" class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">3 階優先順序</span>
-            <!-- 管理員：切換成「新增歌曲」表單（左側搜尋區換成表單，右側白紙清空後直接編輯） -->
-            <button id="btnAddSongMode" type="button" onclick="enterAddSongMode()" class="hidden h-7 px-2 rounded-lg bg-[#007E8A] hover:bg-[#006C77] text-white text-[11px] font-bold transition active:scale-95">＋ 新增歌曲</button>
             <!-- 歌詞雙頁面共用導航：選單由 header.js 注入，沿用原來齒輪按鈕的外觀與位置。 -->
             <button id="hymnAdminGear" type="button" onclick="toggleHymnPageMenu()" title="歌詞頁面選單（管理員）" aria-label="歌詞頁面選單（管理員）"
                     class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-[13px] transition active:scale-95">⚙️</button>
@@ -351,34 +349,34 @@
         <!-- V2：連結型來源（只能開啟外部網站搜尋，不會自動取得歌詞） -->
         <div id="linkSources" class="hidden text-xs rounded-xl p-2.5 border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] space-y-1.5"></div>
 
-        <div class="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs text-slate-500">
-          <span>詩歌編輯操作</span>
-          <button onclick="addNewCustomSong()" class="text-[#007E8A] dark:text-teal-300 font-bold hover:underline">+ 新增自訂歌曲</button>
+        <div id="addSongLinkRow" class="pt-2 border-t border-slate-100 dark:border-white/5 flex justify-end text-xs">
+          <button type="button" onclick="enterAddSongMode()" class="text-[#007E8A] dark:text-teal-300 font-bold hover:underline">找不到要的歌曲？自行新增＋</button>
         </div>
         </div>
 
         <!-- 管理員新增歌曲表單：填歌名會即時顯示在右側白紙，歌詞直接在白紙上編輯 -->
         <div id="addSongBody" class="hidden space-y-3">
-          <p class="text-xs text-slate-500 dark:text-slate-400">填好歌名等資料，歌詞直接在右側白紙上輸入與分段；只會新增，不會覆蓋既有版本，同名歌曲必須有不同的版本備註。</p>
+          <p class="add-admin-only text-xs text-slate-500 dark:text-slate-400">填好歌名等資料，歌詞直接在右側白紙上輸入與分段；只會新增，不會覆蓋既有版本，同名歌曲必須有不同的版本備註。</p>
+          <p class="add-user-only text-xs text-slate-500 dark:text-slate-400">輸入歌名，歌詞直接在右側白紙上輸入與分段，可照常排版、列印、下載 PDF 或做 PPT。<b>僅供這次使用，不會存進歌詞庫。</b></p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label class="text-xs font-bold">歌名
           <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
         </label>
-        <label class="text-xs font-bold">版本備註（同名時必填）
+        <label class="add-admin-only text-xs font-bold">版本備註（同名時必填）
           <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
         </label>
-        <label class="text-xs font-bold">分類
+        <label class="add-admin-only text-xs font-bold">分類
           <select id="quickSongCategory" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm">
             <option value="慢歌">慢歌</option><option value="快歌">快歌</option><option value="敬拜">敬拜</option><option value="英文歌">英文歌</option><option value="台語歌">台語歌</option><option value="其他">其他</option>
           </select>
         </label>
-        <label class="text-xs font-bold">英文歌名／別名（選填）
+        <label class="add-admin-only text-xs font-bold">英文歌名／別名（選填）
           <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
         </label>
       </div>
       <div class="flex flex-col gap-2 items-stretch">
-        <span id="quickSongSaveStatus" role="status" class="flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
-        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="w-full rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-3 text-white font-extrabold text-sm transition active:scale-[0.99]">＋新增目前歌詞至資料庫</button>
+        <span id="quickSongSaveStatus" role="status" class="add-admin-only flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
+        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="add-admin-only w-full rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-3 text-white font-extrabold text-sm transition active:scale-[0.99]">＋新增目前歌詞至資料庫</button>
         <button type="button" onclick="exitAddSongMode()" class="w-full rounded-xl border border-slate-300 dark:border-white/15 px-4 py-2 text-xs font-bold hover:bg-slate-500/10">← 返回搜尋</button>
       </div>
         </div>
@@ -1032,13 +1030,6 @@
       el.innerText = publicFacingText(msg);
     }
 
-    function addNewCustomSong() {
-      if (setlistFull()) { warnSetlistFull(); return; }
-      const name = prompt('請輸入詩歌歌名：', '新詩歌');
-      if (!name) return;
-      parseRawLyricsIntoSong(name, "Verse\n第一行歌詞\n第二行歌詞\n\nChorus\n副歌第一行\n副歌第二行");
-      renderAll();
-    }
 
     // =========================================================================
     // 所見即所得：白紙是唯一歌詞編輯區，不再與另一個文字框雙向同步。
@@ -2122,9 +2113,11 @@
     // ------------------------------------------------------------------ 管理員頁尾：只新增，不覆蓋，交易式寫入歌曲、歷史與搜尋索引。
     function updateQuickAdminVisibility() {
       const granted=!!(window.isAdmin && window.auth?.currentUser);
+      // 同一個入口：管理員看到可存入資料庫的完整表單，一般使用者／檢視者只有歌名（不存檔）。
+      document.querySelectorAll('.add-admin-only').forEach(el=>el.classList.toggle('hidden',!granted));
+      document.querySelectorAll('.add-user-only').forEach(el=>el.classList.toggle('hidden',granted));
       const inPpt=!document.getElementById('pptWorkspace')?.classList.contains('hidden');
-      document.getElementById('btnAddSongMode')?.classList.toggle('hidden',!granted || addSongMode || inPpt);
-      if(!granted && addSongMode) exitAddSongMode();
+      document.getElementById('addSongLinkRow')?.classList.toggle('hidden',inPpt);
     }
     // 新增歌曲模式：左側搜尋區換成新增表單、右側白紙清空成一段空白 Verse；列印／排版設定維持不變。
     let addSongMode=false;
@@ -2137,7 +2130,6 @@
       updateQuickAdminVisibility();
     }
     function enterAddSongMode(){
-      if(!window.isAdmin || !window.auth?.currentUser) return;
       if(!document.getElementById('pptWorkspace').classList.contains('hidden')) switchLyricsTab('print');
       if(isPaperEditorActive()) document.activeElement.blur();
       hideSuggestions();
