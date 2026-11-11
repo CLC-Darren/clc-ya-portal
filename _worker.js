@@ -888,6 +888,17 @@ export default {
       return response({ role, ...(await adminStaticList(env, request)) });
     }
 
+    // 一次性搬移：管理員取得完整靜態歌詞庫（含同名多版本及歌詞），在後台寫入 Firestore。
+    if (url.pathname === '/api/hymn-admin-export') {
+      if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
+      if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入', songs: [] }, 401);
+      const db = await readCatalog(env, request);
+      if (!db) return response({ available: false, songs: [] });
+      return response({ available: true, songs: db.songs.filter(x => x.active !== false && good(x.lyrics)).map(x => ({
+        id: x.id, title: x.title, aliases: Array.isArray(x.aliases) ? x.aliases : [], category: x.category || '',
+        lyrics: x.lyrics, preferred: x.preferred === true, priority: x.import_priority || 0, file: x.source_filename || '' })) });
+    }
+
     if (url.pathname === '/api/hymn-source-check') {
       if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
       if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入' }, 401);

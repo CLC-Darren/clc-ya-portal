@@ -90,6 +90,7 @@
     rows.forEach(r => { r.isEn = isEnglishTitle(r.title); r.len = titleLength(r.title); });
     rows.sort(defaultOrder);
     S.rows = rows;
+    $('btnMigrate').classList.toggle('hidden', !S.canEdit || !rows.some(r => r.kind === 'static'));
     const sel = $('fCategory'), cur = sel.value;
     sel.innerHTML = '<option value="">全部分類</option>' + FILTER_CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     sel.value = FILTER_CATS.includes(cur) ? cur : '';
@@ -694,6 +695,76 @@
   }
   function closeHistory() { $('historyModal').classList.add('hidden'); }
 
+  // ------------------------------------------------------------------ 一次性：靜態歌詞庫 → Firestore
+  // 沿用靜態歌曲原 ID（前台自動以資料庫版本取代，不會重複）。同名多份 Word：歌詞內容相同只留一份；
+  // 內容不同全部保留，主要版備註空白，其餘加「版本 2、版本 3…」。已在資料庫的歌與同名同備註的後台歌曲跳過。
+  const MIGRATE_CATEGORY = { '英文詩歌': '英文歌' };
+  function planStaticMigration(all) {
+    const groups = new Map();
+    for (const x of all) { const k = H.normKey(x.title); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    const fsVersions = [...S.fs.values()].map(d => ({ title: d.title, note: d.note || '' }));
+    const plan = { write: [], identical: 0, already: 0, conflict: [] };
+    for (const list of groups.values()) {
+      list.sort((a, b) => Number(b.preferred) - Number(a.preferred) || b.priority - a.priority);
+      const seen = new Set(); let n = 0;
+      for (const x of list) {
+        const key = H.normKey(x.lyrics);
+        if (seen.has(key)) { plan.identical++; continue; }
+        seen.add(key); n++;
+        if (S.fs.has(x.id)) { plan.already++; continue; }
+        const note = n === 1 ? '' : `版本 ${n}`;
+        if (fsVersions.some(v => sameVersion(v, { title: x.title, note }))) { plan.conflict.push(x.title + (note ? '｜' + note : '')); continue; }
+        const a = H.analyze(x.title, x.lyrics, { aliases: x.aliases });
+        plan.write.push({ id: x.id, title: x.title.trim().slice(0, 100), aliases: (x.aliases || []).slice(0, 20),
+          category: MIGRATE_CATEGORY[x.category] || x.category || '其他', note,
+          lyrics: a.normalized || x.lyrics, active: true, origin: 'custom' });
+      }
+    }
+    return plan;
+  }
+  async function migrateStatic() {
+    if (!S.canEdit || S.busy) return;
+    await guarded(async () => {
+      $('listStatus').textContent = '正在讀取完整靜態歌詞庫…';
+      const token = await window.auth.currentUser.getIdToken();
+      const res = await fetch('/api/hymn-admin-export', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+      if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('找不到 /api/hymn-admin-export，請確認新版 _worker.js 已部署。');
+      const data = await res.json();
+      if (!res.ok || !data.available) throw new Error(data.error || '靜態歌詞庫讀不到。');
+      await loadFs();
+      const plan = planStaticMigration(data.songs);
+      $('listStatus').textContent = '';
+      if (!plan.write.length) { alert(`沒有需要搬移的歌曲。（已在資料庫 ${plan.already}、內容重複略過 ${plan.identical}${plan.conflict.length ? '、同名同備註衝突 ' + plan.conflict.length : ''}）`); return; }
+      const versions = plan.write.filter(x => x.note).length;
+      if (!confirm(`將把靜態歌詞庫寫入資料庫：\n\n・新增 ${plan.write.length} 首（其中 ${versions} 首是同名不同內容的其他版本，備註「版本 2」等）\n・歌詞內容重複、不搬：${plan.identical} 份\n・已在資料庫、跳過：${plan.already} 首` +
+        (plan.conflict.length ? `\n・已有同名同備註的後台歌曲、跳過：${plan.conflict.length} 首（${plan.conflict.slice(0, 5).join('、')}${plan.conflict.length > 5 ? ' 等' : ''}）` : '') +
+        `\n\n沿用原歌曲 ID，前台搜尋結果不變。確定開始？`)) return;
+      const email = window.auth.currentUser.email, idxRef = window.db.collection('hymn_meta').doc('index');
+      let done = 0;
+      for (let i = 0; i < plan.write.length; i += 100) {
+        const chunk = plan.write.slice(i, i + 100);
+        await window.db.runTransaction(async tx => {
+          const idxSnap = await tx.get(idxRef);
+          const ids = new Set(chunk.map(d => d.id));
+          const songs = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => !ids.has(e.i));
+          for (const d of chunk) {
+            const ref = window.db.collection('hymn_songs').doc(d.id);
+            tx.set(ref, { title: d.title, aliases: d.aliases, category: d.category, note: d.note, lyrics: d.lyrics, active: true, origin: 'custom',
+              version: 1, createdAt: ts(), createdBy: email, updatedAt: ts(), updatedBy: email });
+            tx.set(ref.collection('revisions').doc(), { title: d.title, aliases: d.aliases, category: d.category, note: d.note, lyrics: d.lyrics,
+              active: true, action: 'migrate-static', version: 1, editedAt: ts(), editedBy: email });
+            songs.push(indexEntry(d));
+          }
+          tx.set(idxRef, { songs, rev: Math.max(Date.now(), Number(idxSnap.data()?.rev || 0) + 1), count: songs.length, updatedAt: ts(), updatedBy: email });
+        });
+        done += chunk.length;
+        $('listStatus').textContent = `已搬移 ${done}/${plan.write.length} 首…`;
+      }
+      await loadAll(); verifySync();
+      alert(`完成：已搬移 ${done} 首到資料庫。`);
+    }, '搬移靜態歌詞');
+  }
+
   async function rebuildIndex() {
     if (!S.canEdit || !confirm('從 Firestore 目前所有後台歌曲重新產生前台搜尋索引？（索引不一致時使用）')) return;
     await guarded(async () => {
@@ -799,7 +870,7 @@
   }
   function page(d) { S.f.page += d; renderList(); }
 
-  window.HymnAdmin = { showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
+  window.HymnAdmin = { migrateStatic, showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
 
   document.addEventListener('DOMContentLoaded', () => {
     initializeBulk();
