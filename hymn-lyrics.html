@@ -153,9 +153,9 @@
       font: 800 1em/1 system-ui, sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,.15); cursor: pointer; display: grid; place-items: center; }
     .sec-tools button:hover { border-color: #007E8A; color: #007E8A; }
     .sec-tools button.sec-del:hover { border-color: #e11d48; color: #e11d48; }
-    /* 空白段落：淡黃底＋虛線框＋「請新增歌詞」，填入歌詞後自動消失 */
-    .lyrics-section.sec-empty { background: rgba(242, 215, 92, 0.22); outline: 1.5px dashed #C9A93A; outline-offset: 2px; }
-    .lyrics-section.sec-empty .lyrics-block:empty::before { content: '請新增歌詞'; color: #9A873F; font-weight: 700; }
+    /* 空白段落：網站主色（藍綠）淡底＋虛線框＋小字「請新增歌詞」，填入歌詞後自動消失 */
+    .lyrics-section.sec-empty { background: rgba(127, 214, 223, 0.16); outline: 1.5px dashed #7fd6df; outline-offset: 2px; }
+    .lyrics-section.sec-empty .lyrics-block:empty::before { content: '＋ 請新增歌詞'; display: inline-block; font-size: 0.42em; line-height: 2.98; font-weight: 600; letter-spacing: 0.08em; color: #007E8A; opacity: 0.75; }
     @media (hover: none) { .lyrics-section.has-tools > .sec-tools { opacity: 1; pointer-events: auto; } }
 
     /* 可直接在畫面上點選編輯文字 */
