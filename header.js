@@ -3,6 +3,12 @@
  * 統一管理全站頂部導航、登入驗證、深淺主題、管理員下拉選單與登記時間全域設定
  */
 
+// 是否被嵌入在 iframe 內（跨網域存取 window.top 會丟例外，視為已嵌入）。
+window.CLC_EMBEDDED = (function () {
+  try { return window.self !== window.top; } catch (e) { return true; }
+})();
+if (window.CLC_EMBEDDED) document.documentElement.classList.add('clc-embedded');
+
 window.ADMIN_WHITELIST = [
   "darren710404@gmail.com",
   "darren.lin@twclc.org"
@@ -63,6 +69,13 @@ function getCurrentPageType() {
 function renderHeaderComponent() {
   const headerContainer = document.getElementById('clc-header') || document.querySelector('header');
   if (!headerContainer) return;
+
+  // 被嵌入 iframe（例如 SR 內嵌歌詞系統）時一律隱藏 header，
+  // 不依賴網址參數，因此在內嵌頁面內跳轉到歌詞管理等其他頁面也不會出現第二個 header。
+  if (window.CLC_EMBEDDED) {
+    headerContainer.style.setProperty('display', 'none', 'important');
+    headerContainer.setAttribute('aria-hidden', 'true');
+  }
 
   // 固化頂部 Header 的專屬固定樣式，徹底避免不同頁面 html font-size 造成的放大縮小
   if (!document.getElementById('clc-header-fixed-style')) {
