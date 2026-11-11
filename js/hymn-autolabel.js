@@ -4,6 +4,7 @@
  * - 有空行分段：依段落內容判斷；重複最多次的段落＝Chorus，第二次副歌之後才出現的新段落＝Bridge，
  *   每次都緊接在副歌前面的重複段落＝Pre-Chorus，其餘＝Verse。
  * - 沒有空行：先找重複出現的連續歌詞（≥2 行）當作副歌，其餘每 4 行左右切一段。
+ * 整首幾乎都是同一段重複的歌不標記。
  * 結果只是建議，管理員確認後才寫入；之後可在後台或歌詞頁再調整。
  */
 (function (root) {
@@ -108,6 +109,11 @@
     if (!blocks.length) return null;
     if (blocks.length === 1) blocks = segmentUnstructured(blocks[0]);
     const sections = autoLabel(blocks);
+    // 整首幾乎都是同一段重複（例如 A＋A、A＋短句＋A）：不標記，維持原樣。
+    const total = sections.reduce((n, x) => n + x.lines.length, 0);
+    const chorusLines = sections.filter(x => x.label === 'Chorus').reduce((n, x) => n + x.lines.length, 0);
+    const repeats = sections.filter(x => x.label === 'Chorus').length;
+    if (repeats >= 2 && chorusLines / total >= 0.8) return null;
     return { sections, lyrics: H.serialize(sections), summary: sections.map(s => `${s.label}(${s.lines.length})`).join(' → ') };
   }
 
