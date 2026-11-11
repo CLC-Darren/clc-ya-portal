@@ -678,7 +678,7 @@
       const snap = await window.db.collection('hymn_sources').get();
       const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order || 999) - (b.order || 999));
       S.removed = [];
-      if (rows.length) { S.sources = rows; $('sourceStatus').textContent = ''; }
+      if (rows.length) { S.sources = rows.map(r => ({ ...r, savedUrl: r.url })); $('sourceStatus').textContent = ''; }
       else { S.sources = DEFAULT_SOURCES.map(x => ({ ...x, unsaved: true })); $('sourceStatus').textContent = '尚未儲存過來源設定：歌詞頁目前使用內建預設（台灣聖經網 → 讚美之泉）。按「儲存」後才會存入 Firestore。'; }
       S.sourcesLoaded = true; renderSources();
     } catch (e) { $('sourceStatus').innerHTML = `<span class="text-rose-500">讀取失敗：${esc(friendly(e))}</span>`; }
@@ -718,6 +718,28 @@
     }
     S.busy = true; $('btnSaveSources').disabled = true;
     try {
+      // 新增或改過網址的連結型來源：先由伺服器實際測試；有問題就跳出提醒，由管理員決定是否仍要儲存。
+      const toCheck = S.sources.filter(s => !isAuto(s) && s.enabled !== false && s.url !== s.savedUrl);
+      if (toCheck.length) {
+        $('sourceStatus').textContent = `正在檢查 ${toCheck.length} 個來源能否連線…`;
+        const token = await window.auth.currentUser.getIdToken();
+        const results = await Promise.all(toCheck.map(async s => {
+          try {
+            const r = await fetch('/api/hymn-source-check?url=' + encodeURIComponent(s.url), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+            if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('檢查服務尚未部署');
+            return { s, ...(await r.json()) };
+          } catch (e) { return { s, reachable: false, message: '無法執行檢查：' + (e.message || e) }; }
+        }));
+        const bad = results.filter(r => !(r.reachable && r.foundTitle && r.hasQ));
+        const lines = results.map(r => `${bad.includes(r) ? '⚠️' : '✅'} ${r.s.name || '（未命名）'}：${r.message || r.error || '未知結果'}`);
+        if (bad.length) {
+          $('sourceStatus').innerHTML = '<span class="text-amber-600 dark:text-amber-400 font-bold">' + lines.map(esc).join('<br>') + '</span>';
+          if (!confirm('以下來源可能無法正常搜尋：\n\n' + lines.join('\n') +
+            '\n\n提醒：新增的來源都只會「開啟網頁讓你搜尋」，不會自動抓取歌詞。\n\n仍要儲存嗎？')) return;
+        } else {
+          alert('來源檢查通過：\n\n' + lines.join('\n') + '\n\n提醒：新增的來源只會「開啟網頁讓你搜尋」，不會自動抓取歌詞。');
+        }
+      }
       const email = window.auth.currentUser.email, batch = window.db.batch();
       S.sources.forEach((s, i) => batch.set(window.db.collection('hymn_sources').doc(s.id), {
         name: s.name.trim().slice(0, 40), url: s.url, enabled: s.enabled !== false, order: i + 2,

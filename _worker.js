@@ -806,6 +806,53 @@ async function sop(title) {
   return null;
 }
 
+
+// 後台「搜尋來源設定」儲存前檢查：用測試歌名實際開啟網址，回報能否連線、頁面是否找得到歌名。
+// 只供 admin 使用；只允許 https 公開網域（擋 IP、localhost、內部網域），每次轉址都重新檢查，限制時間與大小。
+const SOURCE_CHECK_SONG = '奇異恩典';
+function publicHttpsUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch (_) { return null; }
+  const h = u.hostname.toLowerCase();
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return null;
+  if (!h.includes('.') || h.startsWith('[') || /^[\d.]+$/.test(h) || /^[0-9a-f:]+$/.test(h)) return null;
+  if (/(^|\.)(localhost|local|internal|intranet|lan|home|corp|arpa)$/.test(h)) return null;
+  return u;
+}
+async function checkSourceUrl(raw) {
+  const hasQ = String(raw).includes('{q}');
+  const start = publicHttpsUrl(String(raw).split('{q}').join(encodeURIComponent(SOURCE_CHECK_SONG)));
+  if (!start) return { reachable: false, message: '網址必須是 https:// 的公開網站（不可用 IP、localhost 或內部網域）。' };
+  let url = start, res = null;
+  try {
+    for (let hop = 0; hop < 4; hop++) {
+      res = await fetch(url.href, { redirect: 'manual', signal: AbortSignal.timeout(8000),
+        headers: { 'User-Agent': 'Mozilla/5.0 (CLC hymn source check)', Accept: 'text/html,*/*' } });
+      if (res.status < 300 || res.status >= 400) break;
+      const next = publicHttpsUrl(new URL(res.headers.get('location') || '', url).href);
+      if (!next) return { reachable: false, message: '網站轉址到不允許的位址，無法檢查。' };
+      url = next; res = null;
+    }
+  } catch (e) {
+    return { reachable: false, message: /timeout|abort/i.test(String(e)) ? '網站超過 8 秒沒有回應。' : '無法連線到這個網站（網域錯誤或拒絕連線）。' };
+  }
+  if (!res) return { reachable: false, message: '網站轉址次數過多。' };
+  if (!res.ok) return { reachable: false, status: res.status, message: `網站回應 HTTP ${res.status}` + (res.status === 403 || res.status === 429 ? '（可能擋掉了伺服器自動存取）。' : '。') };
+  const type = res.headers.get('content-type') || '';
+  if (!/html|text|json|xml/i.test(type)) return { reachable: true, status: res.status, foundTitle: false, hasQ, message: `網站回傳的不是網頁（${type || '未知格式'}）。` };
+  const reader = res.body.getReader(); const chunks = []; let size = 0;
+  while (size < 1500000) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); size += value.length; }
+  try { reader.cancel(); } catch (_) {}
+  const buf = new Uint8Array(size); let at = 0;
+  for (const c of chunks) { buf.set(c, at); at += c.length; }
+  const body = new TextDecoder().decode(buf);
+  const foundTitle = norm(asText(body)).includes(norm(SOURCE_CHECK_SONG)) || body.includes(encodeURIComponent(SOURCE_CHECK_SONG));
+  return { reachable: true, status: res.status, foundTitle, hasQ, finalUrl: url.href,
+    message: !hasQ ? '網址沒有 {q}，歌詞頁無法帶入歌名搜尋。'
+      : foundTitle ? `可以連線，搜尋「${SOURCE_CHECK_SONG}」的頁面有出現歌名。`
+      : `可以連線，但搜尋「${SOURCE_CHECK_SONG}」的頁面找不到歌名（可能是網址格式不對，或網站用 JavaScript 載入結果）。` };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -839,6 +886,14 @@ export default {
       const role = await adminRole(request, env);
       if (!role) return response({ error: '需要管理員登入', songs: [] }, 401);
       return response({ role, ...(await adminStaticList(env, request)) });
+    }
+
+    if (url.pathname === '/api/hymn-source-check') {
+      if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
+      if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入' }, 401);
+      const target = url.searchParams.get('url') || '';
+      if (!target || target.length > 300) return response({ reachable: false, message: '網址不可空白或超過 300 字。' });
+      return response(await checkSourceUrl(target));
     }
 
     if (url.pathname === '/api/hymn-suggest') {
