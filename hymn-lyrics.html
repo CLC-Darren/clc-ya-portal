@@ -295,16 +295,19 @@
       <div class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm sm:text-base font-extrabold flex items-center space-x-1.5 text-slate-900 dark:text-white">
-            <span>🔍 歌詞搜尋抓取系統</span>
+            <span id="searchCardTitle">🔍 歌詞搜尋抓取系統</span>
           </h2>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="sourceBadge" class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">3 階優先順序</span>
+            <!-- 管理員：切換成「新增歌曲」表單（左側搜尋區換成表單，右側白紙清空後直接編輯） -->
+            <button id="btnAddSongMode" type="button" onclick="enterAddSongMode()" class="hidden h-7 px-2 rounded-lg bg-[#007E8A] hover:bg-[#006C77] text-white text-[11px] font-bold transition active:scale-95">＋ 新增歌曲</button>
             <!-- 歌詞雙頁面共用導航：選單由 header.js 注入，沿用原來齒輪按鈕的外觀與位置。 -->
             <button id="hymnAdminGear" type="button" onclick="toggleHymnPageMenu()" title="歌詞頁面選單（管理員）" aria-label="歌詞頁面選單（管理員）"
                     class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-[13px] transition active:scale-95">⚙️</button>
           </div>
         </div>
 
+        <div id="searchModeBody" class="space-y-3">
         <!-- 優先檢索順序指引 -->
         <div id="sourceOrderList" class="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-white/[0.03] p-2.5 rounded-xl border border-slate-200/60 dark:border-white/5">
           <div class="flex items-center justify-between gap-2">
@@ -351,6 +354,33 @@
         <div class="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs text-slate-500">
           <span>詩歌編輯操作</span>
           <button onclick="addNewCustomSong()" class="text-[#007E8A] dark:text-teal-300 font-bold hover:underline">+ 新增自訂歌曲</button>
+        </div>
+        </div>
+
+        <!-- 管理員新增歌曲表單：填歌名會即時顯示在右側白紙，歌詞直接在白紙上編輯 -->
+        <div id="addSongBody" class="hidden space-y-3">
+          <p class="text-xs text-slate-500 dark:text-slate-400">填好歌名等資料，歌詞直接在右側白紙上輸入與分段；只會新增，不會覆蓋既有版本，同名歌曲必須有不同的版本備註。</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <label class="text-xs font-bold">歌名
+          <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+        <label class="text-xs font-bold">版本備註（同名時必填）
+          <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+        <label class="text-xs font-bold">分類
+          <select id="quickSongCategory" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm">
+            <option value="慢歌">慢歌</option><option value="快歌">快歌</option><option value="敬拜">敬拜</option><option value="英文歌">英文歌</option><option value="台語歌">台語歌</option><option value="其他">其他</option>
+          </select>
+        </label>
+        <label class="text-xs font-bold">英文歌名／別名（選填）
+          <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+        </label>
+      </div>
+      <div class="flex flex-col gap-2 items-stretch">
+        <span id="quickSongSaveStatus" role="status" class="flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
+        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="w-full rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-3 text-white font-extrabold text-sm transition active:scale-[0.99]">＋新增目前歌詞至資料庫</button>
+        <button type="button" onclick="exitAddSongMode()" class="w-full rounded-xl border border-slate-300 dark:border-white/15 px-4 py-2 text-xs font-bold hover:bg-slate-500/10">← 返回搜尋</button>
+      </div>
         </div>
       
         <div class="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
@@ -422,36 +452,6 @@
             <span>📥 直接下載 PDF</span>
           </button>
         </div>
-  <!-- 只有已驗證 Admin 可見：列印控制欄下方快速新增歌曲，絕不覆蓋舊版。 -->
-  <section id="quickSongAdmin" class="hidden no-print w-full">
-    <div class="rounded-2xl bg-sky-50/70 dark:bg-[#18202A] border border-sky-200/80 dark:border-sky-300/15 p-4 shadow-sm space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-extrabold text-sm">🔒 管理員｜將目前編輯的歌詞新增至資料庫</h2>
-        <a href="admin-hymns.html" class="text-xs text-teal-600 dark:text-teal-300 hover:underline">開啟歌詞管理</a>
-      </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">只會新增歌曲，不會覆蓋既有版本。與管理後台相同：同名歌曲必須有不同的版本備註。</p>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <label class="text-xs font-bold">歌名
-          <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
-        </label>
-        <label class="text-xs font-bold">版本備註（同名時必填）
-          <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
-        </label>
-        <label class="text-xs font-bold">分類
-          <select id="quickSongCategory" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm">
-            <option value="慢歌">慢歌</option><option value="快歌">快歌</option><option value="敬拜">敬拜</option><option value="英文歌">英文歌</option><option value="台語歌">台語歌</option><option value="其他">其他</option>
-          </select>
-        </label>
-        <label class="text-xs font-bold">英文歌名／別名（選填）
-          <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
-        </label>
-      </div>
-      <div class="flex flex-col gap-2 items-stretch">
-        <span id="quickSongSaveStatus" role="status" class="flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
-        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="w-full rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-3 text-white font-extrabold text-sm transition active:scale-[0.99]">＋新增目前歌詞至資料庫</button>
-      </div>
-    </div>
-  </section>
 </div>
 <div id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden">
 <div id="pptControls" class="w-full lg:w-[410px] shrink-0 rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 space-y-4 no-print">
@@ -2118,11 +2118,36 @@
 
     // ------------------------------------------------------------------ 管理員頁尾：只新增，不覆蓋，交易式寫入歌曲、歷史與搜尋索引。
     function updateQuickAdminVisibility() {
-      const pane=document.getElementById('quickSongAdmin');
-      if(!pane)return;
       const granted=!!(window.isAdmin && window.auth?.currentUser);
-      pane.classList.toggle('hidden',!granted);
+      document.getElementById('btnAddSongMode')?.classList.toggle('hidden',!granted || addSongMode);
+      if(!granted && addSongMode) exitAddSongMode();
     }
+    // 新增歌曲模式：左側搜尋區換成新增表單、右側白紙清空成一段空白 Verse；列印／排版設定維持不變。
+    let addSongMode=false;
+    function setAddSongMode(on){
+      addSongMode=on;
+      document.getElementById('searchModeBody').classList.toggle('hidden',on);
+      document.getElementById('addSongBody').classList.toggle('hidden',!on);
+      document.getElementById('searchCardTitle').textContent=on?'➕ 新增歌曲':'🔍 歌詞搜尋抓取系統';
+      document.getElementById('sourceBadge')?.classList.toggle('hidden',on);
+      updateQuickAdminVisibility();
+    }
+    function enterAddSongMode(){
+      if(!window.isAdmin || !window.auth?.currentUser) return;
+      if(!document.getElementById('pptWorkspace').classList.contains('hidden')) switchLyricsTab('print');
+      if(isPaperEditorActive()) document.activeElement.blur();
+      hideSuggestions();
+      currentSong={ title:'', sections:[{ label:'Verse', lines:[''] }], _loaded:true };
+      setlistActive=-1;
+      resetLayoutDefaults();
+      for(const id of ['quickSongTitle','quickSongNote','quickSongAliases']) document.getElementById(id).value='';
+      document.getElementById('quickSongCategory').value='慢歌';
+      quickSongStatus('');
+      setAddSongMode(true);
+      renderAll(); renderSetlist();
+      const t=document.getElementById('quickSongTitle'); t.dataset.manual='1'; t.focus();
+    }
+    function exitAddSongMode(){ setAddSongMode(false); }
     window.addEventListener('clc-admin-changed',updateQuickAdminVisibility);
     function quickSongStatus(message,error=false){
       const el=document.getElementById('quickSongSaveStatus');
@@ -2202,6 +2227,7 @@
             count:songs.length,updatedAt:ts(),updatedBy:email});
         });
         quickSongStatus(`✅ 已新增「${title}」${note?'（'+note+'）':''}；搜尋索引同步完成。`);
+        currentSong._id=id; currentSong._basis=lyricsBasis(a.normalized); updateLayoutSaveUi();
         document.getElementById('quickSongSaveBtn').textContent='✅ 已儲存，可繼續新增';
       }catch(e){
         console.error('頁尾新增歌詞失敗',e);
@@ -2211,7 +2237,14 @@
 
     window.addEventListener('resize', () => { if (!isPaperEditorActive()) autoFitPreview(); if (!document.getElementById('pptWorkspace').classList.contains('hidden')) paintPptPage(); });
     document.addEventListener('DOMContentLoaded', () => {
-      document.getElementById('quickSongTitle')?.addEventListener('input',e=>{e.target.dataset.manual='1';});
+      document.getElementById('quickSongTitle')?.addEventListener('input',e=>{
+        e.target.dataset.manual='1';
+        if(!addSongMode) return;
+        // 新增模式：歌名即時顯示在白紙標題
+        const v=(window.HymnCore?.stripBrackets?window.HymnCore.stripBrackets(e.target.value):e.target.value).trim();
+        currentSong.title=v?`【${v}】`:'';
+        syncSongBadge(); renderPreview();
+      });
       renderAll();
       updateQuickAdminVisibility();
       initPptBackgroundUpload();
