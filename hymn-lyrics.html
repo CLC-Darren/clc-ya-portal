@@ -563,11 +563,9 @@
         </div>
         <div id="pptSlideVisual" class="w-full rounded-xl shadow-lg border border-slate-300/30" aria-label="投影片預覽"></div>
         <div class="flex items-center gap-2 justify-between">
-          <button type="button" onclick="movePptPage(-1)" id="pptPrev" class="rounded-lg border px-4 py-2 text-xs font-bold">上一頁</button>
           <button type="button" id="pptThumbLeft" onclick="scrollPptThumbs(-1)" aria-label="向左捲動投影片縮圖" class="shrink-0 w-7 h-8 rounded-lg border text-sm font-bold disabled:opacity-30">‹</button>
           <div id="pptThumbs" class="flex gap-1 overflow-x-auto flex-1 max-w-full"></div>
           <button type="button" id="pptThumbRight" onclick="scrollPptThumbs(1)" aria-label="向右捲動投影片縮圖" class="shrink-0 w-7 h-8 rounded-lg border text-sm font-bold disabled:opacity-30">›</button>
-          <button type="button" onclick="movePptPage(1)" id="pptNext" class="rounded-lg border px-4 py-2 text-xs font-bold">下一頁</button>
         </div>
         <button type="button" onclick="downloadPptx()" id="btnDownloadPptx" class="w-full py-3 rounded-xl bg-[#007E8A] text-white font-extrabold shadow">📽️ 下載可編輯 PPTX</button>
         <p class="text-xs text-slate-500 dark:text-slate-400">背景會嵌入投影片，歌名與歌詞仍是 PowerPoint 可編輯的文字方塊。</p>
@@ -1938,8 +1936,7 @@
       if(slide.showTitle)document.getElementById('pptTitleMock').style.fontSize=plan.fontPt*scale+'px';
       panel.querySelectorAll('.ppt-lyric-row').forEach(el=>{el.style.fontSize=plan.fontPt*scale+'px';});
       info.textContent=`第 ${i+1} / ${plan.slides.length} 頁｜全份 ${plan.fontPt} pt、行距 ${plan.lineSpacing.toFixed(2)} 倍`;
-      document.getElementById('pptPrev').disabled=i===0;
-      document.getElementById('pptNext').disabled=i>=plan.slides.length-1;
+
       const thumbBg=pptState.mode==='light'?'#ffffff':'#0a0c10';
       const thumbImage=pptState.mode==='image'&&pptState.backgroundData?`background-image:url('${pptState.backgroundData}');background-size:cover;background-position:center;`:'';
       const strip = document.getElementById('pptThumbs'), oldScroll = strip.scrollLeft;
