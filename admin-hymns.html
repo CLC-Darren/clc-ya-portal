@@ -102,6 +102,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div id="songCount" class="text-xs text-slate-500 dark:text-slate-400"></div>
             <div class="flex gap-2">
+              <button id="btnAutoLabel" class="btn btn-ghost hidden" onclick="HymnAdmin.autoLabelPreview()" title="替沒有段落標記的歌曲建議 Verse／Chorus／Bridge">🏷️ 自動標記段落</button>
               <button id="btnDropVersions" class="btn btn-danger hidden" onclick="HymnAdmin.dropExtraVersions()" title="刪除搬移時產生的「版本 2、版本 3…」，每首只保留主要版本">🧹 刪除其他版本</button>
               <button id="btnMigrate" class="btn btn-ghost hidden" onclick="HymnAdmin.migrateStatic()" title="把靜態 Word 歌詞庫全部寫入資料庫，之後只用資料庫管理">📦 靜態歌詞搬進資料庫</button>
               <button id="btnRebuild" class="btn btn-ghost" onclick="HymnAdmin.rebuildIndex()" title="從 Firestore 歌曲重新產生前台搜尋索引">🛠️ 重建搜尋索引</button>
@@ -109,6 +110,19 @@
             </div>
           </div>
           <div id="listStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></div>
+          <!-- 段落自動標記：先預覽建議，勾選後才寫入 -->
+          <div id="autoLabelPanel" class="hidden mt-3 space-y-2 rounded-xl border border-teal-500/30 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <b id="autoLabelTitle" class="text-sm">段落自動標記建議</b>
+              <div class="flex gap-2">
+                <button type="button" class="btn btn-ghost" onclick="HymnAdmin.autoLabelToggleAll()">全選／全不選</button>
+                <button type="button" class="btn btn-ghost" onclick="HymnAdmin.autoLabelClose()">關閉</button>
+                <button type="button" id="autoLabelApply" class="btn btn-primary" onclick="HymnAdmin.autoLabelApply()">寫入勾選的歌曲</button>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">只列出目前沒有任何段落標記的歌。點歌名可展開看建議的分段；寫入後仍可在「編輯」或歌詞頁調整。</p>
+            <div id="autoLabelList" class="max-h-[60vh] overflow-y-auto space-y-1"></div>
+          </div>
         </div>
         <!-- V3：多個 Word 直接拖曳，檢查後才真正寫入 Firestore；不接收 ZIP -->
         <section id="bulkArea" class="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-brand-card p-3 space-y-2">
@@ -226,6 +240,7 @@
 
   <script src="header.js?v=20261111-no-theme-toggle"></script>
   <script src="js/hymn-core.js?v=20261108"></script>
-  <script src="js/hymn-admin.js?v=20261111-drop-versions"></script>
+  <script src="js/hymn-autolabel.js?v=20261111"></script>
+  <script src="js/hymn-admin.js?v=20261111-autolabel"></script>
 </body>
 </html>

@@ -903,6 +903,14 @@ export default {
         lyrics: x.lyrics, preferred: x.preferred === true, priority: x.import_priority || 0, file: x.source_filename || '' })) });
     }
 
+    // 段落自動標記建議（由原始 Word 空行分段算出，含歌詞，僅管理員可取得）。
+    if (url.pathname === '/api/hymn-admin-labels') {
+      if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
+      if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入', songs: {} }, 401);
+      const data = await assetJson('/lyrics-db/auto-labels.json', env, request);
+      return response({ songs: data?.songs || {} });
+    }
+
     if (url.pathname === '/api/hymn-source-check') {
       if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
       if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入' }, 401);

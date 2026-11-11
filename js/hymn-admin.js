@@ -93,6 +93,7 @@
     S.rows = rows;
     $('btnMigrate').classList.toggle('hidden', !S.canEdit || !rows.some(r => r.kind === 'static'));
     $('btnDropVersions').classList.toggle('hidden', !S.canEdit || !extraVersions().length);
+    $('btnAutoLabel').classList.toggle('hidden', !S.canEdit || !window.HymnAutoLabel);
     const sel = $('fCategory'), cur = sel.value;
     sel.innerHTML = '<option value="">全部分類</option>' + FILTER_CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     sel.value = FILTER_CATS.includes(cur) ? cur : '';
@@ -783,6 +784,102 @@
     }, '刪除其他版本');
   }
 
+  // ------------------------------------------------------------------ 段落自動標記
+  // 搬自 Word 的歌：用原始空行分段算好的建議（歌詞未再修改時才用）；其他歌：直接分析目前歌詞。
+  S.autoLabel = [];
+  async function autoLabelPreview() {
+    if (!S.canEdit || S.busy) return;
+    await guarded(async () => {
+      $('listStatus').textContent = '正在分析歌詞段落…';
+      await loadFs();
+      let pre = {};
+      try {
+        const token = await window.auth.currentUser.getIdToken();
+        const res = await fetch('/api/hymn-admin-labels', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+        if ((res.headers.get('content-type') || '').includes('json')) pre = (await res.json()).songs || {};
+      } catch (_) {}
+      const A = window.HymnAutoLabel, list = [];
+      for (const d of S.fs.values()) {
+        if (!d.lyrics || A.hasLabels(d.lyrics, d.title)) continue;
+        const p = pre[d.id];
+        let prop = null;
+        if (p && p.basis === A.basis(d.lyrics)) {
+          const secs = H.parseLyrics(p.lyrics, d.title).sections;
+          prop = { lyrics: p.lyrics, sections: secs, summary: secs.map(x => `${x.label}(${x.lines.length})`).join(' → '), from: 'Word 原始分段' };
+        } else {
+          const q = A.propose(d.lyrics, d.title);
+          if (q) prop = { ...q, from: '依歌詞重複判斷' };
+        }
+        if (prop && prop.sections.length) list.push({ id: d.id, title: d.title, note: d.note || '', on: true, ...prop });
+      }
+      list.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'));
+      S.autoLabel = list;
+      $('listStatus').textContent = '';
+      renderAutoLabel();
+      $('autoLabelPanel').classList.remove('hidden');
+      $('autoLabelPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, '分析段落');
+  }
+  function renderAutoLabel() {
+    const list = S.autoLabel, on = list.filter(x => x.on).length;
+    $('autoLabelTitle').textContent = `段落自動標記建議：${list.length} 首（已勾選 ${on}）`;
+    $('autoLabelApply').disabled = !on || S.busy;
+    $('autoLabelList').innerHTML = list.length ? list.map((x, i) => `
+      <details class="rounded-lg border border-slate-200 dark:border-white/10 px-2 py-1.5 text-xs">
+        <summary class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" data-al="${i}" ${x.on ? 'checked' : ''} onclick="event.stopPropagation()" class="accent-[#007E8A]">
+          <b class="min-w-0 truncate">${esc(x.title)}${x.note ? '｜' + esc(x.note) : ''}</b>
+          <span class="text-slate-500 truncate">${esc(x.summary)}</span>
+          <span class="ml-auto shrink-0 text-[10px] text-slate-400">${esc(x.from)}</span>
+        </summary>
+        <pre class="mt-2 whitespace-pre-wrap font-sans text-[12px] leading-relaxed">${esc(x.lyrics)}</pre>
+      </details>`).join('') : '<p class="text-xs text-slate-500">所有歌曲都已有段落標記。</p>';
+    $('autoLabelList').querySelectorAll('input[data-al]').forEach(el => el.addEventListener('change', () => {
+      S.autoLabel[Number(el.dataset.al)].on = el.checked; renderAutoLabel();
+    }));
+  }
+  function autoLabelToggleAll() {
+    const all = S.autoLabel.every(x => x.on);
+    S.autoLabel.forEach(x => { x.on = !all; }); renderAutoLabel();
+  }
+  function autoLabelClose() { $('autoLabelPanel').classList.add('hidden'); }
+  async function autoLabelApply() {
+    const picked = S.autoLabel.filter(x => x.on);
+    if (!picked.length || !S.canEdit || S.busy) return;
+    if (!confirm(`將替 ${picked.length} 首歌寫入段落標記（Verse／Chorus／Bridge）。\n只加上標記與分段，歌詞文字不變；修改紀錄會保留原版本。確定？`)) return;
+    await guarded(async () => {
+      const email = window.auth.currentUser.email, idxRef = window.db.collection('hymn_meta').doc('index');
+      let done = 0, skipped = 0;
+      for (let i = 0; i < picked.length; i += 100) {
+        const chunk = picked.slice(i, i + 100);
+        await window.db.runTransaction(async tx => {
+          const idxSnap = await tx.get(idxRef);
+          const snaps = await Promise.all(chunk.map(x => tx.get(window.db.collection('hymn_songs').doc(x.id))));
+          const songs = (idxSnap.exists && idxSnap.data().songs) || [];
+          snaps.forEach((snap, k) => {
+            const x = chunk[k], p = snap.exists ? snap.data() : null;
+            // 別人剛改過（已經有標記）就跳過，不覆蓋。
+            if (!p || window.HymnAutoLabel.hasLabels(p.lyrics, p.title)) { skipped++; return; }
+            const ref = snap.ref, version = (p.version || 0) + 1;
+            const doc = { ...p, lyrics: x.lyrics, version, updatedAt: ts(), updatedBy: email };
+            tx.set(ref, doc);
+            tx.set(ref.collection('revisions').doc(), { title: p.title, aliases: p.aliases || [], category: p.category || '', note: p.note || '',
+              lyrics: x.lyrics, active: p.active, action: 'auto-label', version, editedAt: ts(), editedBy: email });
+            const at = songs.findIndex(e => e.i === x.id);
+            const entry = indexEntry({ id: x.id, ...p, lyrics: x.lyrics });
+            if (at >= 0) songs[at] = entry; else songs.push(entry);
+            done++;
+          });
+          tx.set(idxRef, { songs, rev: Math.max(Date.now(), Number(idxSnap.data()?.rev || 0) + 1), count: songs.length, updatedAt: ts(), updatedBy: email });
+        });
+        $('listStatus').textContent = `已寫入 ${done}/${picked.length}…`;
+      }
+      autoLabelClose();
+      await loadAll(); verifySync();
+      alert(`完成：已替 ${done} 首加上段落標記${skipped ? `，${skipped} 首已有標記而略過` : ''}。`);
+    }, '寫入段落標記');
+  }
+
   async function rebuildIndex() {
     if (!S.canEdit || !confirm('從 Firestore 目前所有後台歌曲重新產生前台搜尋索引？（索引不一致時使用）')) return;
     await guarded(async () => {
@@ -888,7 +985,7 @@
   }
   function page(d) { S.f.page += d; renderList(); }
 
-  window.HymnAdmin = { migrateStatic, dropExtraVersions, showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
+  window.HymnAdmin = { migrateStatic, dropExtraVersions, autoLabelPreview, autoLabelToggleAll, autoLabelClose, autoLabelApply, showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
 
   document.addEventListener('DOMContentLoaded', () => {
     initializeBulk();
