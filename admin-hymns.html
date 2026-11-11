@@ -59,7 +59,7 @@
   <script>
     (function () {
       const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-      function savedTheme() { const v = localStorage.getItem('theme'); return v === 'light' || v === 'dark' ? v : null; }
+      function savedTheme() { const v = 'dark'; return v === 'light' || v === 'dark' ? v : null; }
       function applyTheme() { const c = savedTheme(); document.documentElement.classList.toggle('dark', c ? c === 'dark' : systemTheme.matches); }
       applyTheme();
       const onChange = () => { if (!savedTheme()) applyTheme(); };
@@ -224,7 +224,7 @@
     </div>
   </div>
 
-  <script src="header.js?v=20261111-embed-no-header"></script>
+  <script src="header.js?v=20261111-no-theme-toggle"></script>
   <script src="js/hymn-core.js?v=20261108"></script>
   <script src="js/hymn-admin.js?v=20261111-drop-versions"></script>
 </body>

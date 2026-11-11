@@ -219,12 +219,6 @@ function renderHeaderComponent() {
         <!-- 頁面專屬按鈕 -->
         ${pageActionButtons}
 
-        <!-- 深淺模式切換 -->
-        <button onclick="toggleTheme()" aria-label="切換深淺模式" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition">
-          <span class="dark:hidden">🌙</span>
-          <span class="hidden dark:inline">☀️</span>
-        </button>
-
       </div>
 
     </div>
@@ -504,17 +498,6 @@ document.addEventListener('click', function(e) {
   e.preventDefault();
   window.open(link.href, '_blank', 'noopener');
 });
-
-function toggleTheme() {
-  const html = document.documentElement;
-  if (html.classList.contains('dark')) {
-    html.classList.remove('dark');
-    localStorage.setItem('theme', 'light');
-  } else {
-    html.classList.add('dark');
-    localStorage.setItem('theme', 'dark');
-  }
-}
 
 function openGlobalSettings() {
   const dropdown = document.getElementById('adminDropdown');

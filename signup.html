@@ -54,7 +54,7 @@
     (function () {
       const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
       function savedTheme() {
-        const value = localStorage.getItem('theme');
+        const value = 'dark';
         return value === 'light' || value === 'dark' ? value : null;
       }
       function applyTheme() {
@@ -240,7 +240,7 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261109-header-responsive-hymn-fix"></script>
+  <script src="header.js?v=20261111-no-theme-toggle"></script>
 
   <script>
     let currentAdminEmail = "";
