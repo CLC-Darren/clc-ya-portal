@@ -10,7 +10,7 @@
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const H = window.HymnCore;
-  const CATS = ['快歌', '慢歌', '英文歌', '敬拜', '其他'];
+  const CATS = ['快歌', '慢歌', '英文歌', '台語歌', '敬拜', '其他'];
   const BUILTIN = { taiwanbible: '台灣聖經網', sop: '讚美之泉' };
   const DEFAULT_SOURCES = [
     { id: 'taiwanbible', name: '台灣聖經網', url: 'https://taiwanbible.com/web/lyrics/', enabled: true, parser: 'taiwanbible' },
@@ -102,7 +102,7 @@
   // ------------------------------------------------------------------ 清單
   // 預設排序：英文歌依 A→Z；中文歌依歌名字數少→多，字數相同再依筆畫。
   // 字數：中文一字算 1，英文一個單字算 1（中英混合時兩者相加），例如 Amazing Grace＝2 字。
-  const FILTER_CATS = ['快歌', '慢歌', '英文歌'];
+  const FILTER_CATS = ['快歌', '慢歌', '英文歌', '台語歌'];
   const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
   const isEnglishTitle = t => !CJK_RE.test(String(t || ''));
   const titleLength = t => {
