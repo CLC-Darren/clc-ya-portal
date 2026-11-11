@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-title" content="CLC YA | 社青小組長控台">
   <meta name="theme-color" content="#007E8A">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
-  <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
+  <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
   <!-- 中性分享模式：同一份歌詞頁，由 ?neutral=1 啟用；保留原站功能與 Firebase 初始化。 -->
   <script>
@@ -665,7 +665,7 @@
 
     async function fetchSuggestions(q) {
       const sort = document.getElementById('hymnSortSelect')?.value || 'relevance';
-      const data = await apiJson(`/api/hymn-suggest?q=${encodeURIComponent(q)}&sort=${encodeURIComponent(sort)}`, 8000);
+      const data = await apiJson(`api/hymn-suggest?q=${encodeURIComponent(q)}&sort=${encodeURIComponent(sort)}`, 8000);
       if (data.error) throw new Error(data.error);
       return Array.isArray(data.items) ? data.items : [];
     }
@@ -722,7 +722,7 @@
       const input = document.getElementById('hymnSearchInput');
       showProgress(`⏳ 正在載入：${item.title}${item.note ? '（' + item.note + '）' : ''}...`);
       try {
-        const data = await apiJson(`/api/hymn-search?source=1&id=${encodeURIComponent(item.id)}`, 15000);
+        const data = await apiJson(`api/hymn-search?source=1&id=${encodeURIComponent(item.id)}`, 15000);
         if (!data.found || typeof data.lyrics !== 'string' || !data.lyrics.trim()) {
           throw new Error('歌詞庫找不到這首歌的歌詞');
         }
@@ -782,7 +782,7 @@
         // 無論模糊建議索引是否可用，第一順位都必須直接查詢歌詞庫。
         // 英文歌名與別名也走相同邏輯，不再依賴 suggestions[0].exact。
         try {
-          const own = await apiJson(`/api/hymn-search?source=1&title=${encodeURIComponent(songTitle)}`, 15000);
+          const own = await apiJson(`api/hymn-search?source=1&title=${encodeURIComponent(songTitle)}`, 15000);
           if (own.found && typeof own.lyrics === 'string' && own.lyrics.trim()) {
             parseRawLyricsIntoSong(own.title || songTitle, own.lyrics);
             currentSong._id = own.id || null;
@@ -804,7 +804,7 @@
           const src = autoList[i];
           showProgress(`⏳ [${i + 2}/${autoList.length + 1}] 正在檢索：${src.name}...`);
           try {
-            const data = await apiJson(`/api/hymn-search?source=${src.workerSource}&title=${encodeURIComponent(songTitle)}`, 35000);
+            const data = await apiJson(`api/hymn-search?source=${src.workerSource}&title=${encodeURIComponent(songTitle)}`, 35000);
             if (data.found && typeof data.lyrics === 'string' && data.lyrics.trim().length > 20) {
               parseRawLyricsIntoSong(songTitle, data.lyrics);
               renderAll();
@@ -2200,7 +2200,7 @@
       try{
         // 靜態 Word 歌詞庫與 Firestore 索引都要檢查；缺任何一種來源時禁止新增。
         const token=await window.auth.currentUser.getIdToken();
-        const res=await fetch('/api/hymn-admin-list',{
+        const res=await fetch('api/hymn-admin-list',{
           headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
         if(!res.ok || !(res.headers.get('content-type')||'').includes('json'))
           throw new Error('無法核對原始歌詞庫，請稍後重試或改從歌詞管理後台新增。');

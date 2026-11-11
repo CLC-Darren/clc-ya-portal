@@ -383,7 +383,7 @@
     async function uploadVideoToGitHub(file, user) {
       const token = await user.getIdToken();
       const payload = await fileToBase64(file);
-      const res = await fetch('/api/home-video-upload', {
+      const res = await fetch('api/home-video-upload', {
         method: 'POST',
         headers: {
           'authorization': 'Bearer ' + token,

@@ -58,7 +58,7 @@
     S.staticSongs = []; S.staticOk = false; S.staticMsg = '';
     try {
       const token = await window.auth.currentUser.getIdToken();
-      const res = await fetch('/api/hymn-admin-list', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+      const res = await fetch('api/hymn-admin-list', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
       if (res.status === 404 || !(res.headers.get('content-type') || '').includes('json')) throw new Error('找不到 /api/hymn-admin-list：請確認已部署新版 _worker.js。');
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
@@ -166,7 +166,7 @@
   async function refreshHealth(expectCount) {
     const box = $('syncBox');
     try {
-      const res = await fetch('/api/hymn-health', { headers: { Accept: 'application/json' } });
+      const res = await fetch('api/hymn-health', { headers: { Accept: 'application/json' } });
       const h = await res.json();
       if (h.firestoreReady === undefined) { box.innerHTML = '<span class="text-amber-500 font-bold">⚠️ 前台 _worker.js 還是舊版，尚未讀取後台歌詞。</span> 請部署新版 _worker.js。'; return false; }
       const synced = h.firestoreReady && (expectCount === undefined || h.firestoreSongs === expectCount);
@@ -262,7 +262,7 @@
     });
   }
   async function fetchOriginalLyrics(id) {
-    const res = await fetch(`/api/hymn-search?source=1&id=${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
+    const res = await fetch(`api/hymn-search?source=1&id=${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
     if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('找不到歌詞搜尋後端（/api/hymn-search）。');
     const d = await res.json();
     if (!d.found || !d.lyrics) throw new Error('靜態歌詞庫讀不到這首歌的原始歌詞。');

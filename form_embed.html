@@ -11,8 +11,8 @@
   <meta name="apple-mobile-web-app-title" content="CLC YA">
   <meta name="theme-color" content="#007E8A">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="favicon.svg?v=ya-pwa-fix-20261103" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -130,7 +130,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(err => console.warn('SW 失敗', err));
+        navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW 失敗', err));
       });
     }
 
