@@ -327,9 +327,25 @@
                    class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
             <div id="hymnSuggest" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl text-left"></div>
           </div>
-          <button id="fetchSongBtn" onclick="searchAndFetchLyrics()" class="px-4 py-2 bg-[#007E8A] hover:bg-[#006C77] text-white rounded-xl text-xs sm:text-sm font-bold shadow transition active:scale-95 flex items-center shrink-0">
+          <button id="fetchSongBtn" onclick="fetchAllSongs()" class="px-4 py-2 bg-[#007E8A] hover:bg-[#006C77] text-white rounded-xl text-xs sm:text-sm font-bold shadow transition active:scale-95 flex items-center shrink-0">
             <span id="fetchBtnText">抓取</span>
           </button>
+        </div>
+
+        <!-- PPT 製作：第 2、3 首（只在 PPT 頁籤顯示；只用於投影片，不影響歌詞列印） -->
+        <div id="pptExtraSongs" class="hidden space-y-1.5">
+          <div class="relative">
+            <input type="text" id="pptExtraInput2" data-slot="2" autocomplete="off" placeholder="第 2 首歌名（可留空）"
+                   class="ppt-extra-input w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
+            <div id="pptExtraSuggest2" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl text-left"></div>
+          </div>
+          <div id="pptExtraStatus2" class="hidden text-[11px] rounded-lg px-2 py-1.5 flex items-center justify-between gap-2"></div>
+          <div class="relative">
+            <input type="text" id="pptExtraInput3" data-slot="3" autocomplete="off" placeholder="第 3 首歌名（可留空）"
+                   class="ppt-extra-input w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
+            <div id="pptExtraSuggest3" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl text-left"></div>
+          </div>
+          <div id="pptExtraStatus3" class="hidden text-[11px] rounded-lg px-2 py-1.5 flex items-center justify-between gap-2"></div>
         </div>
 
         <!-- V3：只影響搜尋建議排序，不觸碰 A4/A3/A2 排版邏輯。 -->
@@ -457,8 +473,17 @@
           <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="dark" checked onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 黑底白字（預設）</label>
           <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="light" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 白底黑字</label>
           <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="image" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 自行上傳背景</label>
+          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="preset" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 其他背景</label>
         </fieldset>
         <div id="pptImageOptions" class="hidden space-y-3">
+          <div id="pptPresetOptions" class="hidden space-y-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="pptPresetPrev" onclick="scrollPptPresets(-1)" aria-label="上一組背景" class="shrink-0 w-7 h-7 rounded-lg border border-slate-300 dark:border-white/15 font-bold disabled:opacity-30">‹</button>
+              <div id="pptPresetStrip" class="flex gap-2 overflow-x-auto flex-1 min-w-0 scroll-smooth py-0.5" style="scrollbar-width:none"></div>
+              <button type="button" id="pptPresetNext" onclick="scrollPptPresets(1)" aria-label="下一組背景" class="shrink-0 w-7 h-7 rounded-lg border border-slate-300 dark:border-white/15 font-bold disabled:opacity-30">›</button>
+            </div>
+            <p id="pptPresetStatus" class="text-xs text-slate-500">點選縮圖套用背景（可左右滑動）。</p>
+          </div>
           <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-3 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
           <input id="pptImageFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
           <p id="pptImageStatus" class="text-xs text-slate-500">圖片只用於本次輸出，不上傳伺服器。</p>
@@ -553,7 +578,7 @@
   <script src="js/hymn-core.js?v=20261108-v3"></script>
   <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
-  <script src="js/hymn-pptx.js?v=20261109-bracket-v6"></script>
+  <script src="js/hymn-pptx.js?v=20261111-multi-v7"></script>
 
   <script>
     // =========================================================================
@@ -813,7 +838,7 @@
         else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setSuggestActive((suggestActive - 1 + n) % n); }
         else if (e.key === 'Enter') {
           e.preventDefault();
-          if (suggestActive >= 0) pickSuggestion(suggestActive); else searchAndFetchLyrics();
+          if (suggestActive >= 0) pickSuggestion(suggestActive); else fetchAllSongs();
         }
         else if (e.key === 'Escape') hideSuggestions();
       });
@@ -908,12 +933,11 @@
       if (isPaperEditorActive()) document.activeElement.blur();
       const btn = document.getElementById('btnDownloadPptx');
       if (!window.HymnPptx) { setPptStatus('PPTX 模組尚未載入，請重新整理。'); return; }
-      if (pptState.mode === 'image' && !pptState.backgroundData) { setPptStatus('請先上傳背景圖片，或改選黑底／白底。'); return; }
+      if (pptState.mode === 'image' && !pptState.backgroundData) { setPptStatus(pptState.bgSource === 'preset' ? '請先點選一張背景，或改選黑底／白底。' : '請先上傳背景圖片，或改選黑底／白底。'); return; }
       const original = btn.innerHTML;
       btn.disabled = true; btn.innerHTML = '⏳ 正在產生 PPTX…';
       try {
-        const song = pptSongSnapshot();
-        const res = await window.HymnPptx.download(song, pptOptions());
+        const res = await window.HymnPptx.download(pptSongList(), pptOptions());
         setPptStatus(`✅ 已下載 ${res.fileName}（共 ${res.slides} 張）。`);
       } catch (err) {
         console.error('PPTX 匯出錯誤：', err);
@@ -1685,7 +1709,8 @@
     const pptState = {
       mode: 'dark', backgroundData: '', overlay: 0.12, autoFont: true, fontPt: 52, lineSpacing: 1.15,
       textColor: '#ffffff', titleColor: '#7fd6df', page: 0, imageBrightness: null,
-      plan: null
+      plan: null,
+      bgSource: 'upload', bgCache: { upload: null, preset: null }, presets: null, presetIndex: -1
     };
     function switchLyricsTab(which) {
       const isPpt = which === 'ppt';
@@ -1698,11 +1723,16 @@
       document.getElementById('pptPreview').classList.toggle('hidden', !isPpt);
       document.getElementById('tabPrint').setAttribute('aria-selected', String(!isPpt));
       document.getElementById('tabPpt').setAttribute('aria-selected', String(isPpt));
+      document.getElementById('pptExtraSongs').classList.toggle('hidden', !isPpt);
       if (isPpt) { pptState.page = 0; renderPptPreview(); }
       else requestAnimationFrame(autoFitPreview);
     }
     function pptSongSnapshot() {
       return { title: currentSong.title, sections: currentSong.sections.map(sec=>({ label:sec.label,lines:sec.lines.slice() })) };
+    }
+    function pptSongList() {
+      return [pptSongSnapshot(), ...[2, 3].map(n => pptExtraSongs[n]).filter(Boolean)
+        .map(x => ({ title: x.title, sections: x.sections.map(sec => ({ label: sec.label, lines: sec.lines.slice() })) }))];
     }
     function pptOptions() {
       return { mode: pptState.mode,
@@ -1713,8 +1743,19 @@
     }
     function setPptStatus(msg) { const el = document.getElementById('pptStatus'); if (el) el.textContent = msg; }
     function setPptTheme(value) {
-      pptState.mode = value;
-      document.getElementById('pptImageOptions').classList.toggle('hidden', value !== 'image');
+      const isBg = value === 'image' || value === 'preset';
+      pptState.mode = isBg ? 'image' : value; // 「其他背景」與「自行上傳」輸出方式相同，只是圖片來源不同
+      if (isBg) {
+        pptState.bgSource = value === 'preset' ? 'preset' : 'upload';
+        const cached = pptState.bgCache[pptState.bgSource];
+        pptState.backgroundData = cached ? cached.data : '';
+        pptState.imageBrightness = cached ? cached.brightness : null;
+      }
+      document.getElementById('pptImageOptions').classList.toggle('hidden', !isBg);
+      document.getElementById('pptPresetOptions').classList.toggle('hidden', value !== 'preset');
+      document.getElementById('pptImageDrop').classList.toggle('hidden', value !== 'image');
+      document.getElementById('pptImageStatus').classList.toggle('hidden', value !== 'image');
+      if (value === 'preset') initPptPresets();
       autoPptColors();
       renderPptPreview();
     }
@@ -1761,12 +1802,12 @@
     function setPptPage(index) { pptState.page = Number(index); paintPptPage(); }
     function renderPptPreview() {
       if (!window.HymnPptx) { setPptStatus('無法載入 PPTX 模組，請確認 js/hymn-pptx.js 已部署。'); return; }
-      const song = pptSongSnapshot();
-      const suggestion = window.HymnPptx.recommendFont(song);
+      const songs = pptSongList();
+      const suggestion = window.HymnPptx.recommendFontSet(songs);
       if (pptState.autoFont) pptState.fontPt = suggestion;
       document.getElementById('pptFontRange').value = Math.max(30, Math.min(80, pptState.fontPt));
       document.getElementById('pptFontLabel').textContent = pptState.fontPt+' pt'+(pptState.autoFont?'（自動）':'（手動）');
-      pptState.plan = window.HymnPptx.plan(song, pptOptions());
+      pptState.plan = window.HymnPptx.planSet(songs, pptOptions());
       pptState.page = Math.max(0,Math.min(pptState.page,pptState.plan.slides.length-1));
       paintPptPage();
     }
@@ -1787,7 +1828,7 @@
       const bgmask = pptState.mode==='image'&&pptState.backgroundData&&pptState.overlay>0
         ? `<div style="position:absolute;inset:0;background:${pptState.textColor.toLowerCase()==='#111111'?'white':'black'};opacity:${pptState.overlay};pointer-events:none"></div>` : '';
       const title = slide.showTitle
-        ? `<div id="pptTitleMock" class="ppt-text" style="color:${pptState.titleColor};top:${(0.60/7.5*100).toFixed(2)}%;">${escapeSongText(plan.title)}</div>` : '';
+        ? `<div id="pptTitleMock" class="ppt-text" style="color:${pptState.titleColor};top:${(0.60/7.5*100).toFixed(2)}%;">${escapeSongText(slide.title||plan.title)}</div>` : '';
       const rowStep = plan.fontPt * plan.lineSpacing / 72;
       const lines = slide.lines.map((line,idx) => `<div class="ppt-text ppt-lyric-row" style="color:${pptState.textColor};top:${((slide.y + idx*rowStep)/7.5*100).toFixed(3)}%;">${escapeSongText(line)}</div>`).join('');
       panel.innerHTML=bgmask+title+lines;
@@ -1801,7 +1842,7 @@
       const thumbBg=pptState.mode==='light'?'#ffffff':'#0a0c10';
       const thumbImage=pptState.mode==='image'&&pptState.backgroundData?`background-image:url('${pptState.backgroundData}');background-size:cover;background-position:center;`:'';
       document.getElementById('pptThumbs').innerHTML=plan.slides.map((s,j)=>
-        `<button type="button" onclick="setPptPage(${j})" aria-label="預覽第 ${j+1} 頁" class="shrink-0 rounded-lg border ${i===j?'border-teal-500 border-2':'border-slate-400/30'} p-0.5" title="第 ${j+1} 頁"><span style="width:78px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px;gap:3px;border-radius:3px;overflow:hidden;background:${thumbBg};${thumbImage}"><span style="font-size:6px;font-weight:bold;color:${pptState.titleColor};white-space:nowrap">${s.showTitle?escapeSongText(plan.title):''}</span><span style="font-size:6px;font-weight:800;color:${pptState.textColor};text-align:center;line-height:1.1;overflow:hidden">${escapeSongText((s.lines||[]).slice(0,3).join(' '))}</span></span><span class="block text-[10px] text-slate-500">${j+1}</span></button>`).join('');
+        `<button type="button" onclick="setPptPage(${j})" aria-label="預覽第 ${j+1} 頁" class="shrink-0 rounded-lg border ${i===j?'border-teal-500 border-2':'border-slate-400/30'} p-0.5" title="第 ${j+1} 頁"><span style="width:78px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px;gap:3px;border-radius:3px;overflow:hidden;background:${thumbBg};${thumbImage}"><span style="font-size:6px;font-weight:bold;color:${pptState.titleColor};white-space:nowrap">${s.showTitle?escapeSongText(s.title||plan.title):''}</span><span style="font-size:6px;font-weight:800;color:${pptState.textColor};text-align:center;line-height:1.1;overflow:hidden">${escapeSongText((s.lines||[]).slice(0,3).join(' '))}</span></span><span class="block text-[10px] text-slate-500">${j+1}</span></button>`).join('');
     }
     function initPptBackgroundUpload() {
       const drop=document.getElementById('pptImageDrop'), input=document.getElementById('pptImageFile');
@@ -1812,8 +1853,8 @@
       for(const name of ['dragleave','drop'])drop.addEventListener(name,e=>{e.preventDefault();drop.classList.remove('dragging');});
       drop.addEventListener('drop',e=>{if(e.dataTransfer?.files?.[0])setPptBackgroundImage(e.dataTransfer.files[0]);});
     }
-    async function setPptBackgroundImage(file) {
-      const status=document.getElementById('pptImageStatus');
+    async function setPptBackgroundImage(file, source='upload', label='') {
+      const status=document.getElementById(source==='preset'?'pptPresetStatus':'pptImageStatus');
       if(!/^image\/(png|jpeg|webp)$/.test(file.type)) {status.textContent='請選 JPG、PNG 或 WebP 背景。';return;}
       if(file.size>15*1024*1024){status.textContent='圖片不可超過 15 MB。';return;}
       const url=URL.createObjectURL(file);
@@ -1833,14 +1874,198 @@
         }
         pptState.imageBrightness=luminance/Math.max(1,n);
         pptState.backgroundData=canvas.toDataURL('image/jpeg',.89);
-        pptState.mode='image';
-        document.querySelector('input[name="pptTheme"][value="image"]').checked=true;
+        pptState.bgCache[source]={data:pptState.backgroundData,brightness:pptState.imageBrightness};
+        pptState.mode='image'; pptState.bgSource=source;
+        document.querySelector(`input[name="pptTheme"][value="${source==='preset'?'preset':'image'}"]`).checked=true;
         document.getElementById('pptImageOptions').classList.remove('hidden');
         autoPptColors();
-        status.textContent=`已載入：${file.name}（依 16:9 自動裁切，僅本次輸出）`;
+        status.textContent=source==='preset'?`已套用：${label}`:`已載入：${file.name}（依 16:9 自動裁切，僅本次輸出）`;
       }catch(e){status.textContent='背景讀取失敗，請改用其他圖片。';}
       finally{URL.revokeObjectURL(url);}
     }
+
+    // ====== PPT「其他背景」：ppt-backgrounds/index.json 列出的背景，縮圖可左右滑動／箭頭切換 ======
+    async function initPptPresets() {
+      const strip=document.getElementById('pptPresetStrip'), status=document.getElementById('pptPresetStatus');
+      if(!pptState.presets){
+        try{
+          const res=await fetch('ppt-backgrounds/index.json',{cache:'no-cache'});
+          if(!res.ok)throw new Error('HTTP '+res.status);
+          const list=await res.json();
+          pptState.presets=(Array.isArray(list)?list:[]).filter(x=>x&&typeof x.file==='string'&&/^[\w.-]+\.(jpe?g|png|webp)$/i.test(x.file));
+        }catch(e){ status.textContent='背景清單讀取失敗，請重新整理。'; return; }
+        strip.innerHTML=pptState.presets.map((x,i)=>
+          `<button type="button" data-i="${i}" onclick="applyPptPreset(${i})" title="${escapeSongText(x.name||x.file)}" class="ppt-preset shrink-0 rounded-lg border-2 border-transparent p-0.5"><img src="ppt-backgrounds/thumbs/${escapeSongText(x.file)}" alt="${escapeSongText(x.name||x.file)}" loading="lazy" style="width:96px;height:54px;object-fit:cover;border-radius:4px;display:block"></button>`).join('');
+        strip.addEventListener('scroll',updatePptPresetArrows,{passive:true});
+        window.addEventListener('resize',updatePptPresetArrows);
+      }
+      markPptPreset();
+      requestAnimationFrame(updatePptPresetArrows);
+      if(!pptState.bgCache.preset&&pptState.presets.length)applyPptPreset(0);
+    }
+    function markPptPreset(){
+      document.querySelectorAll('#pptPresetStrip .ppt-preset').forEach(el=>{
+        const on=Number(el.dataset.i)===pptState.presetIndex;
+        el.classList.toggle('border-teal-500',on); el.classList.toggle('border-transparent',!on);
+      });
+    }
+    function updatePptPresetArrows(){
+      const strip=document.getElementById('pptPresetStrip');
+      if(!strip)return;
+      const max=strip.scrollWidth-strip.clientWidth;
+      document.getElementById('pptPresetPrev').disabled=strip.scrollLeft<=2;
+      document.getElementById('pptPresetNext').disabled=strip.scrollLeft>=max-2;
+    }
+    function scrollPptPresets(dir){
+      const strip=document.getElementById('pptPresetStrip');
+      strip.scrollBy({left:dir*Math.max(100,strip.clientWidth*0.8),behavior:'smooth'});
+    }
+    async function applyPptPreset(i){
+      const item=pptState.presets?.[i], status=document.getElementById('pptPresetStatus');
+      if(!item)return;
+      status.textContent=`⏳ 載入背景：${item.name||item.file}…`;
+      try{
+        const res=await fetch('ppt-backgrounds/'+item.file);
+        if(!res.ok)throw new Error('HTTP '+res.status);
+        const blob=await res.blob();
+        const type=/^image\/(png|jpeg|webp)$/.test(blob.type)?blob.type:'image/jpeg';
+        pptState.presetIndex=i; markPptPreset();
+        await setPptBackgroundImage(new File([blob],item.file,{type}),'preset',item.name||item.file);
+      }catch(e){ status.textContent='背景載入失敗，請重試或改選其他背景。'; }
+    }
+
+    // ====== PPT 第 2、3 首：沿用第 1 首相同的搜尋順序，結果只存在投影片清單，不改目前編輯的歌曲 ======
+    const pptExtraSongs={2:null,3:null};
+    const extraSuggestItems={2:[],3:[]};
+    function parseLyricsToSong(title,text){
+      let t=String(title||'').trim(); if(!t.startsWith('【'))t=`【${t}】`;
+      const lines=String(text).replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim());
+      while(lines.length&&(!lines[0]||/^[【《〈<\[].*[】》〉>\]]$/.test(lines[0])))lines.shift();
+      const sections=[];let cur={label:'Verse',lines:[]};
+      lines.forEach(line=>{ if(!line)return; if(isSectionLabel(line)){ if(cur.lines.length)sections.push(cur); cur={label:line,lines:[]}; } else cur.lines.push(line); });
+      if(cur.lines.length)sections.push(cur);
+      if(!sections.length)sections.push({label:'Verse',lines:lines.filter(Boolean)});
+      return {title:t,sections};
+    }
+    function pptExtraPendingSlots(){
+      if(document.getElementById('pptExtraSongs').classList.contains('hidden'))return [];
+      return [2,3].filter(n=>document.getElementById('pptExtraInput'+n).value.trim());
+    }
+    function setExtraStatus(n,html,type){
+      const el=document.getElementById('pptExtraStatus'+n);
+      if(!html){el.classList.add('hidden');el.innerHTML='';return;}
+      el.className='text-[11px] rounded-lg px-2 py-1.5 flex items-center justify-between gap-2 border '+(
+        type==='emerald'?'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25':
+        type==='amber'?'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25':
+        type==='rose'?'bg-rose-500/10 text-rose-500 border-rose-500/25':
+        'bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20');
+      el.innerHTML=html;
+    }
+    function showExtraSong(n){
+      const x=pptExtraSongs[n];
+      if(!x){setExtraStatus(n,'');return;}
+      setExtraStatus(n,`<span class="min-w-0 truncate font-bold">✅ 第 ${n} 首：${escapeSongText(x.title)}</span><button type="button" onclick="removePptExtra(${n})" class="shrink-0 font-bold hover:underline">✕ 移除</button>`,'emerald');
+    }
+    function removePptExtra(n){
+      pptExtraSongs[n]=null; showExtraSong(n);
+      if(!document.getElementById('pptWorkspace').classList.contains('hidden'))renderPptPreview();
+    }
+    function setPptExtra(n,title,lyrics){
+      pptExtraSongs[n]=parseLyricsToSong(title,lyrics);
+      document.getElementById('pptExtraInput'+n).value='';
+      hideExtraSuggest(n); showExtraSong(n);
+      renderPptPreview();
+    }
+    function hideExtraSuggest(n){
+      const box=document.getElementById('pptExtraSuggest'+n);
+      box.classList.add('hidden');box.innerHTML='';extraSuggestItems[n]=[];
+    }
+    function renderExtraSuggest(n,items){
+      const box=document.getElementById('pptExtraSuggest'+n);
+      extraSuggestItems[n]=items;
+      if(!items.length){hideExtraSuggest(n);return;}
+      box.innerHTML=items.map((it,i)=>`
+        <button type="button" data-idx="${i}" class="suggest-item w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-teal-500/10 border-b border-slate-100 dark:border-white/5 last:border-0">
+          <span class="min-w-0">
+            <span class="block text-sm font-bold text-slate-900 dark:text-white truncate">${escapeSongText(it.title)}</span>
+            ${it.note?`<span class="block text-[11px] font-bold text-amber-600 dark:text-amber-300 truncate">版本：${escapeSongText(it.note)}</span>`:''}
+          </span>
+          <span class="shrink-0 text-[10px] text-slate-500">${it.charCount?Number(it.charCount)+'字':''}</span>
+        </button>`).join('');
+      box.classList.remove('hidden');
+    }
+    async function loadExtraLibrarySong(n,item){
+      setExtraStatus(n,`⏳ 正在載入：${escapeSongText(item.title)}…`);
+      try{
+        const data=await apiJson(`/api/hymn-search?source=1&id=${encodeURIComponent(item.id)}`,15000);
+        if(!data.found||typeof data.lyrics!=='string'||!data.lyrics.trim())throw new Error('歌詞庫找不到這首歌的歌詞');
+        setPptExtra(n,item.title,data.lyrics);
+      }catch(err){ setExtraStatus(n,escapeSongText('⚠️ '+(err.message||'載入失敗')),'rose'); }
+    }
+    async function fetchPptExtraSong(n){
+      const input=document.getElementById('pptExtraInput'+n);
+      const q=input.value.trim();
+      if(!q)return;
+      hideExtraSuggest(n);
+      setExtraStatus(n,`⏳ 第 ${n} 首：正在檢索「${escapeSongText(q)}」…`);
+      const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+      try{
+        let items=[];
+        try{items=await fetchSuggestions(q);}catch(err){ if(/找不到歌詞搜尋後端/.test(err.message||''))throw err; }
+        const exact=items.filter(it=>it.exact===true&&[it.title,it.matchedName].some(v=>norm(v)===norm(q)));
+        if(exact.length>1){ setExtraStatus(n,`第 ${n} 首找到 ${exact.length} 個同名版本，請點選：`,'amber'); renderExtraSuggest(n,exact); return; }
+        if(exact.length===1){ await loadExtraLibrarySong(n,exact[0]); return; }
+        try{
+          const own=await apiJson(`/api/hymn-search?source=1&title=${encodeURIComponent(q)}`,15000);
+          if(own.found&&typeof own.lyrics==='string'&&own.lyrics.trim()){ setPptExtra(n,own.title||q,own.lyrics); return; }
+        }catch(err){ if(/找不到歌詞搜尋後端/.test(err.message||''))throw err; }
+        const autoList=(await loadSearchSources()).filter(src=>src.auto);
+        for(const src of autoList){
+          setExtraStatus(n,`⏳ 第 ${n} 首：正在檢索 ${escapeSongText(src.name)}…`);
+          try{
+            const data=await apiJson(`/api/hymn-search?source=${src.workerSource}&title=${encodeURIComponent(q)}`,35000);
+            if(data.found&&typeof data.lyrics==='string'&&data.lyrics.trim().length>20){ setPptExtra(n,q,data.lyrics); return; }
+          }catch(err){ if(/找不到歌詞搜尋後端/.test(err.message||''))throw err; }
+        }
+        if(items.length){ setExtraStatus(n,`第 ${n} 首沒有歌名完全相同的歌詞，請點選相近歌名：`,'amber'); renderExtraSuggest(n,items); }
+        else setExtraStatus(n,escapeSongText(`⚠️ 第 ${n} 首「${q}」找不到可辨識的完整歌詞，請核對歌名。`),'amber');
+      }catch(err){ setExtraStatus(n,escapeSongText('⚠️ '+(err.message||'搜尋失敗')),'rose'); }
+    }
+    async function fetchAllSongs(){
+      const main=document.getElementById('hymnSearchInput').value.trim();
+      const extras=pptExtraPendingSlots();
+      if(main||!extras.length)await searchAndFetchLyrics();
+      for(const n of extras)await fetchPptExtraSong(n);
+    }
+    document.addEventListener('DOMContentLoaded',()=>{
+      [2,3].forEach(n=>{
+        const input=document.getElementById('pptExtraInput'+n), box=document.getElementById('pptExtraSuggest'+n);
+        let timer=null,seq=0,active=-1;
+        input.addEventListener('input',()=>{
+          clearTimeout(timer); active=-1;
+          const q=input.value.trim();
+          if(!q){hideExtraSuggest(n);return;}
+          const my=++seq;
+          timer=setTimeout(async()=>{
+            try{const items=await fetchSuggestions(q); if(my===seq)renderExtraSuggest(n,items);}catch(_){ if(my===seq)hideExtraSuggest(n); }
+          },200);
+        });
+        input.addEventListener('keydown',e=>{
+          const list=extraSuggestItems[n],len=list.length;
+          const mark=()=>box.querySelectorAll('.suggest-item').forEach((el,k)=>{el.classList.toggle('bg-teal-500/15',k===active);if(k===active)el.scrollIntoView({block:'nearest'});});
+          if(e.key==='ArrowDown'&&len){e.preventDefault();active=(active+1)%len;mark();}
+          else if(e.key==='ArrowUp'&&len){e.preventDefault();active=(active-1+len)%len;mark();}
+          else if(e.key==='Enter'){e.preventDefault(); if(active>=0&&list[active]){const it=list[active];hideExtraSuggest(n);loadExtraLibrarySong(n,it);} else fetchAllSongs();}
+          else if(e.key==='Escape')hideExtraSuggest(n);
+        });
+        box.addEventListener('click',e=>{
+          const el=e.target.closest('.suggest-item'); if(!el)return;
+          const it=extraSuggestItems[n][Number(el.dataset.idx)]; hideExtraSuggest(n);
+          if(it)loadExtraLibrarySong(n,it);
+        });
+        document.addEventListener('click',e=>{ if(!box.contains(e.target)&&e.target!==input)hideExtraSuggest(n); });
+      });
+    });
 
     // ------------------------------------------------------------------ 管理員頁尾：只新增，不覆蓋，交易式寫入歌曲、歷史與搜尋索引。
     function updateQuickAdminVisibility() {

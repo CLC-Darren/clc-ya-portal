@@ -2,6 +2,7 @@
  * CLC YA 歌詞投影片匯出 V5 — 保留 V4 API。
  * 16:9、第一頁【歌名】+歌詞、後續只有歌詞、全份同字級。
  * 自動字級以可用寬度為主；行距由 1.15 起可調，超出安全高度時自動分頁。
+ * V6：planSet() 可合併多首（全份同字級、每首首頁各自顯示歌名）。
  * 中文微軟正黑體、英文 Arial，以獨立文字 runs 匯出（可編輯）。
  */
 (function (root) {
@@ -114,6 +115,19 @@
     }
     return {title,baseTitle:unbox(song?.title),fontPt,lineSpacing,slides};
   }
+  // 多首合併（最多 3 首）：全份同字級，每首第一頁各自顯示【歌名】。只有 1 首時與 plan() 完全相同。
+  function recommendFontSet(songs){
+    const list=(songs||[]).filter(Boolean);
+    return list.length?Math.min(...list.map(recommendFont)):52;
+  }
+  function planSet(songs,opts={}){
+    const list=(Array.isArray(songs)?songs:[songs]).filter(Boolean);
+    if(list.length<=1)return plan(list[0],opts);
+    const fontPt=opts.autoFont===false?opts.fontPt:recommendFontSet(list);
+    const parts=list.map(song=>plan(song,{...opts,autoFont:false,fontPt}));
+    return {title:parts[0].title,baseTitle:parts.map(x=>x.baseTitle).filter(Boolean).join('＋'),
+      fontPt:parts[0].fontPt,lineSpacing:parts[0].lineSpacing,slides:parts.flatMap(x=>x.slides)};
+  }
   function textRuns(value,fontPt,color){
     const runs=[];let text='',font='';
     const flush=()=>{if(text){runs.push({text,options:{fontFace:font,fontSize:fontPt,bold:true,color,lang:font===LATIN_FONT?'en-US':'zh-TW'}});text='';}};
@@ -125,7 +139,7 @@
     flush();return runs;
   }
   function build(song,opts={},PptxGenJS){
-    const p=plan(song,opts);
+    const p=Array.isArray(song)?planSet(song,opts):plan(song,opts);
     if(!p.slides.length)throw new Error('目前沒有可輸出的歌詞。');
     const pptx=new PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.title=p.baseTitle||'歌詞';pptx.author='';pptx.subject='詩歌歌詞投影片';
     const mode=opts.mode||'dark';
@@ -140,7 +154,7 @@
         const mask=Math.min(.75,Math.max(0,Number(opts.overlay)||0));
         if(mask>0)slide.addShape(pptx.ShapeType.rect,{x:0,y:0,w:W,h:H,rectRadius:0,fill:{color:foreground==='111111'?'FFFFFF':'000000',transparency:Math.round((1-mask)*100)},line:{color:'000000',transparency:100}});
       }
-      if(s.showTitle)slide.addText(textRuns(p.title,p.fontPt,accent),{
+      if(s.showTitle)slide.addText(textRuns(s.title||p.title,p.fontPt,accent),{
         x:MARGIN_X,y:TOP,w:W-2*MARGIN_X,h:step,margin:0,fontFace:FONT,fontSize:p.fontPt,bold:true,color:accent,
         align:'center',valign:'top',fit:'none',wrap:false,lang:'zh-TW',breakLine:false
       });
@@ -159,7 +173,7 @@
     await result.pptx.writeFile({fileName:name});
     return {slides:result.plan.slides.length,fileName:name};
   }
-  const api={plan,build,download,recommendFont,wrapLine,fileNameOf,
+  const api={plan,planSet,build,download,recommendFont,recommendFontSet,wrapLine,fileNameOf,
     constants:{SLIDE_W:W,SLIDE_H:H,FONT,LATIN_FONT,MAX_PT:MAX_FONT,MIN_PT:MIN_FONT,MAX_LINES:4,DEFAULT_SPACING}};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.HymnPptx=api;
