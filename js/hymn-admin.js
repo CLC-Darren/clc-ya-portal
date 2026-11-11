@@ -732,7 +732,7 @@
     await guarded(async () => {
       $('listStatus').textContent = '正在讀取完整靜態歌詞庫…';
       const token = await window.auth.currentUser.getIdToken();
-      const res = await fetch('/api/hymn-admin-export', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+      const res = await fetch('api/hymn-admin-export', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
       if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('找不到 /api/hymn-admin-export，請確認新版 _worker.js 已部署。');
       const data = await res.json();
       if (!res.ok || !data.available) throw new Error(data.error || '靜態歌詞庫讀不到。');
@@ -797,7 +797,7 @@
       let pre = {};
       try {
         const token = await window.auth.currentUser.getIdToken();
-        const res = await fetch('/api/hymn-admin-labels', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+        const res = await fetch('api/hymn-admin-labels', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
         if ((res.headers.get('content-type') || '').includes('json')) pre = (await res.json()).songs || {};
       } catch (_) {}
       const A = window.HymnAutoLabel, list = [];
@@ -954,7 +954,7 @@
         const token = await window.auth.currentUser.getIdToken();
         const results = await Promise.all(toCheck.map(async s => {
           try {
-            const r = await fetch('/api/hymn-source-check?url=' + encodeURIComponent(s.url), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+            const r = await fetch('api/hymn-source-check?url=' + encodeURIComponent(s.url), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
             if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('檢查服務尚未部署');
             return { s, ...(await r.json()) };
           } catch (e) { return { s, reachable: false, message: '無法執行檢查：' + (e.message || e) }; }
