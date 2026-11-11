@@ -201,7 +201,7 @@ async function firestoreLyrics(entry, env, request) {
   const r = await fsDoc('hymn_songs/' + entry.id, env, request);
   if (r.status !== 200 || !r.data || r.data.active !== true || !good(r.data.lyrics)) return null;
   const song = { id: entry.id, title: r.data.title || entry.title, lyrics: r.data.lyrics };
-  if (fsState.lyrics.size > 300) fsState.lyrics.clear();
+  if (fsState.lyrics.size > 1000) fsState.lyrics.clear();
   fsState.lyrics.set(key, song);
   return song;
 }
@@ -271,7 +271,8 @@ async function adminRole(request, env) {
 
 async function adminStaticList(env, request) {
   const db = await readCatalog(env, request);
-  if (!db) return { songs: [], total: 0, available: false };
+  // 靜態歌詞庫已全部搬進 Firestore 並移除：回傳「可用但沒有靜態歌曲」，後台與快速新增只核對資料庫。
+  if (!db) return { songs: [], total: 0, available: true, retired: true };
   const best = new Map();
   const dupes = new Map();
   for (const song of db.songs) {
@@ -869,7 +870,7 @@ export default {
       const py = await assetJson('/lyrics-db/pinyin-map.json', env, request);
       const fi = await firestoreIndex(env, request);
       return response({
-        ok: !!catalog,
+        ok: !!catalog || (!!fi && !fsState.error),
         catalogCount: catalog?.songs?.length || 0,
         suggestionsReady: Array.isArray(idx?.songs),
         pinyinReady: !!py?.map,
@@ -877,8 +878,8 @@ export default {
         firestoreSongs: fi?.songs?.length || 0,
         firestoreActive: fi?.songs?.filter(x => x.active).length || 0,
         firestoreError: fsState.error || '',
-        message: catalog ? '教會歌詞庫已載入' : '歌詞庫尚未部署：請先執行 import-lyrics Actions'
-      }, catalog ? 200 : 503);
+        message: catalog ? '教會歌詞庫已載入' : (fi && !fsState.error ? '歌詞全部由資料庫提供' : '歌詞資料庫暫時無法讀取')
+      }, catalog || (fi && !fsState.error) ? 200 : 503);
     }
 
     if (url.pathname === '/api/hymn-admin-list') {
