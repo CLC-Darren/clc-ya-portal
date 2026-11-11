@@ -18,7 +18,7 @@
   ];
   const PAGE_SIZE = 40;
   const S = { entered: false, canEdit: false, staticSongs: [], staticOk: false, staticMsg: '', fs: new Map(), rows: [],
-    f: { q: '', cat: '', status: '', src: '', page: 0 }, ed: null, sources: [], removed: [], sourcesLoaded: false, busy: false, mode: 'text', bulk: [] };
+    f: { q: '', cat: '', status: '', len: '', page: 0 }, ed: null, sources: [], removed: [], sourcesLoaded: false, busy: false, mode: 'text', bulk: [] };
 
   const ts = () => firebase.firestore.FieldValue.serverTimestamp();
   const fmtTime = ms => ms ? new Date(ms).toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -87,22 +87,41 @@
       else rows.push({ key: st.id, id: st.id, kind: 'static', title: st.title, aliases: st.aliases || [], category: st.category || '', note: st.note || '', active: true, updatedAt: 0, updatedBy: '', version: 0, baseTitle: st.title, dupes: st.dupes });
     }
     for (const d of S.fs.values()) if (!used.has(d.id)) rows.push(fsToRow(d, d.origin === 'static-override' ? 'override' : 'custom', null));
-    rows.sort((a, b) => (b.updatedAt - a.updatedAt) || a.title.localeCompare(b.title, 'zh-Hant'));
+    rows.forEach(r => { r.isEn = isEnglishTitle(r.title); r.len = titleLength(r.title); });
+    rows.sort(defaultOrder);
     S.rows = rows;
-    const cats = [...new Set([...CATS, ...rows.map(r => r.category).filter(Boolean)])];
     const sel = $('fCategory'), cur = sel.value;
-    sel.innerHTML = '<option value="">全部分類</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    sel.value = cats.includes(cur) ? cur : '';
+    sel.innerHTML = '<option value="">全部分類</option>' + FILTER_CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    sel.value = FILTER_CATS.includes(cur) ? cur : '';
+    const lens = [...new Set(rows.map(r => r.len))].sort((a, b) => a - b);
+    const lsel = $('fLength'), lcur = lsel.value;
+    lsel.innerHTML = '<option value="">全部字數</option>' + lens.map(n => `<option value="${n}">${n} 字</option>`).join('');
+    lsel.value = lens.includes(Number(lcur)) ? lcur : '';
   }
 
   // ------------------------------------------------------------------ 清單
+  // 預設排序：英文歌依 A→Z；中文歌依歌名字數少→多，字數相同再依筆畫。
+  // 字數：中文一字算 1，英文一個單字算 1（中英混合時兩者相加），例如 Amazing Grace＝2 字。
+  const FILTER_CATS = ['快歌', '慢歌', '英文歌'];
+  const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
+  const isEnglishTitle = t => !CJK_RE.test(String(t || ''));
+  const titleLength = t => {
+    const v = String(t || '').normalize('NFKC');
+    const cjk = [...v].filter(c => CJK_RE.test(c)).length;
+    const words = (v.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, ' ').match(/[A-Za-z0-9]+(?:[,.'’][A-Za-z0-9]+)*/g) || []).length;
+    return cjk + words;
+  };
+  const strokeOrder = new Intl.Collator('zh-Hant-u-co-stroke', { sensitivity: 'base' });
+  const abcOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+  const defaultOrder = (a, b) => (b.isEn - a.isEn) ||
+    (a.isEn ? abcOrder.compare(a.title, b.title) : (a.len - b.len) || strokeOrder.compare(a.title, b.title));
   const KIND = { static: ['靜態原始', 'bg-slate-500/15 text-slate-600 dark:text-slate-300'], override: ['靜態＋已覆寫', 'bg-sky-500/15 text-sky-600 dark:text-sky-300'], custom: ['後台新增', 'bg-violet-500/15 text-violet-600 dark:text-violet-300'] };
   function filtered() {
     const q = H.normKey($('fSearch').value), raw = $('fSearch').value.trim().toLowerCase();
     return S.rows.filter(r => {
       if (S.f.cat && r.category !== S.f.cat) return false;
       if (S.f.status && (S.f.status === 'on') !== r.active) return false;
-      if (S.f.src && r.kind !== S.f.src) return false;
+      if (S.f.len && r.len !== Number(S.f.len)) return false;
       if (!q && !raw) return true;
       return [r.title, r.note || '', ...r.aliases].some(n => (q && H.normKey(n).includes(q)) || String(n).toLowerCase().includes(raw));
     });
@@ -767,7 +786,7 @@
     $('fSearch').addEventListener('input', () => { S.f.page = 0; renderList(); });
     $('fCategory').addEventListener('change', e => { S.f.cat = e.target.value; S.f.page = 0; renderList(); });
     $('fStatus').addEventListener('change', e => { S.f.status = e.target.value; S.f.page = 0; renderList(); });
-    $('fSource').addEventListener('change', e => { S.f.src = e.target.value; S.f.page = 0; renderList(); });
+    $('fLength').addEventListener('change', e => { S.f.len = e.target.value; S.f.page = 0; renderList(); });
     $('songList').addEventListener('change', ev => {
       const select = ev.target.closest('[data-category]'); if (!select) return;
       const row = rowByKey(select.dataset.category);

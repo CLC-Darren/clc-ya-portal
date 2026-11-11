@@ -97,7 +97,7 @@
             <input id="fSearch" class="field sm:flex-1" placeholder="搜尋歌名、英文歌名、別名…" autocomplete="off">
             <select id="fCategory" class="field sm:w-36"><option value="">全部分類</option></select>
             <select id="fStatus" class="field sm:w-32"><option value="">全部狀態</option><option value="on">啟用中</option><option value="off">已停用</option></select>
-            <select id="fSource" class="field sm:w-36"><option value="">全部來源</option><option value="static">靜態原始</option><option value="override">靜態＋已覆寫</option><option value="custom">後台新增</option></select>
+            <select id="fLength" class="field sm:w-32" aria-label="歌名字數"><option value="">全部字數</option></select>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div id="songCount" class="text-xs text-slate-500 dark:text-slate-400"></div>
@@ -223,6 +223,6 @@
 
   <script src="header.js?v=20261111-embed-no-header"></script>
   <script src="js/hymn-core.js?v=20261108"></script>
-  <script src="js/hymn-admin.js?v=20261111-source-check"></script>
+  <script src="js/hymn-admin.js?v=20261111-sort-length"></script>
 </body>
 </html>
