@@ -474,6 +474,22 @@
     return { error: conflict.error || '', mode: conflict.error ? 'error' : 'create' };
   }
 
+  // 「一次移除所有重複」：與資料庫同歌名＋同備註（且未選擇覆蓋），或本次清單內較晚出現的同名同備註。
+  function bulkDuplicates() {
+    return S.bulk.filter((item, i) => !item.done && item.title && item.mode !== 'overwrite' && (
+      S.rows.some(r => sameVersion(r, item)) ||
+      S.bulk.slice(0, i).some(x => !x.done && x.title && sameVersion(x, item))));
+  }
+  function dropBulkDuplicates() {
+    if (!S.canEdit || S.busy) return;
+    const dupes = bulkDuplicates();
+    if (!dupes.length) { alert('目前沒有相同「歌名＋備註」的待匯入項目。'); return; }
+    if (!confirm(`將從待匯入清單移除 ${dupes.length} 份重複的 Word（與資料庫相同，或本次清單內重複的）。\n只是不匯入，資料庫歌曲不會被刪除或更動。確定嗎？`)) return;
+    const drop = new Set(dupes);
+    S.bulk = S.bulk.filter(x => !drop.has(x));
+    renderBulk();
+  }
+
   function validateBulkItem(item) { return bulkCheck(item).error; }
 
   function renderBulk() {
@@ -514,6 +530,9 @@
     }).join('');
     $('bulkStatus').textContent = `已解析 ${S.bulk.length} 份｜可新增 ${create}｜待覆蓋 ${overwrite}｜待處理／無法讀取 ${invalid}｜已匯入 ${done}。`;
     $('bulkSave').disabled = !S.canEdit || !(create + overwrite) || S.busy;
+    const dupeCount = bulkDuplicates().length;
+    $('bulkDropDupes').textContent = `✕ 移除所有重複（${dupeCount}）`;
+    $('bulkDropDupes').disabled = !S.canEdit || S.busy || !dupeCount;
   }
 
   async function ingestBulk(files) {
@@ -644,6 +663,7 @@
       }
     });
     $('bulkSave').addEventListener('click', saveBulk);
+    $('bulkDropDupes').addEventListener('click', dropBulkDuplicates);
     $('bulkClear').addEventListener('click', () => { if (!S.busy) { S.bulk = []; renderBulk(); } });
   }
 
