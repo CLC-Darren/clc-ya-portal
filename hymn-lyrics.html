@@ -358,10 +358,16 @@
         <div id="addSongBody" class="hidden space-y-3">
           <p class="add-admin-only text-xs text-slate-500 dark:text-slate-400">填好歌名等資料，歌詞直接在右側白紙上輸入與分段；只會新增，不會覆蓋既有版本，同名歌曲必須有不同的版本備註。</p>
           <p class="add-user-only text-xs text-slate-500 dark:text-slate-400">輸入歌名，歌詞直接在右側白紙上輸入與分段，可照常排版、列印、下載 PDF 或做 PPT。<b>僅供這次使用，不會存進歌詞庫。</b></p>
+      <div>
+        <label for="quickSongTitle" class="text-xs font-bold">歌名</label>
+        <div class="flex gap-2 mt-1">
+          <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
+          <button type="button" onclick="confirmAddSong()" class="add-user-only shrink-0 rounded-lg bg-[#007E8A] hover:bg-[#006C77] px-3 text-white text-xs font-extrabold transition active:scale-[0.98]">確認新增</button>
+          <button type="button" onclick="confirmAddSong()" class="add-admin-only shrink-0 rounded-lg border border-[#007E8A] text-[#007E8A] dark:text-teal-300 px-3 text-xs font-bold hover:bg-teal-500/10">↓ 編輯歌詞</button>
+        </div>
+      </div>
+      <p id="addSongHint" class="hidden text-xs text-rose-500"></p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <label class="text-xs font-bold">歌名
-          <input id="quickSongTitle" maxlength="100" placeholder="請輸入歌名" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
-        </label>
         <label class="add-admin-only text-xs font-bold">版本備註（同名時必填）
           <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
         </label>
@@ -378,18 +384,14 @@
         <input id="allowSubmitSong" type="checkbox" checked class="mt-0.5 accent-[#007E8A] shrink-0">
         <span>允許本歌詞審核後加入歌詞庫 <span class="font-normal text-slate-500">（列印或下載 PDF 時送給管理員審核）</span></span>
       </label>
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" onclick="exitAddSongMode()" class="rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2.5 text-xs font-bold hover:bg-slate-500/10">← 返回繼續搜尋</button>
-        <button type="button" onclick="confirmAddSong()" class="rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-3 py-2.5 text-white text-xs font-extrabold transition active:scale-[0.98]">確認新增歌曲 ↓</button>
-      </div>
-      <p id="addSongHint" class="hidden text-xs text-rose-500"></p>
+
         </div>
       
         <div class="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
-          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">目前歌曲 <span id="currentSongTitleBadge" class="text-[#007E8A] dark:text-teal-300 font-extrabold">【神本為大】</span></div>
           <div id="workTabs" role="tablist" aria-label="歌詞用途" class="flex items-center gap-2 flex-wrap no-print">
       <button type="button" id="tabPrint" class="mode-tab rounded-lg border px-3 py-1.5 font-bold text-xs" role="tab" aria-selected="true" aria-controls="printWorkspace" onclick="switchLyricsTab('print')">🖨️ 歌詞列印</button>
       <button type="button" id="tabPpt" class="mode-tab rounded-lg border px-3 py-1.5 font-bold text-xs" role="tab" aria-selected="false" aria-controls="pptWorkspace" onclick="switchLyricsTab('ppt')">📽️ PPT 製作</button>
+      <a id="backToSearchLink" href="#" role="button" onclick="event.preventDefault(); exitAddSongMode();" class="hidden ml-auto text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#007E8A] hover:underline">← 返回繼續搜尋</a>
     </div>
         </div>
 </div>
@@ -2140,6 +2142,7 @@
       document.getElementById('addSongBody').classList.toggle('hidden',!on);
       document.getElementById('searchCardTitle').textContent=on?'➕ 新增歌曲':'🔍 歌詞搜尋抓取系統';
       document.getElementById('sourceBadge')?.classList.toggle('hidden',on);
+      document.getElementById('backToSearchLink')?.classList.toggle('hidden',!on);
       updateQuickAdminVisibility();
     }
     function enterAddSongMode(){
