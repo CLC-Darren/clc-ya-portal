@@ -249,6 +249,12 @@
       font-family:Arial,"Microsoft JhengHei",sans-serif; font-weight:800;
       white-space:pre-line; line-height:1;
     }
+    /* PPT 縮圖列：隱藏橫向捲軸，保留觸控／滑鼠滑動，短歌單依舊置中。 */
+    #pptThumbs { position:relative; min-width:0; scrollbar-width:none; -ms-overflow-style:none; touch-action:pan-x; overscroll-behavior-x:contain; cursor:grab; user-select:none; }
+    #pptThumbs::-webkit-scrollbar { display:none; }
+    #pptThumbs.dragging { cursor:grabbing; }
+    #pptThumbs > button:first-child { margin-left:auto; }
+    #pptThumbs > button:last-child { margin-right:auto; }
     #pptImageDrop.dragging { border-color:#007E8A !important; background:rgba(0,126,138,.12); }
     @media print {
       #leftSidebar,#pptPreview { display:none !important; }
@@ -558,7 +564,9 @@
         <div id="pptSlideVisual" class="w-full rounded-xl shadow-lg border border-slate-300/30" aria-label="投影片預覽"></div>
         <div class="flex items-center gap-2 justify-between">
           <button type="button" onclick="movePptPage(-1)" id="pptPrev" class="rounded-lg border px-4 py-2 text-xs font-bold">上一頁</button>
-          <div id="pptThumbs" class="flex gap-1 overflow-x-auto flex-1 justify-center max-w-full"></div>
+          <button type="button" id="pptThumbLeft" onclick="scrollPptThumbs(-1)" aria-label="向左捲動投影片縮圖" class="shrink-0 w-7 h-8 rounded-lg border text-sm font-bold disabled:opacity-30">‹</button>
+          <div id="pptThumbs" class="flex gap-1 overflow-x-auto flex-1 max-w-full"></div>
+          <button type="button" id="pptThumbRight" onclick="scrollPptThumbs(1)" aria-label="向右捲動投影片縮圖" class="shrink-0 w-7 h-8 rounded-lg border text-sm font-bold disabled:opacity-30">›</button>
           <button type="button" onclick="movePptPage(1)" id="pptNext" class="rounded-lg border px-4 py-2 text-xs font-bold">下一頁</button>
         </div>
         <button type="button" onclick="downloadPptx()" id="btnDownloadPptx" class="w-full py-3 rounded-xl bg-[#007E8A] text-white font-extrabold shadow">📽️ 下載可編輯 PPTX</button>
@@ -1845,6 +1853,47 @@
       document.getElementById('pptOverlayLabel').textContent = `${value}%`;
       renderPptPreview();
     }
+    function updatePptThumbArrows() {
+      const strip = document.getElementById('pptThumbs');
+      if (!strip) return;
+      const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
+      document.getElementById('pptThumbLeft').disabled = strip.scrollLeft <= 1;
+      document.getElementById('pptThumbRight').disabled = strip.scrollLeft >= max - 1;
+    }
+    function scrollPptThumbs(dir) {
+      const strip = document.getElementById('pptThumbs');
+      if (strip) strip.scrollBy({left:dir * Math.max(100, strip.clientWidth * 0.8), behavior:'smooth'});
+    }
+    function initPptThumbDrag() {
+      const strip = document.getElementById('pptThumbs');
+      if (!strip) return;
+      let pointerId = null, startX = 0, startScroll = 0, dragged = false;
+      strip.addEventListener('pointerdown', e => {
+        dragged = false;
+        if (e.pointerType !== 'mouse' || e.button !== 0) return; // 手機使用原生觸控滑動
+        pointerId = e.pointerId; startX = e.clientX; startScroll = strip.scrollLeft;
+      });
+      strip.addEventListener('pointermove', e => {
+        if (pointerId !== e.pointerId) return;
+        const dx = e.clientX - startX;
+        if (Math.abs(dx) <= 4 && !dragged) return;
+        if (!dragged) { dragged = true; strip.setPointerCapture(e.pointerId); strip.classList.add('dragging'); }
+        strip.scrollLeft = startScroll - dx;
+        e.preventDefault();
+      });
+      const finish = e => {
+        if (pointerId !== e.pointerId) return;
+        pointerId = null; strip.classList.remove('dragging');
+        if (strip.hasPointerCapture(e.pointerId)) strip.releasePointerCapture(e.pointerId);
+      };
+      strip.addEventListener('pointerup', finish);
+      strip.addEventListener('pointercancel', finish);
+      strip.addEventListener('click', e => {
+        if (!dragged) return;
+        e.preventDefault(); e.stopImmediatePropagation(); dragged = false;
+      }, true);
+      strip.addEventListener('scroll', updatePptThumbArrows, {passive:true});
+    }
     function movePptPage(delta) {
       const n = pptState.plan?.slides.length || 0;
       if (!n) return;
@@ -1893,8 +1942,17 @@
       document.getElementById('pptNext').disabled=i>=plan.slides.length-1;
       const thumbBg=pptState.mode==='light'?'#ffffff':'#0a0c10';
       const thumbImage=pptState.mode==='image'&&pptState.backgroundData?`background-image:url('${pptState.backgroundData}');background-size:cover;background-position:center;`:'';
-      document.getElementById('pptThumbs').innerHTML=plan.slides.map((s,j)=>
+      const strip = document.getElementById('pptThumbs'), oldScroll = strip.scrollLeft;
+      strip.innerHTML=plan.slides.map((s,j)=>
         `<button type="button" onclick="setPptPage(${j})" aria-label="預覽第 ${j+1} 頁" class="shrink-0 rounded-lg border ${i===j?'border-teal-500 border-2':'border-slate-400/30'} p-0.5" title="第 ${j+1} 頁"><span style="width:78px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px;gap:3px;border-radius:3px;overflow:hidden;background:${thumbBg};${thumbImage}"><span style="font-size:6px;font-weight:bold;color:${pptState.titleColor};white-space:nowrap">${s.showTitle?escapeSongText(s.title||plan.title):''}</span><span style="font-size:6px;font-weight:800;color:${pptState.textColor};text-align:center;line-height:1.1;overflow:hidden">${escapeSongText((s.lines||[]).slice(0,3).join(' '))}</span></span><span class="block text-[10px] text-slate-500">${j+1}</span></button>`).join('');
+      strip.scrollTo({left:oldScroll, behavior:'instant'});
+      const selected = strip.children[i];
+      if (selected) {
+        const left = selected.offsetLeft, right = left + selected.offsetWidth;
+        if (left < strip.scrollLeft) strip.scrollTo({left:left - 4, behavior:'instant'});
+        else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollTo({left:right - strip.clientWidth + 4, behavior:'instant'});
+      }
+      updatePptThumbArrows();
     }
     function initPptBackgroundUpload() {
       const drop=document.getElementById('pptImageDrop'), input=document.getElementById('pptImageFile');
@@ -2298,6 +2356,7 @@
       renderAll();
       updateQuickAdminVisibility();
       initPptBackgroundUpload();
+      initPptThumbDrag();
       renderPptPreview();
       setTimeout(autoFitPreview, 100);
     });
