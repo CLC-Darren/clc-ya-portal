@@ -703,7 +703,7 @@ async function libraryById(id, env, request) {
   if (hit) {
     if (!hit.active) return null;
     const song = await firestoreLyrics(hit, env, request);
-    return song ? { found: true, lyrics: song.lyrics, title: song.title, note: hit.note || '', source: '教會歌詞庫（後台更新版）' } : null;
+    return song ? { found: true, id: hit.id, lyrics: song.lyrics, title: song.title, note: hit.note || '', source: '教會歌詞庫（後台更新版）' } : null;
   }
   const db = await readCatalog(env, request);
   const song = db?.songs.find(x => x.id === id && x.active !== false && good(x.lyrics));
@@ -732,7 +732,7 @@ async function library(title, env, request) {
     .sort((a, b) => b.v - a.v);
   for (const e of mine) {
     const song = await firestoreLyrics(e, env, request);
-    if (song) return { found: true, title: song.title, lyrics: song.lyrics, source: '教會歌詞庫（後台更新版）' };
+    if (song) return { found: true, id: e.id, title: song.title, lyrics: song.lyrics, source: '教會歌詞庫（後台更新版）' };
   }
   const db = await readCatalog(env, request);
   if (!db) return null;

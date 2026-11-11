@@ -401,6 +401,12 @@
           <span>段落盡量維持在同一頁 <span class="font-normal text-slate-500">（預設；段落過長仍會自動跨頁）</span></span>
         </label>
 
+        <!-- 管理員：把 A4 / A3 / A3 多拼目前的段落與字級存成這首歌的預設 -->
+        <div id="layoutSaveBox" class="hidden space-y-1 rounded-xl border border-sky-300/40 bg-sky-500/5 p-2.5">
+          <button id="btnSaveLayout" type="button" onclick="saveLayoutDefault()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-bold text-xs">🔒 存為預設排版（A4／A3／A3多拼）</button>
+          <p id="layoutSaveStatus" class="text-[11px] text-slate-500 dark:text-slate-400">三種紙張的段落與字級各自保留，一次全部儲存。</p>
+        </div>
+
         <!-- 詩歌文字微調 -->
         <div class="space-y-3 pt-2 border-t border-slate-100 dark:border-white/5">
           <div class="flex items-center justify-between gap-2">
@@ -610,6 +616,36 @@
     let currentFontSizeA3 = 56; // pt (A3 直向版面最大值)
     let currentFontSizeA2 = 86; // pt (A3 橫向多拼預設值，張數不設限)
     let keepSectionsTogether = true; // 優先整段同頁；關閉時可從目前頁剩餘空間直接續排
+    // A4 / A3 / A2（A3 多拼）各自保留一份段落與字級：切換紙張不會互相影響；搜尋新歌時才重設。
+    const DEFAULT_FONT = { A4: 38, A3: 56, A2: 86 };
+    const LAYOUT_FORMATS = ['A4', 'A3', 'A2'];
+    const cloneSections = secs => (secs || []).map(sec => ({ label: sec.label, lines: sec.lines.slice() }));
+    function ensureFormatCopies(song) {
+      if (!song.byFormat) {
+        song.byFormat = {};
+        for (const f of LAYOUT_FORMATS) song.byFormat[f] = f === currentFormat ? song.sections : cloneSections(song.sections);
+      }
+      song.sections = song.byFormat[currentFormat];
+    }
+    function resetLayoutDefaults() {
+      currentFontSizeA4 = DEFAULT_FONT.A4; currentFontSizeA3 = DEFAULT_FONT.A3; currentFontSizeA2 = DEFAULT_FONT.A2;
+      keepSectionsTogether = true;
+      syncLayoutControls();
+    }
+    function syncLayoutControls() {
+      const v = currentFormat === 'A4' ? currentFontSizeA4 : currentFormat === 'A3' ? currentFontSizeA3 : currentFontSizeA2;
+      const slider = document.getElementById('fontSizeSlider'), display = document.getElementById('fontSizeDisplay');
+      if (slider) slider.value = v;
+      if (display) display.innerText = `${v} pt`;
+      const keep = document.getElementById('keepSectionTogether');
+      if (keep) keep.checked = keepSectionsTogether;
+    }
+    // 歌詞內容雜湊：預設排版存檔時記下，之後歌詞被改過就不套用舊段落（字級仍套用）。
+    function lyricsBasis(text) {
+      const t = String(text || '').normalize('NFKC').replace(/\s+/g, '');
+      let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+      return t.length + '-' + h.toString(16);
+    }
 
     // =========================================================================
     // 歌詞搜尋
@@ -699,8 +735,10 @@
           throw new Error('歌詞庫找不到這首歌的歌詞');
         }
         parseRawLyricsIntoSong(item.title, data.lyrics);
+        currentSong._id = data.id || item.id;
         renderAll();
         showStatus(`✅ 已載入【${item.title}】${item.note ? '（' + item.note + '）' : ''}，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
+        applySavedLayout(currentSong);
         input.value = '';
       } catch (err) {
         showStatus(`⚠️ ${err.message || '載入失敗'}。原有歌詞不受影響。`, 'rose');
@@ -755,8 +793,10 @@
           const own = await apiJson(`/api/hymn-search?source=1&title=${encodeURIComponent(songTitle)}`, 15000);
           if (own.found && typeof own.lyrics === 'string' && own.lyrics.trim()) {
             parseRawLyricsIntoSong(own.title || songTitle, own.lyrics);
+            currentSong._id = own.id || null;
             renderAll();
             showStatus(`✅ 成功抓取！來源：${own.source}。請確認歌詞與段落。`, 'emerald');
+            applySavedLayout(currentSong);
             input.value = '';
             return;
           }
@@ -983,6 +1023,12 @@
       }
 
       currentSong.sections = sections;
+      currentSong.byFormat = null;
+      currentSong._id = null;
+      currentSong._basis = lyricsBasis(text);
+      ensureFormatCopies(currentSong);
+      resetLayoutDefaults();
+      setLayoutSaveStatus('三種紙張的段落與字級各自保留，一次全部儲存。');
       syncSongBadge();
       renderSetlist();
     }
@@ -1442,7 +1488,11 @@
     }
 
     function setLayoutFormat(format) {
+      ensureFormatCopies(currentSong);
+      if (isPaperEditorActive()) document.activeElement.blur();
       currentFormat = format;
+      currentSong.sections = currentSong.byFormat[format];
+      selectedWysiwyg = null;
       const btnA4 = document.getElementById('btnModeA4');
       const btnA3 = document.getElementById('btnModeA3');
       const btnA2 = document.getElementById('btnModeA2');
@@ -1698,6 +1748,7 @@
 
     function renderAll() {
       selectedWysiwyg = null;
+      ensureFormatCopies(currentSong);
       syncSongBadge();
       const name=document.getElementById('quickSongTitle');
       if(name){
@@ -1706,6 +1757,7 @@
       }
       renderPreview();
       if (!document.getElementById('pptWorkspace')?.classList.contains('hidden')) renderPptPreview();
+      updateLayoutSaveUi();
     }
 
     // ====== 歌詞列印／PPT 製作兩個頁籤：不改 WYSIWYG 與紙張分頁 ======
@@ -1938,6 +1990,69 @@
       }catch(e){ status.textContent='背景載入失敗，請重試或改選其他背景。'; }
     }
 
+    // ====== 管理員：存為預設排版（hymn_layouts/{歌曲ID}）======
+    function isValidSections(secs) {
+      return Array.isArray(secs) && secs.length && secs.every(x => x && typeof x.label === 'string' && Array.isArray(x.lines) && x.lines.every(l => typeof l === 'string'));
+    }
+    async function applySavedLayout(song) {
+      updateLayoutSaveUi();
+      if (!song?._id || !window.db) return;
+      try {
+        const snap = await window.db.collection('hymn_layouts').doc(song._id).get();
+        if (!snap.exists || song !== currentSong) return;
+        const d = snap.data() || {}, f = d.formats || {};
+        const sameLyrics = d.basis === song._basis;
+        if (sameLyrics) for (const k of LAYOUT_FORMATS) if (isValidSections(f[k]?.sections)) song.byFormat[k] = cloneSections(f[k].sections);
+        song.sections = song.byFormat[currentFormat];
+        if (Number(f.A4?.fontSize) >= 20) currentFontSizeA4 = Number(f.A4.fontSize);
+        if (Number(f.A3?.fontSize) >= 20) currentFontSizeA3 = Number(f.A3.fontSize);
+        if (Number(f.A2?.fontSize) >= 20) currentFontSizeA2 = Number(f.A2.fontSize);
+        if (typeof d.keepTogether === 'boolean') keepSectionsTogether = d.keepTogether;
+        syncLayoutControls();
+        renderAll();
+        setLayoutSaveStatus(sameLyrics ? '已套用管理員儲存的預設排版。' : '歌詞已在後台修改過，只套用預設字級；段落請重新排好再存一次。');
+      } catch (err) { console.warn('預設排版讀取失敗：', err); }
+    }
+    function setLayoutSaveStatus(msg, error = false) {
+      const el = document.getElementById('layoutSaveStatus');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.className = 'text-[11px] ' + (error ? 'text-rose-500' : 'text-slate-500 dark:text-slate-400');
+    }
+    function updateLayoutSaveUi() {
+      const box = document.getElementById('layoutSaveBox'), btn = document.getElementById('btnSaveLayout');
+      if (!box || !btn) return;
+      const admin = !!(window.isAdmin && window.auth?.currentUser);
+      box.classList.toggle('hidden', !admin);
+      btn.disabled = !currentSong._id;
+      btn.title = currentSong._id ? '' : '只有從教會歌詞庫載入的歌曲可以存預設排版';
+      if (admin && !currentSong._id) setLayoutSaveStatus('只有從教會歌詞庫載入的歌曲可以存預設排版。');
+    }
+    window.addEventListener('clc-admin-changed', updateLayoutSaveUi);
+    async function saveLayoutDefault() {
+      const song = currentSong;
+      if (!window.isAdmin || !window.auth?.currentUser || !window.db) { setLayoutSaveStatus('請先以管理員登入。', true); return; }
+      if (!song._id) { setLayoutSaveStatus('只有從教會歌詞庫載入的歌曲可以存預設排版。', true); return; }
+      if (isPaperEditorActive()) document.activeElement.blur();
+      ensureFormatCopies(song);
+      if (!confirm(`將《${song.title}》目前的 A4、A3、A3 多拼三種排版（段落與字級）存為預設？\n之後所有人搜尋這首歌都會看到這個排版。`)) return;
+      const btn = document.getElementById('btnSaveLayout');
+      btn.disabled = true; setLayoutSaveStatus('⏳ 儲存中…');
+      try {
+        const size = { A4: currentFontSizeA4, A3: currentFontSizeA3, A2: currentFontSizeA2 };
+        const formats = {};
+        for (const k of LAYOUT_FORMATS) formats[k] = { fontSize: Number(size[k]), sections: cloneSections(song.byFormat[k]) };
+        await window.db.collection('hymn_layouts').doc(song._id).set({
+          title: String(song.title || '').slice(0, 120), formats, keepTogether: !!keepSectionsTogether, basis: song._basis || '',
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: window.auth.currentUser.email
+        });
+        setLayoutSaveStatus('✅ 已存為預設排版，所有人之後搜尋這首歌都會套用。');
+      } catch (err) {
+        setLayoutSaveStatus(err?.code === 'permission-denied'
+          ? '權限不足：請確認 Firebase 線上規則已加入 hymn_layouts 段落。' : '儲存失敗：' + (err.message || err), true);
+      } finally { btn.disabled = !currentSong._id; }
+    }
+
     // ====== PPT 歌單（最多 5 首）======
     // 歌單裡每首都是獨立的歌曲物件；currentSong 永遠指向「目前選中」那首，白紙編輯的就是它。
     // 在 PPT 頁籤抓到新歌時加入歌單（不覆蓋上一首）；歌詞列印頁籤維持只處理目前選中的那首。
@@ -1963,7 +2078,7 @@
     function selectSetlist(i) {
       if (!setlist[i] || i === setlistActive) return;
       setlistActive = i; currentSong = setlist[i];
-      renderAll(); renderSetlist();
+      renderAll(); renderSetlist(); updateLayoutSaveUi();
       // 預覽跳到這首的第一頁（每首第一頁帶歌名）。
       const starts = (pptState.plan?.slides || []).map((sl, k) => sl.showTitle ? k : -1).filter(k => k >= 0);
       if (starts[i] != null) { pptState.page = starts[i]; renderPptPreview(); }

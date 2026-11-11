@@ -161,6 +161,25 @@ service cloud.firestore {
       }
     }
 
+    // ---------- 歌詞預設排版（管理員在歌詞頁按「存為預設排版」）----------
+    // 公開 get：所有人搜尋到這首歌時套用；禁止 list。文件 ID＝歌曲 ID。
+    // formats 內含 A4 / A3 / A2（A3 多拼）各自的字級與段落；basis 為存檔當時歌詞的雜湊，歌詞改過就不套用段落。
+    match /hymn_layouts/{songId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && songId.matches('^[a-f0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['title', 'formats', 'keepTogether', 'basis', 'updatedAt', 'updatedBy'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.formats is map
+        && request.resource.data.formats.keys().hasOnly(['A4', 'A3', 'A2'])
+        && request.resource.data.keepTogether is bool
+        && request.resource.data.basis is string && request.resource.data.basis.size() <= 40
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if isAdmin();
+    }
+
     // ---------- 歌詞搜尋索引（只有歌名 / 別名 / 分類 / ID，不含歌詞）----------
     // 公開 get：前台 Worker 需要讀取；禁止 list；只有 hymn_meta/index 這一份文件可寫。
     match /hymn_meta/{docId} {
