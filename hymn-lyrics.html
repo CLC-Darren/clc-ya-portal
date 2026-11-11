@@ -333,19 +333,14 @@
         </div>
 
         <!-- PPT 製作：第 2、3 首（只在 PPT 頁籤顯示；只用於投影片，不影響歌詞列印） -->
+        <!-- PPT 歌單：一個搜尋框，每抓到一首就加入歌單（最多 5 首）；點歌名切換編輯，可調順序或移除。 -->
         <div id="pptExtraSongs" class="hidden space-y-1.5">
-          <div class="relative">
-            <input type="text" id="pptExtraInput2" data-slot="2" autocomplete="off" placeholder="第 2 首歌名（可留空）"
-                   class="ppt-extra-input w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
-            <div id="pptExtraSuggest2" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl text-left"></div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold">🎵 本次歌單</span>
+            <span id="setlistCount" class="font-bold text-slate-500">0／5</span>
           </div>
-          <div id="pptExtraStatus2" class="hidden text-[11px] rounded-lg px-2 py-1.5 flex items-center justify-between gap-2"></div>
-          <div class="relative">
-            <input type="text" id="pptExtraInput3" data-slot="3" autocomplete="off" placeholder="第 3 首歌名（可留空）"
-                   class="ppt-extra-input w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007E8A]">
-            <div id="pptExtraSuggest3" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-xl shadow-2xl text-left"></div>
-          </div>
-          <div id="pptExtraStatus3" class="hidden text-[11px] rounded-lg px-2 py-1.5 flex items-center justify-between gap-2"></div>
+          <ol id="setlistItems" class="space-y-1"></ol>
+          <p id="setlistHint" class="text-[11px] text-slate-500">在上方輸入歌名按「抓取」就會加入歌單；點歌名可切換到該首編輯。</p>
         </div>
 
         <!-- V3：只影響搜尋建議排序，不觸碰 A4/A3/A2 排版邏輯。 -->
@@ -695,6 +690,7 @@
     }
 
     async function loadLibrarySong(item) {
+      if (setlistFull()) { warnSetlistFull(); return; }
       const input = document.getElementById('hymnSearchInput');
       showProgress(`⏳ 正在載入：${item.title}${item.note ? '（' + item.note + '）' : ''}...`);
       try {
@@ -724,6 +720,7 @@
       const btn = document.getElementById('fetchSongBtn');
       const btnText = document.getElementById('fetchBtnText');
       if (!songTitle) { showStatus('請先輸入詩歌名稱！', 'rose'); return; }
+      if (setlistFull()) { warnSetlistFull(); return; }
       if (btn.disabled) return;
       btn.disabled = true;
       btnText.innerText = '查詢中...';
@@ -803,6 +800,7 @@
         btn.disabled = false;
         btnText.innerText = '抓取';
         refreshSourcePanel();
+        renderSetlist();
       }
     }
 
@@ -959,6 +957,8 @@
     function parseRawLyricsIntoSong(title, text) {
       let cleanTitle = title.trim();
       if (!cleanTitle.startsWith('【')) cleanTitle = `【${cleanTitle}】`;
+      prepareSongSlot();
+      currentSong._loaded = true;
       currentSong.title = cleanTitle;
 
       const lines = text.replace(/\r\n?/g, '\n').split('\n').map(l => l.trim());
@@ -984,6 +984,7 @@
 
       currentSong.sections = sections;
       syncSongBadge();
+      renderSetlist();
     }
 
     function showStatus(msg, type) {
@@ -998,6 +999,7 @@
     }
 
     function addNewCustomSong() {
+      if (setlistFull()) { warnSetlistFull(); return; }
       const name = prompt('請輸入詩歌歌名：', '新詩歌');
       if (!name) return;
       parseRawLyricsIntoSong(name, "Verse\n第一行歌詞\n第二行歌詞\n\nChorus\n副歌第一行\n副歌第二行");
@@ -1725,15 +1727,17 @@
       document.getElementById('tabPrint').setAttribute('aria-selected', String(!isPpt));
       document.getElementById('tabPpt').setAttribute('aria-selected', String(isPpt));
       document.getElementById('pptExtraSongs').classList.toggle('hidden', !isPpt);
-      if (isPpt) { pptState.page = 0; renderPptPreview(); initPptPresets(); }
-      else requestAnimationFrame(autoFitPreview);
+      if (isPpt) { pptState.page = 0; seedSetlist(); renderPptPreview(); initPptPresets(); }
+      else { renderSetlist(); requestAnimationFrame(autoFitPreview); }
     }
     function pptSongSnapshot() {
       return { title: currentSong.title, sections: currentSong.sections.map(sec=>({ label:sec.label,lines:sec.lines.slice() })) };
     }
+    function pptSongSnapshotOf(song) {
+      return { title: song.title, sections: song.sections.map(sec => ({ label: sec.label, lines: sec.lines.slice() })) };
+    }
     function pptSongList() {
-      return [pptSongSnapshot(), ...[2, 3].map(n => pptExtraSongs[n]).filter(Boolean)
-        .map(x => ({ title: x.title, sections: x.sections.map(sec => ({ label: sec.label, lines: sec.lines.slice() })) }))];
+      return setlist.length ? setlist.map(pptSongSnapshotOf) : [pptSongSnapshot()];
     }
     function pptOptions() {
       return { mode: pptState.mode,
@@ -1934,138 +1938,80 @@
       }catch(e){ status.textContent='背景載入失敗，請重試或改選其他背景。'; }
     }
 
-    // ====== PPT 第 2、3 首：沿用第 1 首相同的搜尋順序，結果只存在投影片清單，不改目前編輯的歌曲 ======
-    const pptExtraSongs={2:null,3:null};
-    const extraSuggestItems={2:[],3:[]};
-    function parseLyricsToSong(title,text){
-      let t=String(title||'').trim(); if(!t.startsWith('【'))t=`【${t}】`;
-      const lines=String(text).replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim());
-      while(lines.length&&(!lines[0]||/^[【《〈<\[].*[】》〉>\]]$/.test(lines[0])))lines.shift();
-      const sections=[];let cur={label:'Verse',lines:[]};
-      lines.forEach(line=>{ if(!line)return; if(isSectionLabel(line)){ if(cur.lines.length)sections.push(cur); cur={label:line,lines:[]}; } else cur.lines.push(line); });
-      if(cur.lines.length)sections.push(cur);
-      if(!sections.length)sections.push({label:'Verse',lines:lines.filter(Boolean)});
-      return {title:t,sections};
+    // ====== PPT 歌單（最多 5 首）======
+    // 歌單裡每首都是獨立的歌曲物件；currentSong 永遠指向「目前選中」那首，白紙編輯的就是它。
+    // 在 PPT 頁籤抓到新歌時加入歌單（不覆蓋上一首）；歌詞列印頁籤維持只處理目前選中的那首。
+    const SETLIST_MAX = 5;
+    const setlist = [];
+    let setlistActive = -1;
+    const isPptTab = () => !document.getElementById('pptWorkspace')?.classList.contains('hidden');
+    function setlistFull() { return isPptTab() && setlist.length >= SETLIST_MAX; }
+    function warnSetlistFull() {
+      showStatus(`歌單已滿 ${SETLIST_MAX} 首，請先按 ✕ 移除一首再加入。`, 'amber');
     }
-    function pptExtraPendingSlots(){
-      if(document.getElementById('pptExtraSongs').classList.contains('hidden'))return [];
-      return [2,3].filter(n=>document.getElementById('pptExtraInput'+n).value.trim());
+    // 進入 PPT 頁籤時：若目前白紙上的歌是使用者抓取／新增的，就當作歌單第 1 首（範例歌不放入）。
+    function seedSetlist() {
+      if (!setlist.length && currentSong._loaded) { setlist.push(currentSong); setlistActive = 0; }
+      renderSetlist();
     }
-    function setExtraStatus(n,html,type){
-      const el=document.getElementById('pptExtraStatus'+n);
-      if(!html){el.classList.add('hidden');el.innerHTML='';return;}
-      el.className='text-[11px] rounded-lg px-2 py-1.5 flex items-center justify-between gap-2 border '+(
-        type==='emerald'?'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25':
-        type==='amber'?'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25':
-        type==='rose'?'bg-rose-500/10 text-rose-500 border-rose-500/25':
-        'bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20');
-      el.innerHTML=html;
+    // parseRawLyricsIntoSong 呼叫：PPT 頁籤時改為「新增一首」並切換過去。
+    function prepareSongSlot() {
+      if (!isPptTab()) return;
+      const song = { title: '', sections: [], _loaded: true };
+      setlist.push(song); setlistActive = setlist.length - 1; currentSong = song;
     }
-    function showExtraSong(n){
-      const x=pptExtraSongs[n];
-      if(!x){setExtraStatus(n,'');return;}
-      setExtraStatus(n,`<span class="min-w-0 truncate font-bold">✅ 第 ${n} 首：${escapeSongText(x.title)}</span><button type="button" onclick="removePptExtra(${n})" class="shrink-0 font-bold hover:underline">✕ 移除</button>`,'emerald');
+    function selectSetlist(i) {
+      if (!setlist[i] || i === setlistActive) return;
+      setlistActive = i; currentSong = setlist[i];
+      renderAll(); renderSetlist();
+      // 預覽跳到這首的第一頁（每首第一頁帶歌名）。
+      const starts = (pptState.plan?.slides || []).map((sl, k) => sl.showTitle ? k : -1).filter(k => k >= 0);
+      if (starts[i] != null) { pptState.page = starts[i]; renderPptPreview(); }
     }
-    function removePptExtra(n){
-      pptExtraSongs[n]=null; showExtraSong(n);
-      if(!document.getElementById('pptWorkspace').classList.contains('hidden'))renderPptPreview();
+    function moveSetlist(i, d) {
+      const j = i + d;
+      if (!setlist[i] || !setlist[j]) return;
+      [setlist[i], setlist[j]] = [setlist[j], setlist[i]];
+      setlistActive = setlist.indexOf(currentSong);
+      renderSetlist(); renderPptPreview();
     }
-    function setPptExtra(n,title,lyrics){
-      pptExtraSongs[n]=parseLyricsToSong(title,lyrics);
-      document.getElementById('pptExtraInput'+n).value='';
-      hideExtraSuggest(n); showExtraSong(n);
-      renderPptPreview();
+    function removeSetlist(i) {
+      const song = setlist[i];
+      if (!song) return;
+      if (!confirm(`從歌單移除「${song.title || '（無歌名）'}」？`)) return;
+      setlist.splice(i, 1);
+      if (song === currentSong) {
+        if (setlist.length) { setlistActive = Math.min(i, setlist.length - 1); currentSong = setlist[setlistActive]; }
+        else { setlistActive = -1; }
+        renderAll();
+      } else setlistActive = setlist.indexOf(currentSong);
+      renderSetlist(); renderPptPreview();
     }
-    function hideExtraSuggest(n){
-      const box=document.getElementById('pptExtraSuggest'+n);
-      box.classList.add('hidden');box.innerHTML='';extraSuggestItems[n]=[];
+    function renderSetlist() {
+      const box = document.getElementById('setlistItems');
+      if (!box) return;
+      document.getElementById('setlistCount').textContent = `${setlist.length}／${SETLIST_MAX}`;
+      box.innerHTML = setlist.map((song, i) => `
+        <li class="flex items-center gap-1 rounded-lg border px-2 py-1 text-xs ${i === setlistActive ? 'border-teal-500 bg-teal-500/10' : 'border-slate-200 dark:border-white/10'}">
+          <span class="shrink-0 w-5 text-center font-bold text-slate-500">${i + 1}</span>
+          <button type="button" onclick="selectSetlist(${i})" class="flex-1 min-w-0 text-left truncate font-bold ${i === setlistActive ? 'text-teal-600 dark:text-teal-400' : ''}" title="切換到這首編輯">${escapeSongText(song.title || '（無歌名）')}</button>
+          <button type="button" onclick="moveSetlist(${i},-1)" ${i === 0 ? 'disabled' : ''} aria-label="上移" class="shrink-0 w-6 h-6 rounded hover:bg-slate-500/10 disabled:opacity-25">↑</button>
+          <button type="button" onclick="moveSetlist(${i},1)" ${i === setlist.length - 1 ? 'disabled' : ''} aria-label="下移" class="shrink-0 w-6 h-6 rounded hover:bg-slate-500/10 disabled:opacity-25">↓</button>
+          <button type="button" onclick="removeSetlist(${i})" aria-label="移除" class="shrink-0 w-6 h-6 rounded text-rose-500 hover:bg-rose-500/10">✕</button>
+        </li>`).join('');
+      const full = setlist.length >= SETLIST_MAX;
+      const hint = document.getElementById('setlistHint');
+      hint.textContent = full ? `歌單已滿 ${SETLIST_MAX} 首，請先按 ✕ 移除一首再加入。`
+        : setlist.length ? '可繼續在上方加入下一首；點歌名切換編輯，↑↓ 調整順序。'
+        : '在上方輸入歌名按「抓取」就會加入歌單；點歌名可切換到該首編輯。';
+      hint.className = 'text-[11px] ' + (full ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-500');
+      const btn = document.getElementById('fetchSongBtn');
+      if (btn && document.getElementById('fetchBtnText')?.textContent.trim() === '抓取') btn.disabled = isPptTab() && full;
     }
-    function renderExtraSuggest(n,items){
-      const box=document.getElementById('pptExtraSuggest'+n);
-      extraSuggestItems[n]=items;
-      if(!items.length){hideExtraSuggest(n);return;}
-      box.innerHTML=items.map((it,i)=>`
-        <button type="button" data-idx="${i}" class="suggest-item w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-teal-500/10 border-b border-slate-100 dark:border-white/5 last:border-0">
-          <span class="min-w-0">
-            <span class="block text-sm font-bold text-slate-900 dark:text-white truncate">${escapeSongText(it.title)}</span>
-            ${it.note?`<span class="block text-[11px] font-bold text-amber-600 dark:text-amber-300 truncate">版本：${escapeSongText(it.note)}</span>`:''}
-          </span>
-          <span class="shrink-0 text-[10px] text-slate-500">${it.charCount?Number(it.charCount)+'字':''}</span>
-        </button>`).join('');
-      box.classList.remove('hidden');
+    async function fetchAllSongs() {
+      if (setlistFull()) { warnSetlistFull(); return; }
+      await searchAndFetchLyrics();
     }
-    async function loadExtraLibrarySong(n,item){
-      setExtraStatus(n,`⏳ 正在載入：${escapeSongText(item.title)}…`);
-      try{
-        const data=await apiJson(`/api/hymn-search?source=1&id=${encodeURIComponent(item.id)}`,15000);
-        if(!data.found||typeof data.lyrics!=='string'||!data.lyrics.trim())throw new Error('歌詞庫找不到這首歌的歌詞');
-        setPptExtra(n,item.title,data.lyrics);
-      }catch(err){ setExtraStatus(n,escapeSongText('⚠️ '+(err.message||'載入失敗')),'rose'); }
-    }
-    async function fetchPptExtraSong(n){
-      const input=document.getElementById('pptExtraInput'+n);
-      const q=input.value.trim();
-      if(!q)return;
-      hideExtraSuggest(n);
-      setExtraStatus(n,`⏳ 第 ${n} 首：正在檢索「${escapeSongText(q)}」…`);
-      const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
-      try{
-        let items=[];
-        try{items=await fetchSuggestions(q);}catch(err){ if(/找不到歌詞搜尋後端/.test(err.message||''))throw err; }
-        const exact=items.filter(it=>it.exact===true&&[it.title,it.matchedName].some(v=>norm(v)===norm(q)));
-        if(exact.length>1){ setExtraStatus(n,`第 ${n} 首找到 ${exact.length} 個同名版本，請點選：`,'amber'); renderExtraSuggest(n,exact); return; }
-        if(exact.length===1){ await loadExtraLibrarySong(n,exact[0]); return; }
-        try{
-          const own=await apiJson(`/api/hymn-search?source=1&title=${encodeURIComponent(q)}`,15000);
-          if(own.found&&typeof own.lyrics==='string'&&own.lyrics.trim()){ setPptExtra(n,own.title||q,own.lyrics); return; }
-        }catch(err){ if(/找不到歌詞搜尋後端/.test(err.message||''))throw err; }
-        const autoList=(await loadSearchSources()).filter(src=>src.auto);
-        for(const src of autoList){
-          setExtraStatus(n,`⏳ 第 ${n} 首：正在檢索 ${escapeSongText(src.name)}…`);
-          try{
-            const data=await apiJson(`/api/hymn-search?source=${src.workerSource}&title=${encodeURIComponent(q)}`,35000);
-            if(data.found&&typeof data.lyrics==='string'&&data.lyrics.trim().length>20){ setPptExtra(n,q,data.lyrics); return; }
-          }catch(err){ if(/找不到歌詞搜尋後端/.test(err.message||''))throw err; }
-        }
-        if(items.length){ setExtraStatus(n,`第 ${n} 首沒有歌名完全相同的歌詞，請點選相近歌名：`,'amber'); renderExtraSuggest(n,items); }
-        else setExtraStatus(n,escapeSongText(`⚠️ 第 ${n} 首「${q}」找不到可辨識的完整歌詞，請核對歌名。`),'amber');
-      }catch(err){ setExtraStatus(n,escapeSongText('⚠️ '+(err.message||'搜尋失敗')),'rose'); }
-    }
-    async function fetchAllSongs(){
-      const main=document.getElementById('hymnSearchInput').value.trim();
-      const extras=pptExtraPendingSlots();
-      if(main||!extras.length)await searchAndFetchLyrics();
-      for(const n of extras)await fetchPptExtraSong(n);
-    }
-    document.addEventListener('DOMContentLoaded',()=>{
-      [2,3].forEach(n=>{
-        const input=document.getElementById('pptExtraInput'+n), box=document.getElementById('pptExtraSuggest'+n);
-        let timer=null,seq=0,active=-1;
-        input.addEventListener('input',()=>{
-          clearTimeout(timer); active=-1;
-          const q=input.value.trim();
-          if(!q){hideExtraSuggest(n);return;}
-          const my=++seq;
-          timer=setTimeout(async()=>{
-            try{const items=await fetchSuggestions(q); if(my===seq)renderExtraSuggest(n,items);}catch(_){ if(my===seq)hideExtraSuggest(n); }
-          },200);
-        });
-        input.addEventListener('keydown',e=>{
-          const list=extraSuggestItems[n],len=list.length;
-          const mark=()=>box.querySelectorAll('.suggest-item').forEach((el,k)=>{el.classList.toggle('bg-teal-500/15',k===active);if(k===active)el.scrollIntoView({block:'nearest'});});
-          if(e.key==='ArrowDown'&&len){e.preventDefault();active=(active+1)%len;mark();}
-          else if(e.key==='ArrowUp'&&len){e.preventDefault();active=(active-1+len)%len;mark();}
-          else if(e.key==='Enter'){e.preventDefault(); if(active>=0&&list[active]){const it=list[active];hideExtraSuggest(n);loadExtraLibrarySong(n,it);} else fetchAllSongs();}
-          else if(e.key==='Escape')hideExtraSuggest(n);
-        });
-        box.addEventListener('click',e=>{
-          const el=e.target.closest('.suggest-item'); if(!el)return;
-          const it=extraSuggestItems[n][Number(el.dataset.idx)]; hideExtraSuggest(n);
-          if(it)loadExtraLibrarySong(n,it);
-        });
-        document.addEventListener('click',e=>{ if(!box.contains(e.target)&&e.target!==input)hideExtraSuggest(n); });
-      });
-    });
 
     // ------------------------------------------------------------------ 管理員頁尾：只新增，不覆蓋，交易式寫入歌曲、歷史與搜尋索引。
     function updateQuickAdminVisibility() {
