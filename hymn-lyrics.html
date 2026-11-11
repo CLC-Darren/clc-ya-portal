@@ -145,6 +145,19 @@
       }
     }
 
+    /* 白紙上的段落工具：滑過（或點進段落）時右上角出現 ⤒併入上段／＋新增段落／－刪除段落；列印與 PDF 不會輸出 */
+    .sheet-page .lyrics-section.has-tools { position: relative; border-radius: 6px; }
+    .sec-tools { position: absolute; top: -0.2em; right: -0.2em; z-index: 5; display: flex; gap: 0.3em; opacity: 0; pointer-events: none; transition: opacity .15s; }
+    .lyrics-section.has-tools:hover > .sec-tools, .lyrics-section.has-tools:focus-within > .sec-tools { opacity: 1; pointer-events: auto; }
+    .sec-tools button { width: 1.8em; height: 1.8em; border-radius: 999px; border: 0.08em solid #94a3b8; background: #fff; color: #334155;
+      font: 800 1em/1 system-ui, sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,.15); cursor: pointer; display: grid; place-items: center; }
+    .sec-tools button:hover { border-color: #007E8A; color: #007E8A; }
+    .sec-tools button.sec-del:hover { border-color: #e11d48; color: #e11d48; }
+    /* 空白段落：淡黃底＋虛線框＋「請新增歌詞」，填入歌詞後自動消失 */
+    .lyrics-section.sec-empty { background: rgba(242, 215, 92, 0.22); outline: 1.5px dashed #C9A93A; outline-offset: 2px; }
+    .lyrics-section.sec-empty .lyrics-block:empty::before { content: '請新增歌詞'; color: #9A873F; font-weight: 700; }
+    @media (hover: none) { .lyrics-section.has-tools > .sec-tools { opacity: 1; pointer-events: auto; } }
+
     /* 可直接在畫面上點選編輯文字 */
     .editable-focus {
       outline: none;
@@ -1115,6 +1128,61 @@
       changeWysiwygAndFocus(editTarget('block', index, 0));
     }
 
+    // 白紙段落工具（mousedown 先擋下，避免編輯中的段落失焦重畫把按鈕吃掉）
+    function makeSectionTools(secIndex, fs) {
+      const box = document.createElement('div');
+      box.className = 'sec-tools no-print';
+      box.style.fontSize = Math.max(14, Math.round((fs || 38) * 0.42)) + 'pt'; // 預覽會縮小，按鈕跟著紙張字級放大
+      box.contentEditable = 'false';
+      const add = (text, title, cls, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = text; b.title = title; b.setAttribute('aria-label', title);
+        if (cls) b.className = cls;
+        b.addEventListener('pointerdown', e => e.preventDefault());
+        b.addEventListener('mousedown', e => e.preventDefault());
+        b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+        box.appendChild(b);
+      };
+      if (secIndex > 0) add('⤒', '與上一段合併', '', () => mergeSectionUp(secIndex));
+      add('＋', '在下方新增段落', '', () => insertSectionAfter(secIndex));
+      add('－', '刪除這一段', 'sec-del', () => deleteSection(secIndex));
+      return box;
+    }
+    function syncActiveBlock() {
+      const el = document.activeElement;
+      if (el && el.classList?.contains('lyrics-block') && el.isConnected) syncBlockFromDom(el);
+    }
+    function insertSectionAfter(i) {
+      syncActiveBlock();
+      // 新段落標籤：上一段是副歌就給 Verse，否則給 Chorus（點標籤可改）。
+      const label = /chorus|副歌/i.test(currentSong.sections[i]?.label || '') ? 'Verse' : 'Chorus';
+      currentSong.sections.splice(i + 1, 0, { label, lines: [''] });
+      changeWysiwygAndFocus(editTarget('block', i + 1, 0));
+    }
+    function deleteSection(i) {
+      syncActiveBlock();
+      const sec = currentSong.sections[i];
+      if (!sec) return;
+      if (!sectionIsEmpty(sec) && !confirm(`刪除「${sec.label || '這一段'}」？這段歌詞會一起刪除。`)) return;
+      if (currentSong.sections.length === 1) currentSong.sections[0] = { label: 'Verse', lines: [''] };
+      else currentSong.sections.splice(i, 1);
+      selectedWysiwyg = null;
+      if (isPaperEditorActive()) { document.activeElement.dataset.skipBlur = '1'; document.activeElement.blur(); }
+      clearTimeout(redrawAfterBlur);
+      renderPreview();
+    }
+    function mergeSectionUp(i) {
+      syncActiveBlock();
+      const prev = currentSong.sections[i - 1], cur = currentSong.sections[i];
+      if (!prev || !cur) return;
+      const keep = l => String(l).trim();
+      prev.lines = [...prev.lines.filter(keep), ...cur.lines.filter(keep)];
+      if (!prev.lines.length) prev.lines = [''];
+      currentSong.sections.splice(i, 1);
+      if (isPaperEditorActive()) document.activeElement.dataset.skipBlur = '1';
+      changeWysiwygAndFocus(editTarget('block', i - 1, 0));
+    }
+
     // 區塊編輯單位是完整的 Verse/Chorus，而非獨立的一行。
     // 一個很長的段落可因版面分配而在多張紙出現；存檔仍維持 sections[].lines 格式。
     let blockReflowTimer = null;
@@ -1181,6 +1249,7 @@
       const lines = blockLines(blockText(el));
       sec.lines.splice(start, count, ...lines);
       el.dataset.lineCount=String(lines.length);
+      el.closest('.lyrics-section')?.classList.toggle('sec-empty', sectionIsEmpty(sec));
       el.dataset.trailingBreak=blockText(el).endsWith('\n') ? '1' : '0';
       const delta=lines.length-count;
       if (delta) document.querySelectorAll(`.lyrics-block[data-section="${index}"]`).forEach(other=>{
@@ -1224,6 +1293,9 @@
     // 長句可以自動折行；已佔用的頁面高度由 DOM 實際測量，不再只看 Verse 數目。
     // =========================================================================
     let effectivePrintedFontSize = null;
+    // 列印／下載 PDF 時為 true：不畫段落工具、略過空白段落（不會多出空白區塊或空白頁）。
+    let exportingPaper = false;
+    const sectionIsEmpty = sec => !sec || !sec.lines.some(l => String(l).trim());
     let lastLayoutPageCount = 0;
 
     function makeEditableText(kind, text, fontPt, lineHeight, onChange, target) {
@@ -1388,6 +1460,11 @@
         const el = document.createElement('div');
         el.className = 'lyrics-section';
         el.style.marginBottom = '12px';
+        if (!exportingPaper && !continued) {
+          el.classList.add('has-tools');
+          if (sectionIsEmpty(sec)) el.classList.add('sec-empty');
+          el.appendChild(makeSectionTools(secIndex, fs));
+        }
         // 同一段跨頁時只接續歌詞，不重複顯示 Verse／Chorus 等段落標籤。
         if (sec.label.trim() && !continued) {
           const label = makeEditableText('label', sec.label, labelFs, '1.2',
@@ -1411,6 +1488,7 @@
       for(let s=0;s<currentSong.sections.length;s++){
         const sec=currentSong.sections[s];
         if(!sec.lines.length)sec.lines=[''];
+        if(exportingPaper && sectionIsEmpty(sec)) continue;
         const total=sec.lines.length;
         // 一段先試完整放在目前頁；放不下則嘗試移動整段到下一頁。
         let item=addSection(s,0,total,false);
@@ -1558,7 +1636,8 @@
       if (isPaperEditorActive()) document.activeElement.blur();
       submitSongForReview();
       clearTimeout(redrawAfterBlur);
-      renderPreview();
+      exportingPaper = true;
+      try { renderPreview(); } finally { exportingPaper = false; }
 
       const printArea = document.getElementById('printArea');
       if (!printArea) {
@@ -1673,6 +1752,7 @@
         </html>
       `);
       doc.close();
+      renderPreview(); // 列印內容已複製到 iframe，畫面恢復可編輯（含段落工具）
 
       iframe.contentWindow.focus();
       setTimeout(() => {
@@ -1687,12 +1767,14 @@
       if (isPaperEditorActive()) document.activeElement.blur();
       submitSongForReview();
       clearTimeout(redrawAfterBlur);
-      renderPreview();
+      exportingPaper = true;
+      try { renderPreview(); } finally { exportingPaper = false; }
       const element = document.getElementById('printArea');
       const btn = document.getElementById('btnDownloadPdf');
       if (!element) return;
       if (typeof html2pdf !== 'function') {
         alert('PDF 套件尚未載入，請改用「一鍵列印」並選擇另存為 PDF。');
+        renderPreview();
         return;
       }
       const originalText = btn.innerText;
@@ -1721,6 +1803,7 @@
           clone.querySelectorAll('.no-print').forEach(el => el.remove());
           pdfPages.push(clone);
         }
+        renderPreview(); // 已複製輸出用的紙張，畫面恢復可編輯
         let pdf = null;
         for (let i = 0; i < pdfPages.length; i++) {
           const worker = html2pdf().set(opt).from(pdfPages[i]);
