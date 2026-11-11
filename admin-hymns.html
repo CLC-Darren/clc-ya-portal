@@ -102,6 +102,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div id="songCount" class="text-xs text-slate-500 dark:text-slate-400"></div>
             <div class="flex gap-2">
+              <button id="btnDropVersions" class="btn btn-danger hidden" onclick="HymnAdmin.dropExtraVersions()" title="刪除搬移時產生的「版本 2、版本 3…」，每首只保留主要版本">🧹 刪除其他版本</button>
               <button id="btnMigrate" class="btn btn-ghost hidden" onclick="HymnAdmin.migrateStatic()" title="把靜態 Word 歌詞庫全部寫入資料庫，之後只用資料庫管理">📦 靜態歌詞搬進資料庫</button>
               <button id="btnRebuild" class="btn btn-ghost" onclick="HymnAdmin.rebuildIndex()" title="從 Firestore 歌曲重新產生前台搜尋索引">🛠️ 重建搜尋索引</button>
               <button id="btnNew" class="btn btn-primary" onclick="HymnAdmin.openEditor(null)">＋ 新增歌詞</button>
@@ -225,6 +226,6 @@
 
   <script src="header.js?v=20261111-embed-no-header"></script>
   <script src="js/hymn-core.js?v=20261108"></script>
-  <script src="js/hymn-admin.js?v=20261111-migrate"></script>
+  <script src="js/hymn-admin.js?v=20261111-drop-versions"></script>
 </body>
 </html>

@@ -86,11 +86,13 @@
       if (ov) { rows.push(fsToRow(ov, 'override', st)); used.add(ov.id); }
       else rows.push({ key: st.id, id: st.id, kind: 'static', title: st.title, aliases: st.aliases || [], category: st.category || '', note: st.note || '', active: true, updatedAt: 0, updatedBy: '', version: 0, baseTitle: st.title, dupes: st.dupes });
     }
-    for (const d of S.fs.values()) if (!used.has(d.id)) rows.push(fsToRow(d, d.origin === 'static-override' ? 'override' : 'custom', null));
+    // 靜態歌詞庫停用後（清單為空），所有資料庫歌曲一律視為一般歌曲：只有編輯／停用／刪除。
+    for (const d of S.fs.values()) if (!used.has(d.id)) rows.push(fsToRow(d, d.origin === 'static-override' && S.staticSongs.length ? 'override' : 'custom', null));
     rows.forEach(r => { r.isEn = isEnglishTitle(r.title); r.len = titleLength(r.title); });
     rows.sort(defaultOrder);
     S.rows = rows;
     $('btnMigrate').classList.toggle('hidden', !S.canEdit || !rows.some(r => r.kind === 'static'));
+    $('btnDropVersions').classList.toggle('hidden', !S.canEdit || !extraVersions().length);
     const sel = $('fCategory'), cur = sel.value;
     sel.innerHTML = '<option value="">全部分類</option>' + FILTER_CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     sel.value = FILTER_CATS.includes(cur) ? cur : '';
@@ -765,6 +767,22 @@
     }, '搬移靜態歌詞');
   }
 
+  // 搬移時自動產生的「版本 2、版本 3…」：一次刪除，每首只保留主要版本。
+  const extraVersions = () => S.rows.filter(r => /^版本 \d+$/.test(r.note || '') &&
+    S.rows.some(o => o !== r && H.normKey(o.title) === H.normKey(r.title) && !o.note));
+  async function dropExtraVersions() {
+    if (!S.canEdit || S.busy) return;
+    const list = extraVersions();
+    if (!list.length) { alert('沒有需要刪除的「版本 2、版本 3…」。'); return; }
+    if (!confirm(`將永久刪除 ${list.length} 首搬移時產生的其他版本（每首保留備註空白的主要版本）：\n\n${list.map(r => `${r.title}｜${r.note}`).join('\n')}\n\n修改紀錄會保留。確定刪除？`)) return;
+    await guarded(async () => {
+      let n = 0;
+      for (const r of list) { await removeSong(r.id, 'delete-extra-version'); n++; $('listStatus').textContent = `已刪除 ${n}/${list.length}…`; }
+      await loadAll(); verifySync();
+      alert(`完成：已刪除 ${n} 首其他版本。`);
+    }, '刪除其他版本');
+  }
+
   async function rebuildIndex() {
     if (!S.canEdit || !confirm('從 Firestore 目前所有後台歌曲重新產生前台搜尋索引？（索引不一致時使用）')) return;
     await guarded(async () => {
@@ -870,7 +888,7 @@
   }
   function page(d) { S.f.page += d; renderList(); }
 
-  window.HymnAdmin = { migrateStatic, showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
+  window.HymnAdmin = { migrateStatic, dropExtraVersions, showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
 
   document.addEventListener('DOMContentLoaded', () => {
     initializeBulk();
