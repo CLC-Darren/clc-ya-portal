@@ -819,6 +819,7 @@
       $('autoLabelPanel').classList.remove('hidden');
       $('autoLabelPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, '分析段落');
+    renderAutoLabel(); // 分析期間按鈕是忙碌狀態，結束後重畫才能按「寫入」
   }
   function renderAutoLabel() {
     const list = S.autoLabel, on = list.filter(x => x.on).length;
