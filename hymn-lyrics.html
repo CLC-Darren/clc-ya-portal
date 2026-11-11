@@ -229,14 +229,14 @@
     #searchCard { order:0; }
     #layoutSettingsCard, #pptControls { order:1; min-width:0; }
     #lyricsPreviewColumn, #pptPreviewColumn { order:2; min-width:0; }
-    #downloadActions { order:3; min-width:0; }
+    #adminSaveCard, #downloadActions { order:3; min-width:0; }
     #quickSongAdmin { order:4; min-width:0; }
     @media screen and (min-width:1024px) {
       #leftSidebar { display:flex; flex-direction:column; flex:0 0 410px; min-width:0; gap:16px; }
       #rightPreview { display:flex; flex:1; min-width:0; }
       #printWorkspace:not(.hidden), #pptWorkspace:not(.hidden) { display:flex; flex-direction:column; gap:16px; width:100%; }
       #printPreview:not(.hidden), #pptPreview:not(.hidden) { display:flex; flex:1; min-width:0; }
-      #layoutSettingsCard, #downloadActions, #quickSongAdmin, #pptControls, #lyricsPreviewColumn, #pptPreviewColumn { order:initial; }
+      #layoutSettingsCard, #adminSaveCard, #downloadActions, #quickSongAdmin, #pptControls, #lyricsPreviewColumn, #pptPreviewColumn { order:initial; }
       #pptControls { width:100%; }
       #lyricsPreviewColumn, #pptPreviewColumn { width:100%; }
     }
@@ -374,11 +374,11 @@
           <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
         </label>
       </div>
-      <div class="flex flex-col gap-2 items-stretch">
-        <span id="quickSongSaveStatus" role="status" class="add-admin-only flex-1 text-xs text-slate-500 dark:text-slate-400"></span>
-        <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="add-admin-only w-full rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-4 py-3 text-white font-extrabold text-sm transition active:scale-[0.99]">＋新增目前歌詞至資料庫</button>
-        <button type="button" onclick="exitAddSongMode()" class="w-full rounded-xl border border-slate-300 dark:border-white/15 px-4 py-2 text-xs font-bold hover:bg-slate-500/10">← 返回搜尋</button>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="exitAddSongMode()" class="rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2.5 text-xs font-bold hover:bg-slate-500/10">← 返回繼續搜尋</button>
+        <button type="button" onclick="confirmAddSong()" class="rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-3 py-2.5 text-white text-xs font-extrabold transition active:scale-[0.98]">確認新增歌曲 ↓</button>
       </div>
+      <p id="addSongHint" class="hidden text-xs text-rose-500"></p>
         </div>
       
         <div class="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
@@ -442,6 +442,12 @@
 
 
       </div>
+<!-- 管理員新增歌曲：最後存入資料庫（獨立區塊，放在列印區塊上方；黃色與列印的藍綠色區分） -->
+<div id="adminSaveCard" class="hidden no-print rounded-2xl border border-[#9A873F]/60 bg-[#F2D75C]/10 p-4 shadow-sm space-y-2">
+          <p class="text-xs font-bold text-[#7A6420] dark:text-[#F2D75C]">🔒 管理員：歌名、備註與白紙上的歌詞確認無誤後存入歌詞庫</p>
+          <span id="quickSongSaveStatus" role="status" class="block text-xs text-slate-500 dark:text-slate-400"></span>
+          <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="w-full py-3 rounded-2xl border border-[#F2D75C] bg-[#F2D75C] hover:bg-[#E9CB45] text-[#4B3B30] font-extrabold text-sm shadow-sm transition active:scale-[0.99]">💾 確認新增至歌詞資料庫</button>
+        </div>
 <div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-2">
           <button onclick="triggerPrint()" class="w-full py-3 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-95 flex items-center justify-center space-x-2">
             <span>🖨️ 一鍵列印 (可選另存 PDF)</span>
@@ -2118,6 +2124,7 @@
       document.querySelectorAll('.add-user-only').forEach(el=>el.classList.toggle('hidden',granted));
       const inPpt=!document.getElementById('pptWorkspace')?.classList.contains('hidden');
       document.getElementById('addSongLinkRow')?.classList.toggle('hidden',inPpt);
+      document.getElementById('adminSaveCard')?.classList.toggle('hidden',!(granted && addSongMode && !inPpt));
     }
     // 新增歌曲模式：左側搜尋區換成新增表單、右側白紙清空成一段空白 Verse；列印／排版設定維持不變。
     let addSongMode=false;
@@ -2144,6 +2151,19 @@
       const t=document.getElementById('quickSongTitle'); t.dataset.manual='1'; t.focus();
     }
     function exitAddSongMode(){ setAddSongMode(false); }
+    // 「確認新增歌曲」：歌名已即時帶到白紙；捲到白紙並把游標放到第一段歌詞，直接開始輸入。
+    function confirmAddSong(){
+      const hint=document.getElementById('addSongHint');
+      const name=document.getElementById('quickSongTitle').value.trim();
+      if(!name){ hint.textContent='請先輸入歌名。'; hint.classList.remove('hidden'); document.getElementById('quickSongTitle').focus(); return; }
+      hint.classList.add('hidden');
+      const col=document.getElementById('lyricsPreviewColumn');
+      col?.scrollIntoView({behavior:'smooth',block:'start'});
+      setTimeout(()=>{
+        const first=document.querySelector('#previewCanvas [data-line-count]');
+        if(first){ first.focus({preventScroll:true}); }
+      },450);
+    }
     window.addEventListener('clc-admin-changed',updateQuickAdminVisibility);
     function quickSongStatus(message,error=false){
       const el=document.getElementById('quickSongSaveStatus');
@@ -2228,7 +2248,7 @@
       }catch(e){
         console.error('頁尾新增歌詞失敗',e);
         quickSongStatus('新增失敗：'+(e?.code==='permission-denied'?'目前 Firebase 權限不足，請確認 admin 權限及 hymn_songs／revisions／hymn_meta 規則。':e.message||e),true);
-      }finally{btn.disabled=false;btn.textContent='＋新增目前歌詞至資料庫';}
+      }finally{btn.disabled=false;btn.textContent='💾 確認新增至歌詞資料庫';}
     }
 
     window.addEventListener('resize', () => { if (!isPaperEditorActive()) autoFitPreview(); if (!document.getElementById('pptWorkspace').classList.contains('hidden')) paintPptPage(); });
