@@ -475,8 +475,8 @@
           <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="image" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 自行上傳背景</label>
           <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="preset" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 其他背景</label>
         </fieldset>
-        <div id="pptImageOptions" class="hidden space-y-3">
-          <div id="pptPresetOptions" class="hidden space-y-2">
+          <div id="pptPresetOptions" class="space-y-2">
+            <p class="font-bold text-xs">背景圖庫<span class="font-normal text-slate-500">（點縮圖直接套用）</span></p>
             <div class="flex items-center gap-1.5">
               <button type="button" id="pptPresetPrev" onclick="scrollPptPresets(-1)" aria-label="上一組背景" class="shrink-0 w-7 h-7 rounded-lg border border-slate-300 dark:border-white/15 font-bold disabled:opacity-30">‹</button>
               <div id="pptPresetStrip" class="flex gap-2 overflow-x-auto flex-1 min-w-0 scroll-smooth py-0.5" style="scrollbar-width:none"></div>
@@ -484,6 +484,7 @@
             </div>
             <p id="pptPresetStatus" class="text-xs text-slate-500">點選縮圖套用背景（可左右滑動）。</p>
           </div>
+        <div id="pptImageOptions" class="hidden space-y-3">
           <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-3 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
           <input id="pptImageFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
           <p id="pptImageStatus" class="text-xs text-slate-500">圖片只用於本次輸出，不上傳伺服器。</p>
@@ -1724,7 +1725,7 @@
       document.getElementById('tabPrint').setAttribute('aria-selected', String(!isPpt));
       document.getElementById('tabPpt').setAttribute('aria-selected', String(isPpt));
       document.getElementById('pptExtraSongs').classList.toggle('hidden', !isPpt);
-      if (isPpt) { pptState.page = 0; renderPptPreview(); }
+      if (isPpt) { pptState.page = 0; renderPptPreview(); initPptPresets(); }
       else requestAnimationFrame(autoFitPreview);
     }
     function pptSongSnapshot() {
@@ -1752,10 +1753,9 @@
         pptState.imageBrightness = cached ? cached.brightness : null;
       }
       document.getElementById('pptImageOptions').classList.toggle('hidden', !isBg);
-      document.getElementById('pptPresetOptions').classList.toggle('hidden', value !== 'preset');
       document.getElementById('pptImageDrop').classList.toggle('hidden', value !== 'image');
       document.getElementById('pptImageStatus').classList.toggle('hidden', value !== 'image');
-      if (value === 'preset') initPptPresets();
+      if (value === 'preset') initPptPresets(true); else markPptPreset();
       autoPptColors();
       renderPptPreview();
     }
@@ -1885,7 +1885,7 @@
     }
 
     // ====== PPT「其他背景」：ppt-backgrounds/index.json 列出的背景，縮圖可左右滑動／箭頭切換 ======
-    async function initPptPresets() {
+    async function initPptPresets(autoApply=false) {
       const strip=document.getElementById('pptPresetStrip'), status=document.getElementById('pptPresetStatus');
       if(!pptState.presets){
         try{
@@ -1901,11 +1901,11 @@
       }
       markPptPreset();
       requestAnimationFrame(updatePptPresetArrows);
-      if(!pptState.bgCache.preset&&pptState.presets.length)applyPptPreset(0);
+      if(autoApply&&!pptState.bgCache.preset&&pptState.presets.length)applyPptPreset(0);
     }
     function markPptPreset(){
       document.querySelectorAll('#pptPresetStrip .ppt-preset').forEach(el=>{
-        const on=Number(el.dataset.i)===pptState.presetIndex;
+        const on=pptState.mode==='image'&&pptState.bgSource==='preset'&&Number(el.dataset.i)===pptState.presetIndex;
         el.classList.toggle('border-teal-500',on); el.classList.toggle('border-transparent',!on);
       });
     }
