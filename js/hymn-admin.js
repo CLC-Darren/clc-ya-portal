@@ -45,7 +45,7 @@
     $('viewerNote').classList.toggle('hidden', S.canEdit);
     $('panel').classList.remove('hidden');
     ['btnNew', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources', 'bulkSave', 'bulkFiles'].forEach(id => { $(id).disabled = !S.canEdit; });
-    if (!S.entered) { S.entered = true; loadAll(); }
+    if (!S.entered) { S.entered = true; loadAll(); if (S.canEdit) loadSubmissions(); }
     else { renderList(); renderSources(); }
   }
 
@@ -417,8 +417,14 @@
     try {
       await writeSong({ id: ed.id, title: f.title, aliases: f.aliases, category: f.category, lyrics: a.normalized, active: f.active,
         note: f.note, origin: ed.origin, baseId: ed.baseId, baseTitle: ed.baseTitle, originalLyrics: ed.originalLyrics, action: ed.existing ? 'update' : 'create' });
+      const subId = ed.submissionId;
       closeEditor();
       S.busy = false;
+      if (subId) {
+        await window.db.collection('hymn_submissions').doc(subId)
+          .update({ status: 'approved', reviewedBy: window.auth.currentUser.email, reviewedAt: ts() }).catch(e => console.warn(e));
+        loadSubmissions();
+      }
       await loadAll(); verifySync();
     } catch (e) { console.error(e); showError('儲存失敗：' + friendly(e)); }
     finally { S.busy = false; $('edSave').disabled = false; $('edSave').textContent = '💾 儲存'; }
@@ -983,9 +989,60 @@
 
   function showTab(t) {
     $('tabSongs').classList.toggle('hidden', t !== 'songs'); $('tabSources').classList.toggle('hidden', t !== 'sources');
+    $('tabSubs').classList.toggle('hidden', t !== 'subs');
     $('tabBtnSongs').className = 'btn ' + (t === 'songs' ? 'tab-on' : 'btn-ghost');
     $('tabBtnSources').className = 'btn ' + (t === 'sources' ? 'tab-on' : 'btn-ghost');
+    $('tabBtnSubs').className = 'btn ' + (t === 'subs' ? 'tab-on' : 'btn-ghost');
     if (t === 'sources' && !S.sourcesLoaded) loadSources();
+    if (t === 'subs') loadSubmissions();
+  }
+
+  // ------------------------------------------------------------------ 待審核（hymn_submissions）
+  S.subs = [];
+  async function loadSubmissions() {
+    try {
+      const snap = await window.db.collection('hymn_submissions').where('status', '==', 'pending').get();
+      S.subs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      $('subsStatus').textContent = S.subs.length ? '' : '目前沒有待審核的歌詞。';
+    } catch (e) {
+      S.subs = [];
+      $('subsStatus').textContent = e?.code === 'permission-denied'
+        ? '讀取失敗：請確認 Firebase 線上規則已加入 hymn_submissions 段落。' : '讀取失敗：' + friendly(e);
+    }
+    const n = S.subs.length;
+    $('subsCount').textContent = n; $('subsCount').classList.toggle('hidden', !n);
+    $('subsList').innerHTML = S.subs.map((x, i) => {
+      const dup = S.rows.some(r => H.normKey(r.title) === H.normKey(x.title));
+      return `<details class="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-brand-card p-3 text-sm">
+        <summary class="flex flex-wrap items-center gap-2 cursor-pointer">
+          <b>${esc(x.title)}</b>
+          ${dup ? '<span class="chip bg-amber-500/15 text-amber-600">歌詞庫已有同名歌</span>' : ''}
+          <span class="text-xs text-slate-500">${x.createdAt?.toDate ? esc(x.createdAt.toDate().toLocaleString('zh-TW')) : ''}</span>
+          <span class="ml-auto flex gap-2">
+            <button type="button" class="btn btn-primary" data-sub-add="${i}" ${S.canEdit ? '' : 'disabled'}>加入歌詞庫</button>
+            <button type="button" class="btn btn-danger" data-sub-del="${i}" ${S.canEdit ? '' : 'disabled'}>不採用</button>
+          </span>
+        </summary>
+        <pre class="mt-2 whitespace-pre-wrap font-sans text-[13px] leading-relaxed">${esc(x.lyrics)}</pre>
+      </details>`;
+    }).join('');
+    $('subsList').querySelectorAll('[data-sub-add]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); reviewSubmission(S.subs[Number(b.dataset.subAdd)]); }));
+    $('subsList').querySelectorAll('[data-sub-del]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); rejectSubmission(S.subs[Number(b.dataset.subDel)]); }));
+  }
+  async function reviewSubmission(sub) {
+    if (!S.canEdit || !sub) return;
+    await openEditor(null);
+    $('edName').value = sub.title;
+    $('edLyrics').value = sub.lyrics;
+    S.ed.submissionId = sub.id;
+    refreshPreview();
+  }
+  async function rejectSubmission(sub) {
+    if (!S.canEdit || !sub || !confirm(`不採用「${sub.title}」？這筆送審資料會被刪除。`)) return;
+    try { await window.db.collection('hymn_submissions').doc(sub.id).delete(); }
+    catch (e) { alert('刪除失敗：' + friendly(e)); }
+    loadSubmissions();
   }
   function page(d) { S.f.page += d; renderList(); }
 

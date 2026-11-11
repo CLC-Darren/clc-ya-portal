@@ -374,6 +374,10 @@
           <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
         </label>
       </div>
+      <label class="add-user-only flex items-start gap-2 text-xs font-bold">
+        <input id="allowSubmitSong" type="checkbox" checked class="mt-0.5 accent-[#007E8A] shrink-0">
+        <span>允許本歌詞審核後加入歌詞庫 <span class="font-normal text-slate-500">（列印或下載 PDF 時送給管理員審核）</span></span>
+      </label>
       <div class="grid grid-cols-2 gap-2">
         <button type="button" onclick="exitAddSongMode()" class="rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2.5 text-xs font-bold hover:bg-slate-500/10">← 返回繼續搜尋</button>
         <button type="button" onclick="confirmAddSong()" class="rounded-xl bg-[#007E8A] hover:bg-[#006C77] px-3 py-2.5 text-white text-xs font-extrabold transition active:scale-[0.98]">確認新增歌曲 ↓</button>
@@ -1544,6 +1548,7 @@
     // =========================================================================
     function triggerPrint() {
       if (isPaperEditorActive()) document.activeElement.blur();
+      submitSongForReview();
       clearTimeout(redrawAfterBlur);
       renderPreview();
 
@@ -1672,6 +1677,7 @@
 
     async function exportToPdfFile() {
       if (isPaperEditorActive()) document.activeElement.blur();
+      submitSongForReview();
       clearTimeout(redrawAfterBlur);
       renderPreview();
       const element = document.getElementById('printArea');
@@ -2145,18 +2151,43 @@
       resetLayoutDefaults();
       for(const id of ['quickSongTitle','quickSongNote','quickSongAliases']) document.getElementById(id).value='';
       document.getElementById('quickSongCategory').value='慢歌';
+      document.getElementById('allowSubmitSong').checked=true;
+      document.getElementById('addSongHint').className='hidden text-xs text-rose-500';
       quickSongStatus('');
       setAddSongMode(true);
       renderAll(); renderSetlist();
       const t=document.getElementById('quickSongTitle'); t.dataset.manual='1'; t.focus();
     }
     function exitAddSongMode(){ setAddSongMode(false); }
+    // 一般使用者自行新增的歌：列印／下載 PDF 時（且勾選允許）送到 hymn_submissions 待審核；不影響列印本身。
+    const submittedSongs=new Set();
+    async function submitSongForReview(){
+      try{
+        if(!addSongMode || window.isAdmin || !document.getElementById('allowSubmitSong')?.checked || !window.db) return;
+        const H=window.HymnCore;
+        const title=(H?.stripBrackets?H.stripBrackets(currentSong.title||''):String(currentSong.title||'')).trim();
+        const lyrics=currentSong.sections.filter(sec=>sec.lines.some(l=>l.trim()))
+          .map(sec=>[sec.label,...sec.lines.filter(l=>l.trim())].join('\n')).join('\n\n');
+        if(!title || lyrics.length<25 || title.length>100 || lyrics.length>20000) return;
+        const key=title+'|'+lyrics.replace(/\s+/g,'');
+        const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key.normalize('NFKC')));
+        const id=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,40);
+        if(submittedSongs.has(id)) return;
+        submittedSongs.add(id);
+        // 已有人送過同一首時規則會拒絕（視為已送出），不需提示錯誤。
+        await window.db.collection('hymn_submissions').doc(id).set({
+          title,lyrics,status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(()=>{});
+        const hint=document.getElementById('addSongHint');
+        if(hint){hint.textContent='📨 已送給管理員審核，通過後會加入歌詞庫。';hint.className='text-xs text-teal-600 dark:text-teal-400';}
+      }catch(err){console.warn('送審失敗：',err);}
+    }
     // 「確認新增歌曲」：歌名已即時帶到白紙；捲到白紙並把游標放到第一段歌詞，直接開始輸入。
     function confirmAddSong(){
       const hint=document.getElementById('addSongHint');
       const name=document.getElementById('quickSongTitle').value.trim();
-      if(!name){ hint.textContent='請先輸入歌名。'; hint.classList.remove('hidden'); document.getElementById('quickSongTitle').focus(); return; }
-      hint.classList.add('hidden');
+      if(!name){ hint.textContent='請先輸入歌名。'; hint.className='text-xs text-rose-500'; document.getElementById('quickSongTitle').focus(); return; }
+      hint.className='hidden text-xs text-rose-500';
       const col=document.getElementById('lyricsPreviewColumn');
       col?.scrollIntoView({behavior:'smooth',block:'start'});
       setTimeout(()=>{

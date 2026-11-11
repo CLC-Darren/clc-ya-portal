@@ -180,6 +180,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- 使用者自行新增、列印／下載時送出的待審核歌詞 ----------
+    // 不需登入即可「新增」（只能新增、不能讀或改）；文件 ID＝歌名＋歌詞的雜湊，同一首重複送出會被擋下。
+    // 管理員可讀、改狀態、刪除；Google Apps Script 每日彙整寄信給管理員。
+    match /hymn_submissions/{subId} {
+      allow create: if subId.matches('^[a-f0-9]{40}$')
+        && request.resource.data.keys().hasOnly(['title', 'lyrics', 'status', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.lyrics is string
+        && request.resource.data.lyrics.size() >= 25 && request.resource.data.lyrics.size() <= 20000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+
     // ---------- 歌詞搜尋索引（只有歌名 / 別名 / 分類 / ID，不含歌詞）----------
     // 公開 get：前台 Worker 需要讀取；禁止 list；只有 hymn_meta/index 這一份文件可寫。
     match /hymn_meta/{docId} {
