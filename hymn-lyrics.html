@@ -1767,6 +1767,9 @@
       document.getElementById('tabPrint').setAttribute('aria-selected', String(!isPpt));
       document.getElementById('tabPpt').setAttribute('aria-selected', String(isPpt));
       document.getElementById('pptExtraSongs').classList.toggle('hidden', !isPpt);
+      // PPT 頁籤不顯示新增歌曲（表單收起、按鈕隱藏），避免畫面太亂。
+      if (isPpt && addSongMode) exitAddSongMode();
+      updateQuickAdminVisibility();
       if (isPpt) { pptState.page = 0; seedSetlist(); renderPptPreview(); initPptPresets(); }
       else { renderSetlist(); requestAnimationFrame(autoFitPreview); }
     }
@@ -2119,7 +2122,8 @@
     // ------------------------------------------------------------------ 管理員頁尾：只新增，不覆蓋，交易式寫入歌曲、歷史與搜尋索引。
     function updateQuickAdminVisibility() {
       const granted=!!(window.isAdmin && window.auth?.currentUser);
-      document.getElementById('btnAddSongMode')?.classList.toggle('hidden',!granted || addSongMode);
+      const inPpt=!document.getElementById('pptWorkspace')?.classList.contains('hidden');
+      document.getElementById('btnAddSongMode')?.classList.toggle('hidden',!granted || addSongMode || inPpt);
       if(!granted && addSongMode) exitAddSongMode();
     }
     // 新增歌曲模式：左側搜尋區換成新增表單、右側白紙清空成一段空白 Verse；列印／排版設定維持不變。
