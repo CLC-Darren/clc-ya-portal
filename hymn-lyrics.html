@@ -154,8 +154,9 @@
     .sec-tools button:hover { border-color: #007E8A; color: #007E8A; }
     .sec-tools button.sec-del:hover { border-color: #e11d48; color: #e11d48; }
     /* 空白段落：網站主色（藍綠）淡底＋虛線框＋小字「請新增歌詞」，填入歌詞後自動消失 */
-    .lyrics-section.sec-empty { background: rgba(127, 214, 223, 0.16); outline: 1.5px dashed #7fd6df; outline-offset: 2px; }
-    .lyrics-section.sec-empty .lyrics-block:empty::before { content: '＋ 請新增歌詞'; display: inline-block; font-size: 0.42em; line-height: 2.98; font-weight: 600; letter-spacing: 0.08em; color: #007E8A; opacity: 0.75; }
+    :root { --empty-bg: rgba(127, 214, 223, 0.16); --empty-border: #7fd6df; --empty-text: #007E8A; }
+    .lyrics-section.sec-empty { background: var(--empty-bg); outline: 1.5px dashed var(--empty-border); outline-offset: 2px; }
+    .lyrics-section.sec-empty .lyrics-block:empty::before { content: '＋ 請新增歌詞'; display: inline-block; font-size: 0.42em; line-height: 2.98; font-weight: 600; letter-spacing: 0.08em; color: var(--empty-text); opacity: 0.8; }
     @media (hover: none) { .lyrics-section.has-tools > .sec-tools { opacity: 1; pointer-events: auto; } }
 
     /* 可直接在畫面上點選編輯文字 */
@@ -547,14 +548,6 @@
             <option value="0.35">35%</option>
             <option value="0.25">25%</option>
           </select>
-        </div>
-      </div>
-
-      <!-- 多行區塊 WYSIWYG：整段自由編輯，自動依紙張空間換頁。 -->
-      <div id="wysiwygToolbar" class="w-full mb-3 no-print text-[11px] space-y-2">
-        <div class="flex flex-wrap gap-2 items-center">
-          <button type="button" onclick="addWysiwygSection()" class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] px-2.5 py-1.5 font-bold">＋新增段落</button>
-          <span class="text-slate-500 dark:text-slate-400">直接在白紙的一整段歌詞中跨行編輯、貼上或刪除；超出頁面會自動分頁。本次編輯不會自動修改資料庫。</span>
         </div>
       </div>
 
