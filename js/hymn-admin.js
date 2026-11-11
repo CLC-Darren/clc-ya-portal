@@ -44,7 +44,7 @@
     gate('', false);
     $('viewerNote').classList.toggle('hidden', S.canEdit);
     $('panel').classList.remove('hidden');
-    ['btnNew', 'btnRebuild', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources', 'bulkSave', 'bulkFiles'].forEach(id => { $(id).disabled = !S.canEdit; });
+    ['btnNew', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources', 'bulkSave', 'bulkFiles'].forEach(id => { $(id).disabled = !S.canEdit; });
     if (!S.entered) { S.entered = true; loadAll(); }
     else { renderList(); renderSources(); }
   }
@@ -93,7 +93,9 @@
     S.rows = rows;
     $('btnMigrate').classList.toggle('hidden', !S.canEdit || !rows.some(r => r.kind === 'static'));
     $('btnDropVersions').classList.toggle('hidden', !S.canEdit || !extraVersions().length);
-    $('btnAutoLabel').classList.toggle('hidden', !S.canEdit || !window.HymnAutoLabel);
+    // 只有「沒有段落標記、且判斷得出分段」的歌存在時才顯示；已標記或已編輯過標記的歌永遠不會被重新標記。
+    const needLabel = !!window.HymnAutoLabel && [...S.fs.values()].some(d => d.lyrics && window.HymnAutoLabel.propose(d.lyrics, d.title));
+    $('btnAutoLabel').classList.toggle('hidden', !S.canEdit || !needLabel);
     const sel = $('fCategory'), cur = sel.value;
     sel.innerHTML = '<option value="">全部分類</option>' + FILTER_CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     sel.value = FILTER_CATS.includes(cur) ? cur : '';
@@ -882,7 +884,8 @@
   }
 
   async function rebuildIndex() {
-    if (!S.canEdit || !confirm('從 Firestore 目前所有後台歌曲重新產生前台搜尋索引？（索引不一致時使用）')) return;
+    // 只依現有歌曲重新產生搜尋索引，歌曲資料本身不會被修改或刪除，因此不需確認。
+    if (!S.canEdit) return;
     await guarded(async () => {
       await loadFs();
       const songs = [...S.fs.values()].map(d => indexEntry({ id: d.id, title: d.title, aliases: d.aliases || [], category: d.category || '', active: d.active !== false, baseId: d.baseId, baseTitle: d.baseTitle, note: d.note || '', lyrics: d.lyrics }));

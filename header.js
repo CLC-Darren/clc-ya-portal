@@ -278,6 +278,8 @@ function renderHymnPageMenu() {
   dropdown.innerHTML = `
     <a href="hymn-lyrics.html" class="${linkClasses}${page === 'hymn-lyrics' ? activeClasses : ''}"${page === 'hymn-lyrics' ? ' aria-current="page"' : ''}>🎵 搜尋歌詞</a>
     <a href="admin-hymns.html" class="${linkClasses}${page === 'admin-hymns' ? activeClasses : ''}"${page === 'admin-hymns' ? ' aria-current="page"' : ''}>📒 歌詞管理</a>
+    ${page === 'admin-hymns' ? `<div class="hymn-admin-only my-1 border-t border-slate-200 dark:border-white/10"></div>
+    <button type="button" class="hymn-admin-only w-full text-left ${linkClasses}" onclick="setHymnPageMenuOpen(false); window.HymnAdmin?.rebuildIndex();" title="前台搜尋找不到歌或歌名不對時使用；只重新整理索引，不會改動歌曲">🛠️ 重建搜尋索引</button>` : ''}
   `;
   gear.insertAdjacentElement('afterend', dropdown);
 }
@@ -302,6 +304,8 @@ window.toggleHymnPageMenu = async function() {
     await triggerAdminLogin();
     if (!window.canViewAdmin) return;
   }
+  // 重建索引只給可編輯的管理員（檢視者看不到）。
+  menu.querySelectorAll('.hymn-admin-only').forEach(el => el.classList.toggle('hidden', !window.isAdmin));
   setHymnPageMenuOpen(menu.classList.contains('hidden'));
 };
 

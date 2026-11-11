@@ -343,18 +343,6 @@
           <p id="setlistHint" class="text-[11px] text-slate-500">在上方輸入歌名按「抓取」就會加入歌單；點歌名可切換到該首編輯。</p>
         </div>
 
-        <!-- V3：只影響搜尋建議排序，不觸碰 A4/A3/A2 排版邏輯。 -->
-        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <label for="hymnSortSelect" class="font-bold whitespace-nowrap">搜尋結果排序</label>
-          <select id="hymnSortSelect" class="rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#11131B] px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200">
-            <option value="relevance">符合度（預設）</option>
-            <option value="length-desc">歌詞字數：多到少</option>
-            <option value="length-asc">歌詞字數：少到多</option>
-            <option value="stroke-desc">歌名筆畫：多到少</option>
-            <option value="stroke-asc">歌名筆畫：少到多</option>
-          </select>
-        </div>
-
         <!-- 狀態進度提示 -->
         <div id="fetchStatus" class="hidden text-xs rounded-xl p-2.5"></div>
         <!-- V2：連結型來源（只能開啟外部網站搜尋，不會自動取得歌詞） -->
