@@ -2061,7 +2061,7 @@
       printArea.style.margin = '0 auto';
       canvas.appendChild(printArea);
       const pages = [];
-      const titleFs = Math.round(fs * (currentFormat === 'A4' ? 1.26 : currentFormat === 'A3' ? 1.28 : 1.16));
+      const titleFs = fs; // 歌名和歌詞同樣大小
       const labelFs = Math.round(fs * (currentFormat === 'A4' ? 0.73 : currentFormat === 'A3' ? 0.71 : 0.70));
       const makePage = () => {
         const page = document.createElement('div');
