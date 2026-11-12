@@ -1214,7 +1214,8 @@
     let wysiwygComposition = false;
     let redrawAfterBlur = null;
     let blockReflowTimer = null;
-    let hideSectionLabels = (() => { try { return localStorage.getItem('hymnHideLabels') === '1'; } catch (_) { return false; } })();
+    // 預設隱藏段落標籤；使用者按過「顯示標籤」才記住顯示
+    let hideSectionLabels = (() => { try { return localStorage.getItem('hymnHideLabels') !== '0'; } catch (_) { return true; } })();
     const paperHost = () => document.getElementById('printArea');
 
     function isPaperEditorActive() {
