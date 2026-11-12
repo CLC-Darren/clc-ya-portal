@@ -316,6 +316,9 @@
     /* PPT 縮圖列：隱藏橫向捲軸，保留觸控／滑鼠滑動，短歌單依舊置中。 */
     #pptThumbs { position:relative; min-width:0; scrollbar-width:none; -ms-overflow-style:none; touch-action:pan-x; overscroll-behavior-x:contain; cursor:grab; user-select:none; }
     #pptThumbs::-webkit-scrollbar { display:none; }
+    #pptPresetStrip { touch-action:pan-x; overscroll-behavior-x:contain; cursor:grab; user-select:none; }
+    #pptPresetStrip::-webkit-scrollbar { display:none; }
+    #pptPresetStrip.dragging { cursor:grabbing; }
     #pptThumbs.dragging { cursor:grabbing; }
     #pptThumbs > button:first-child { margin-left:auto; }
     #pptThumbs > button:last-child { margin-right:auto; }
@@ -2660,11 +2663,43 @@
           strip.dataset.ready='1';
           strip.addEventListener('scroll',updatePptPresetArrows,{passive:true});
           window.addEventListener('resize',updatePptPresetArrows);
+          enableDragScroll(strip);
         }
       }
       markPptPreset();
       requestAnimationFrame(updatePptPresetArrows);
       if(autoApply&&!pptState.bgCache.preset&&pptState.presets?.length)applyPptPreset(0);
+    }
+    // 縮圖列：滑鼠按住左右拖曳、滑鼠滾輪也能左右捲動；手機用手指滑（瀏覽器原生）。拖曳時不會誤點縮圖。
+    function enableDragScroll(strip){
+      let id=null, x0=0, s0=0, moved=false;
+      strip.addEventListener('pointerdown',e=>{
+        moved=false;
+        if(e.pointerType!=='mouse'||e.button!==0)return;
+        id=e.pointerId; x0=e.clientX; s0=strip.scrollLeft;
+      });
+      strip.addEventListener('pointermove',e=>{
+        if(id!==e.pointerId)return;
+        const dx=e.clientX-x0;
+        if(!moved&&Math.abs(dx)<=4)return;
+        if(!moved){ moved=true; strip.setPointerCapture(e.pointerId); strip.classList.add('dragging'); strip.style.scrollBehavior='auto'; }
+        strip.scrollLeft=s0-dx; e.preventDefault();
+      });
+      const end=e=>{
+        if(id!==e.pointerId)return;
+        id=null; strip.classList.remove('dragging'); strip.style.scrollBehavior='';
+        if(strip.hasPointerCapture(e.pointerId))strip.releasePointerCapture(e.pointerId);
+      };
+      strip.addEventListener('pointerup',end); strip.addEventListener('pointercancel',end);
+      strip.addEventListener('click',e=>{ if(moved){ e.preventDefault(); e.stopImmediatePropagation(); moved=false; } },true);
+      strip.addEventListener('dragstart',e=>e.preventDefault());
+      strip.addEventListener('wheel',e=>{
+        if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return; // 觸控板左右滑動交給瀏覽器
+        const max=strip.scrollWidth-strip.clientWidth;
+        if(max<=0)return;
+        strip.style.scrollBehavior='auto'; strip.scrollLeft+=e.deltaY; strip.style.scrollBehavior='';
+        e.preventDefault();
+      },{passive:false});
     }
     function markPptPreset(){
       document.querySelectorAll('#pptPresetStrip .ppt-preset').forEach(el=>{
