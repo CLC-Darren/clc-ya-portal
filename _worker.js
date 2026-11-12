@@ -911,6 +911,14 @@ export default {
       return response({ songs: data?.songs || {} });
     }
 
+    // 修復第一句清單（被誤當重複歌名刪掉的第一句歌詞，僅管理員可取得）。
+    if (url.pathname === '/api/hymn-admin-restore') {
+      if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
+      if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入', songs: [] }, 401);
+      const data = await assetJson('/lyrics-db/title-line-restore.json', env, request);
+      return response({ songs: data?.songs || [] });
+    }
+
     if (url.pathname === '/api/hymn-source-check') {
       if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
       if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入' }, 401);

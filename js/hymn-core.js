@@ -58,10 +58,16 @@
     let removedTitleLines = 0;
     let cur = null;
     let seenContent = false;
-    for (const line of lines) {
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
       if (!line) continue;
-      // 開頭幾行若重複歌名（或【歌名】），不當成歌詞。
-      if (!seenContent && (isBracketed(line) || (titleKey && normKey(line) === titleKey))) { removedTitleLines++; continue; }
+      // 開頭的【歌名】不當成歌詞。沒有括號、文字和歌名相同的那一行，只有在它像標題時才略過
+      // （後面接空行、段落標籤、或下一行又重複歌名開頭）；直接接著歌詞時，它就是第一句歌詞，必須保留。
+      if (!seenContent && isBracketed(line)) { removedTitleLines++; continue; }
+      if (!seenContent && titleKey && normKey(line) === titleKey) {
+        const next = lines[li + 1];
+        if (next === undefined || !next || isLabelLine(next) || normKey(next).startsWith(titleKey)) { removedTitleLines++; continue; }
+      }
       if (SKIP_LINE.test(line)) { skipped.push(line); continue; }
       if (isLabelLine(line)) {
         if (cur && cur.lines.length) sections.push(cur);

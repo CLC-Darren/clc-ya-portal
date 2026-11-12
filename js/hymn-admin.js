@@ -94,6 +94,7 @@
     $('btnMigrate').classList.toggle('hidden', !S.canEdit || !rows.some(r => r.kind === 'static'));
     $('btnDropVersions').classList.toggle('hidden', !S.canEdit || !extraVersions().length);
     // 只有「沒有段落標記、且判斷得出分段」的歌存在時才顯示；已標記或已編輯過標記的歌永遠不會被重新標記。
+    refreshRestoreButton();
     const needLabel = !!window.HymnAutoLabel && [...S.fs.values()].some(d => d.lyrics && window.HymnAutoLabel.propose(d.lyrics, d.title));
     $('btnAutoLabel').classList.toggle('hidden', !S.canEdit || !needLabel);
     const sel = $('fCategory'), cur = sel.value;
@@ -889,6 +890,102 @@
     }, '寫入段落標記');
   }
 
+  // ------------------------------------------------------------------ 修復第一句
+  // 靜態歌詞庫搬入時，第一句歌詞和歌名相同的歌被誤當成「重複的歌名」刪掉。
+  // 清單（lyrics-db/title-line-restore.json）由原始靜態歌詞庫比對產生；只有目前第一句正好是「被刪那句的下一句」才判定為需要修復。
+  S.restore = []; S.restoreSrc = null;
+  const firstLyric = (lyrics, title) => { const sec = H.parseLyrics(lyrics, title).sections[0]; return sec ? sec.lines[0] || '' : ''; };
+  function restoreCandidates() {
+    const out = [];
+    for (const c of (S.restoreSrc || [])) {
+      const d = S.fs.get(c.id) || [...S.fs.values()].find(x => H.normKey(x.title) === H.normKey(c.title) && !x.note);
+      if (!d || !d.lyrics) continue;
+      const first = H.normKey(firstLyric(d.lyrics, d.title));
+      if (first === H.normKey(c.line) || first !== H.normKey(c.next)) continue;
+      out.push({ id: d.id, title: d.title, note: d.note || '', line: c.line, next: c.next, on: true });
+    }
+    return out;
+  }
+  async function refreshRestoreButton() {
+    const btn = $('btnRestoreFirst');
+    if (!btn) return;
+    if (!S.restoreSrc) {
+      try {
+        const token = await window.auth.currentUser.getIdToken();
+        const r = await fetch('api/hymn-admin-restore', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+        S.restoreSrc = r.ok && (r.headers.get('content-type') || '').includes('json') ? ((await r.json()).songs || []) : [];
+      } catch (_) { S.restoreSrc = []; }
+    }
+    const n = restoreCandidates().length;
+    btn.textContent = `🩹 修復第一句（${n} 首）`;
+    btn.classList.toggle('hidden', !S.canEdit || !n);
+  }
+  // 在歌詞第一句之前補回被刪的那句（第一個段落標籤之後、原第一句之前）。
+  function insertFirstLine(lyrics, title, line) {
+    const rows = String(lyrics || '').replace(/\r\n?/g, '\n').split('\n');
+    const target = H.normKey(firstLyric(lyrics, title));
+    const at = rows.findIndex(r => r.trim() && H.normKey(r) === target);
+    if (at < 0) return null;
+    rows.splice(at, 0, line);
+    return rows.join('\n');
+  }
+  async function restoreFirstPreview() {
+    if (!S.canEdit || S.busy) return;
+    await guarded(async () => {
+      await loadFs();
+      S.restore = restoreCandidates();
+      renderRestore();
+      $('restorePanel').classList.remove('hidden');
+      $('restorePanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, '檢查第一句');
+    renderRestore();
+  }
+  function renderRestore() {
+    const list = S.restore, on = list.filter(x => x.on).length;
+    $('restoreTitle').textContent = `修復被誤刪的第一句：${list.length} 首（已勾選 ${on}）`;
+    $('restoreApply').disabled = !on || S.busy;
+    $('restoreList').innerHTML = list.length ? list.map((x, i) => `
+      <label class="flex items-start gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-2 py-1.5 text-xs">
+        <input type="checkbox" data-rs="${i}" ${x.on ? 'checked' : ''} class="mt-0.5 accent-[#007E8A]">
+        <span class="min-w-0"><b>${esc(x.title)}${x.note ? '｜' + esc(x.note) : ''}</b><br>
+          <span class="text-emerald-600 dark:text-emerald-400">＋ ${esc(x.line)}</span><br>
+          <span class="text-slate-500">　 ${esc(x.next)} …</span></span>
+      </label>`).join('') : '<p class="text-xs text-slate-500">沒有需要修復的歌。</p>';
+    $('restoreList').querySelectorAll('input[data-rs]').forEach(el => el.addEventListener('change', () => { S.restore[Number(el.dataset.rs)].on = el.checked; renderRestore(); }));
+  }
+  function restoreToggleAll() { const all = S.restore.every(x => x.on); S.restore.forEach(x => { x.on = !all; }); renderRestore(); }
+  function restoreClose() { $('restorePanel').classList.add('hidden'); }
+  async function restoreApply() {
+    const picked = S.restore.filter(x => x.on);
+    if (!picked.length || !S.canEdit || S.busy) return;
+    if (!confirm(`將替 ${picked.length} 首歌補回第一句歌詞，修改紀錄會保留目前版本，可還原。確定？`)) return;
+    await guarded(async () => {
+      const email = window.auth.currentUser.email, idxRef = window.db.collection('hymn_meta').doc('index');
+      let done = 0, skipped = 0;
+      await window.db.runTransaction(async tx => {
+        const idxSnap = await tx.get(idxRef);
+        const snaps = await Promise.all(picked.map(x => tx.get(window.db.collection('hymn_songs').doc(x.id))));
+        const songs = (idxSnap.exists && idxSnap.data().songs) || [];
+        snaps.forEach((snap, k) => {
+          const x = picked[k], p = snap.exists ? snap.data() : null;
+          const lyrics = p && H.normKey(firstLyric(p.lyrics, p.title)) === H.normKey(x.next) ? insertFirstLine(p.lyrics, p.title, x.line) : null;
+          if (!lyrics) { skipped++; return; } // 別人剛改過就跳過
+          const ref = snap.ref, version = (p.version || 0) + 1;
+          tx.set(ref, { ...p, lyrics, version, updatedAt: ts(), updatedBy: email });
+          tx.set(ref.collection('revisions').doc(), { title: p.title, aliases: p.aliases || [], category: p.category || '', note: p.note || '',
+            lyrics, active: p.active, action: 'restore-first-line', version, editedAt: ts(), editedBy: email });
+          const at = songs.findIndex(e => e.i === x.id), entry = indexEntry({ id: x.id, ...p, lyrics });
+          if (at >= 0) songs[at] = entry; else songs.push(entry);
+          done++;
+        });
+        tx.set(idxRef, { songs, rev: Math.max(Date.now(), Number(idxSnap.data()?.rev || 0) + 1), count: songs.length, updatedAt: ts(), updatedBy: email });
+      });
+      restoreClose();
+      await loadAll(); verifySync();
+      alert(`完成：已替 ${done} 首補回第一句${skipped ? `，${skipped} 首內容已變動而略過` : ''}。`);
+    }, '修復第一句');
+  }
+
   async function rebuildIndex() {
     // 只依現有歌曲重新產生搜尋索引，歌曲資料本身不會被修改或刪除，因此不需確認。
     if (!S.canEdit) return;
@@ -1047,7 +1144,7 @@
   }
   function page(d) { S.f.page += d; renderList(); }
 
-  window.HymnAdmin = { migrateStatic, dropExtraVersions, autoLabelPreview, autoLabelToggleAll, autoLabelClose, autoLabelApply, showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
+  window.HymnAdmin = { restoreFirstPreview, restoreToggleAll, restoreClose, restoreApply, migrateStatic, dropExtraVersions, autoLabelPreview, autoLabelToggleAll, autoLabelClose, autoLabelApply, showTab, openEditor, closeEditor, setMode, save, tidy, dedupe, openHistory, closeHistory, page, rebuildIndex, addSource, restoreDefaultSources, saveSources, _state: S };
 
   document.addEventListener('DOMContentLoaded', () => {
     initializeBulk();

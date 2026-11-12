@@ -650,7 +650,7 @@
   </footer>
 
   <script src="header.js?v=20261111-no-theme-toggle"></script>
-  <script src="js/hymn-core.js?v=20261112-order"></script>
+  <script src="js/hymn-core.js?v=20261112-title"></script>
   <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
   <script src="js/hymn-pptx.js?v=20261111-multi-v7"></script>
@@ -778,6 +778,13 @@
       suggestActive = -1;
     }
 
+    // 歌名字數：中文一字算 1，英文一個單字算 1（與歌詞管理的字數相同）。
+    function titleLength(t) {
+      const v = String(t || '').normalize('NFKC').replace(/^[【《〈<\[]|[】》〉>\]]$/g, '');
+      const cjk = [...v].filter(c => /[\u3400-\u9fff\uf900-\ufaff]/.test(c)).length;
+      const words = (v.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, ' ').match(/[A-Za-z0-9]+(?:[,.'’][A-Za-z0-9]+)*/g) || []).length;
+      return cjk + words;
+    }
     function renderSuggestions(items) {
       const box = document.getElementById('hymnSuggest');
       suggestItems = items;
@@ -790,7 +797,7 @@
             ${it.note ? `<span class="block text-[11px] font-bold text-amber-600 dark:text-amber-300 truncate">版本：${escapeSongText(it.note)}</span>` : ''}
             ${it.matchedName && it.matchedName !== it.title ? `<span class="block text-[10px] text-slate-400 truncate">相符別名：${escapeSongText(it.matchedName)}</span>` : ''}
           </span>
-          <span class="shrink-0 text-[10px] text-slate-500">${it.charCount ? Number(it.charCount) + '字' : ''}</span>
+          <span class="shrink-0 text-[10px] text-slate-500">${titleLength(it.title) ? titleLength(it.title) + '字' : ''}</span>
           ${it.category ? `<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escapeSongText(it.category)}</span>` : ''}
         </button>`).join('');
       box.classList.remove('hidden');
@@ -1261,7 +1268,13 @@
       if (cls) b.className = cls;
       b.addEventListener('pointerdown', e => e.preventDefault());
       b.addEventListener('mousedown', e => e.preventDefault());
-      b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+      b.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        // 焦點若還在搜尋框等輸入欄，Ctrl＋Z 會變成復原那個欄位；先移開，白紙的復原才會生效。
+        const a = document.activeElement;
+        if (a && a !== document.body && !a.closest?.('#printArea')) a.blur();
+        fn();
+      });
       box.appendChild(b);
       return b;
     }
@@ -1775,7 +1788,7 @@
         if (anchor && focus && !sameBlock) { e.preventDefault(); enterCrossMode(anchor, focus); }
         return;
       }
-      crossDrag = e.pointerType === 'mouse' ? { block: e.target.closest('.lyrics-block'), anchor: posFromPoint(e.clientX, e.clientY) } : null;
+      crossDrag = (e.pointerType === 'mouse' && e.target.closest('.lyrics-block')) ? { block: e.target.closest('.lyrics-block'), anchor: posFromPoint(e.clientX, e.clientY) } : null;
     }, true);
     document.addEventListener('pointermove', e => {
       if (!crossDrag || !(e.buttons & 1)) return;
@@ -2073,9 +2086,9 @@
       };
       let page = makePage();
       if (currentSong.title.trim()) {
-        const title = makeEditableText('title', currentSong.title, titleFs, '1.17', text => {
-          currentSong.title = text;
-        }, editTarget('title'));
+        // 歌名在白紙上不可修改（可選取複製）；新增歌曲時由左側「歌名」欄位輸入。
+        const title = makeEditableText('title', currentSong.title, titleFs, '1.17', null, editTarget('title'));
+        title.style.userSelect = 'text'; title.style.cursor = 'text';
         title.style.marginBottom = '12px';
         innerOf(page).appendChild(title);
       }
