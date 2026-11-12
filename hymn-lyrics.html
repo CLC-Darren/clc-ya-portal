@@ -473,7 +473,6 @@
         <div id="layoutSaveBox" class="hidden space-y-1 rounded-xl border border-sky-300/40 bg-sky-500/5 p-2.5">
           <div class="flex items-center gap-1">
             <button id="btnSaveLayout" type="button" onclick="saveLayoutDefault()" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-bold text-xs">🔒 存為預設排版（A4／A3／A3多拼）</button>
-            <button type="button" class="hint tip-left" aria-label="說明" data-tip="把 A4、A3、A3 多拼三種紙張目前的段落、字級、行距一次存成這首歌的預設；之後所有人搜尋這首歌都會套用。">i</button>
           </div>
           <p id="layoutSaveStatus" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
         </div>
@@ -1385,7 +1384,8 @@
     // 載入歌曲（或套用管理員預設排版）時記下初始狀態，「回復預設值」回到這裡
     function rememberInitialLayout(song) {
       ensureFormatCopies(song);
-      song._initial = { title: song.title, byFormat: Object.fromEntries(LAYOUT_FORMATS.map(f => [f, cloneSections(song.byFormat[f])])) };
+      song._initial = { title: song.title, byFormat: Object.fromEntries(LAYOUT_FORMATS.map(f => [f, cloneSections(song.byFormat[f])])),
+        fonts: { A4: currentFontSizeA4, A3: currentFontSizeA3, A2: currentFontSizeA2 }, lineHeights: { ...lineHeights }, keepTogether: keepSectionsTogether };
     }
     function resetPaperToDefault() {
       syncActiveBlock();
@@ -1396,6 +1396,10 @@
       currentSong.title = init.title;
       for (const f of LAYOUT_FORMATS) currentSong.byFormat[f] = cloneSections(init.byFormat[f]);
       currentSong.sections = currentSong.byFormat[currentFormat];
+      if (init.fonts) { currentFontSizeA4 = init.fonts.A4; currentFontSizeA3 = init.fonts.A3; currentFontSizeA2 = init.fonts.A2; }
+      if (init.lineHeights) Object.assign(lineHeights, init.lineHeights);
+      if (typeof init.keepTogether === 'boolean') keepSectionsTogether = init.keepTogether;
+      syncLayoutControls();
       syncSongBadge(); renderPreview();
     }
     document.addEventListener('keydown', e => {
@@ -2426,7 +2430,7 @@
       if (!song._id) { setLayoutSaveStatus('只有從教會歌詞庫載入的歌曲可以存預設排版。', true); return; }
       if (isPaperEditorActive()) document.activeElement.blur();
       ensureFormatCopies(song);
-      if (!confirm(`將《${song.title}》目前的 A4、A3、A3 多拼三種排版（段落、字級與行距）存為預設？\n之後所有人搜尋這首歌都會看到這個排版。`)) return;
+      if (!confirm(`將《${song.title}》目前 A4、A3、A3 多拼的排版（段落、字級與行距）存為預設，之後所有人搜尋這首歌都會看到這個排版，確定嗎？`)) return;
       const btn = document.getElementById('btnSaveLayout');
       btn.disabled = true; setLayoutSaveStatus('⏳ 儲存中…');
       try {
@@ -2437,6 +2441,7 @@
           title: String(song.title || '').slice(0, 120), formats, keepTogether: !!keepSectionsTogether, basis: song._basis || '',
           updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: window.auth.currentUser.email
         });
+        rememberInitialLayout(song); // 「回復預設值」從此回到剛存的這份
         setLayoutSaveStatus('✅ 已存為預設排版，所有人之後搜尋這首歌都會套用。');
       } catch (err) {
         setLayoutSaveStatus(err?.code === 'permission-denied'
