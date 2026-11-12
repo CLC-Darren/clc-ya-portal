@@ -559,6 +559,11 @@
           <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTitleColor">第一頁歌名顏色</label><input id="pptTitleColor" type="color" value="#43834f" onchange="setPptColor('title',this.value)" /></div>
           <button type="button" id="pptAutoColors" onclick="autoPptColors()" class="text-xs font-bold text-[#007E8A] dark:text-teal-300 hover:underline">↻ 依背景重新建議配色</button>
         </div>
+        <!-- 管理員：把 PPT 的投影片順序、字級、行距存成每首歌的預設（與歌詞列印的預設排版分開存） -->
+        <div id="pptSaveBox" class="hidden space-y-1 rounded-xl border border-sky-300/40 bg-sky-500/5 p-2.5">
+          <button id="btnSavePpt" type="button" onclick="savePptDefault()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-bold text-xs">🔒 存為 PPT 預設（投影片順序、字級、行距）</button>
+          <p id="pptSaveStatus" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
         <p id="pptStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></p>
       </div>
 </div>
@@ -612,7 +617,6 @@
           <button type="button" id="pptThumbRight" onclick="scrollPptThumbs(1)" aria-label="向右捲動投影片縮圖" class="shrink-0 w-7 h-8 rounded-lg border text-sm font-bold disabled:opacity-30">›</button>
         </div>
         <button type="button" onclick="downloadPptx()" id="btnDownloadPptx" class="w-full py-3 rounded-xl bg-[#007E8A] text-white font-extrabold shadow">📽️ 下載可編輯 PPTX</button>
-        <p class="text-xs text-slate-500 dark:text-slate-400">背景會嵌入投影片，歌名與歌詞仍是 PowerPoint 可編輯的文字方塊。</p>
       </div>
 </div>
 </div>
@@ -792,6 +796,7 @@
         renderAll();
         showStatus(`✅ 已載入【${item.title}】${item.note ? '（' + item.note + '）' : ''}，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
         applySavedLayout(currentSong);
+        loadPptLayout(currentSong);
         input.value = '';
       } catch (err) {
         showStatus(`⚠️ ${err.message || '載入失敗'}。原有歌詞不受影響。`, 'rose');
@@ -850,6 +855,7 @@
             renderAll();
             showStatus(`✅ 成功抓取！來源：${own.source}。請確認歌詞與段落。`, 'emerald');
             applySavedLayout(currentSong);
+            loadPptLayout(currentSong);
             input.value = '';
             return;
           }
@@ -1029,7 +1035,7 @@
       const original = btn.innerHTML;
       btn.disabled = true; btn.innerHTML = '⏳ 正在產生 PPTX…';
       try {
-        const res = await window.HymnPptx.download(pptSongList(), pptOptions());
+        const res = await window.HymnPptx.download(pptSongList(), { ...pptOptions(), order: pptState.order });
         setPptStatus(`✅ 已下載 ${res.fileName}（共 ${res.slides} 張）。`);
       } catch (err) {
         console.error('PPTX 匯出錯誤：', err);
@@ -2218,6 +2224,7 @@
       strip.addEventListener('pointerdown', e => {
         dragged = false;
         if (e.pointerType !== 'mouse' || e.button !== 0) return; // 手機使用原生觸控滑動
+        if (e.target.closest('.ppt-thumb')) return; // 拖曳縮圖＝調整投影片順序
         pointerId = e.pointerId; startX = e.clientX; startScroll = strip.scrollLeft;
       });
       strip.addEventListener('pointermove', e => {
@@ -2240,6 +2247,7 @@
         e.preventDefault(); e.stopImmediatePropagation(); dragged = false;
       }, true);
       strip.addEventListener('scroll', updatePptThumbArrows, {passive:true});
+      initPptThumbReorder(strip);
     }
     function movePptPage(delta) {
       const n = pptState.plan?.slides.length || 0;
@@ -2248,6 +2256,151 @@
       paintPptPage();
     }
     function setPptPage(index) { pptState.page = Number(index); paintPptPage(); }
+
+    // ====== PPT 投影片順序：縮圖拖曳調整；每首歌各自記住自己投影片的順序 ======
+    function pptSongObjects() { return setlist.length ? setlist : [currentSong]; }
+    const isPptPerm = (a, n) => Array.isArray(a) && a.length === n && new Set(a).size === n && a.every(x => Number.isInteger(x) && x >= 0 && x < n);
+    let pptOrderSig = '';
+    function pptSongCounts() {
+      const counts = pptSongObjects().map(() => 0);
+      (pptState.plan?.slides || []).forEach(sl => { const k = sl.song || 0; counts[k] = (counts[k] || 0) + 1; });
+      return counts;
+    }
+    // 歌單或投影片張數改變時，依各首記住的順序重新排；沒變就保留目前（含跨首）的順序。
+    function pptSyncOrder() {
+      const n = pptState.plan.slides.length, counts = pptSongCounts(), songs = pptSongObjects();
+      const sig = songs.map((s, k) => (s._id || s.title || '') + ':' + counts[k] + ':' + (s._pptOrder || []).join(',')).join('|');
+      if (sig === pptOrderSig && isPptPerm(pptState.order, n)) return;
+      pptOrderSig = sig;
+      const order = []; let off = 0;
+      songs.forEach((song, k) => {
+        const c = counts[k] || 0;
+        const own = isPptPerm(song._pptOrder, c) ? song._pptOrder : [...Array(c).keys()];
+        own.forEach(x => order.push(off + x)); off += c;
+      });
+      pptState.order = order;
+    }
+    function pptViewSlides() {
+      const slides = pptState.plan?.slides || [];
+      return isPptPerm(pptState.order, slides.length) ? pptState.order.map(x => slides[x]) : slides;
+    }
+    // 每首歌在目前順序中的相對順序（存預設、換字級後保留用）。
+    function pptRelOrders() {
+      const counts = pptSongCounts(), starts = []; let off = 0;
+      counts.forEach((c, k) => { starts[k] = off; off += c; });
+      const songOf = x => { let k = 0; while (k + 1 < starts.length && x >= starts[k + 1]) k++; return k; };
+      const rel = counts.map(() => []);
+      (pptState.order || []).forEach(x => { const k = songOf(x); rel[k].push(x - starts[k]); });
+      return rel;
+    }
+    function movePptSlide(from, to) {
+      const order = pptState.order.slice();
+      const [x] = order.splice(from, 1);
+      order.splice(to, 0, x);
+      pptState.order = order;
+      pptRelOrders().forEach((rel, k) => { const song = pptSongObjects()[k]; if (song) song._pptOrder = rel; });
+      pptOrderSig = pptSongObjects().map((s, k) => (s._id || s.title || '') + ':' + pptSongCounts()[k] + ':' + (s._pptOrder || []).join(',')).join('|');
+      pptState.page = to;
+      paintPptPage();
+    }
+    function initPptThumbReorder(strip) {
+      let from = -1;
+      const clear = () => strip.querySelectorAll('.ppt-thumb').forEach(b => { b.style.boxShadow = ''; b.style.opacity = ''; });
+      const target = e => {
+        const btn = e.target.closest('.ppt-thumb');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { btn, j: Number(btn.dataset.j), after: e.clientX > r.left + r.width / 2 };
+      };
+      strip.addEventListener('dragstart', e => {
+        const btn = e.target.closest('.ppt-thumb');
+        if (!btn) return;
+        from = Number(btn.dataset.j);
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', String(from)); } catch (_) {}
+        btn.style.opacity = '.4';
+      });
+      strip.addEventListener('dragover', e => {
+        if (from < 0) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const r = strip.getBoundingClientRect();
+        if (e.clientX < r.left + 40) strip.scrollLeft -= 12;
+        else if (e.clientX > r.right - 40) strip.scrollLeft += 12;
+        const t = target(e);
+        strip.querySelectorAll('.ppt-thumb').forEach(b => { if (b !== t?.btn) b.style.boxShadow = ''; });
+        if (t) t.btn.style.boxShadow = t.after ? 'inset -4px 0 0 #14b8a6' : 'inset 4px 0 0 #14b8a6';
+      });
+      strip.addEventListener('drop', e => {
+        if (from < 0) return;
+        e.preventDefault();
+        const t = target(e);
+        const src = from; from = -1; clear();
+        if (!t) return;
+        let to = t.j + (t.after ? 1 : 0);
+        if (to > src) to--;
+        if (to !== src) movePptSlide(src, to);
+      });
+      strip.addEventListener('dragend', () => { from = -1; clear(); });
+    }
+
+    // ====== 管理員：存為 PPT 預設（hymn_ppt_layouts/{歌曲ID}；與歌詞列印的 hymn_layouts 分開）======
+    function setPptSaveStatus(msg, error = false) {
+      const el = document.getElementById('pptSaveStatus');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.className = 'text-[11px] ' + (error ? 'text-rose-500' : 'text-slate-500 dark:text-slate-400');
+    }
+    function updatePptSaveUi() {
+      const box = document.getElementById('pptSaveBox'), btn = document.getElementById('btnSavePpt');
+      if (!box || !btn) return;
+      const admin = !!(window.isAdmin && window.auth?.currentUser);
+      const any = pptSongObjects().some(s => s && s._id);
+      box.classList.toggle('hidden', !admin);
+      btn.disabled = !any;
+      btn.title = any ? '' : '只有從教會歌詞庫載入的歌曲可以存 PPT 預設';
+    }
+    window.addEventListener('clc-admin-changed', updatePptSaveUi);
+    async function loadPptLayout(song) {
+      if (!song?._id || !window.db) return;
+      try {
+        const snap = await window.db.collection('hymn_ppt_layouts').doc(song._id).get();
+        if (!snap.exists) return;
+        const d = snap.data() || {};
+        if (d.basis === song._basis && Array.isArray(d.order)) song._pptOrder = d.order.map(Number);
+        const ls = Number(d.lineSpacing);
+        if (ls >= 0.9 && ls <= 2.2) { pptState.lineSpacing = ls; document.getElementById('pptLineSpacing').value = ls; document.getElementById('pptLineSpacingLabel').textContent = ls.toFixed(2) + ' 倍'; }
+        if (typeof d.autoFont === 'boolean') { pptState.autoFont = d.autoFont; document.getElementById('pptAutoFont').checked = d.autoFont; }
+        const fp = Number(d.fontPt);
+        if (!d.autoFont && fp >= 30 && fp <= 80) pptState.fontPt = fp;
+        pptOrderSig = '';
+        if (isPptTab()) renderPptPreview();
+      } catch (err) { console.warn('PPT 預設讀取失敗：', err); }
+    }
+    async function savePptDefault() {
+      if (!window.isAdmin || !window.auth?.currentUser || !window.db) { setPptSaveStatus('請先以管理員登入。', true); return; }
+      const songs = pptSongObjects(), rel = pptRelOrders();
+      const targets = songs.map((song, k) => ({ song, order: rel[k] || [] })).filter(x => x.song?._id && x.order.length);
+      if (!targets.length) { setPptSaveStatus('只有從教會歌詞庫載入的歌曲可以存 PPT 預設。', true); return; }
+      const names = targets.map(x => `《${x.song.title}》`).join('、');
+      if (!confirm(`將 ${names} 目前 PPT 的投影片順序、字級與行距存為預設（不影響歌詞列印的排版），確定嗎？`)) return;
+      const btn = document.getElementById('btnSavePpt');
+      btn.disabled = true; setPptSaveStatus('⏳ 儲存中…');
+      try {
+        for (const { song, order } of targets) {
+          await window.db.collection('hymn_ppt_layouts').doc(song._id).set({
+            title: String(song.title || '').slice(0, 120), order, fontPt: Number(pptState.plan?.fontPt || pptState.fontPt),
+            autoFont: !!pptState.autoFont, lineSpacing: Number(pptState.lineSpacing), basis: song._basis || '',
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: window.auth.currentUser.email
+          });
+          song._pptOrder = order;
+        }
+        setPptSaveStatus(`✅ 已存為 PPT 預設（${targets.length} 首）。`);
+      } catch (err) {
+        setPptSaveStatus(err?.code === 'permission-denied'
+          ? '權限不足：請確認 Firebase 線上規則已加入 hymn_ppt_layouts 段落。' : '儲存失敗：' + (err.message || err), true);
+      } finally { updatePptSaveUi(); }
+    }
     function renderPptPreview() {
       if (!window.HymnPptx) { setPptStatus('無法載入 PPTX 模組，請確認 js/hymn-pptx.js 已部署。'); return; }
       const songs = pptSongList();
@@ -2256,8 +2409,10 @@
       document.getElementById('pptFontRange').value = Math.max(30, Math.min(80, pptState.fontPt));
       document.getElementById('pptFontLabel').textContent = pptState.fontPt+' pt'+(pptState.autoFont?'（自動）':'（手動）');
       pptState.plan = window.HymnPptx.planSet(songs, pptOptions());
+      pptSyncOrder();
       pptState.page = Math.max(0,Math.min(pptState.page,pptState.plan.slides.length-1));
       paintPptPage();
+      updatePptSaveUi();
     }
     function paintPptPage() {
       const panel=document.getElementById('pptSlideVisual');
@@ -2268,7 +2423,8 @@
         if(info)info.textContent='0 / 0 頁';
         return;
       }
-      const i=pptState.page, slide=plan.slides[i];
+      const view=pptViewSlides();
+      const i=pptState.page, slide=view[i];
       const light=pptState.mode==='light';
       panel.style.backgroundColor=light?'#ffffff':'#0a0c10';
       panel.style.backgroundImage=pptState.mode==='image'&&pptState.backgroundData?`url("${pptState.backgroundData}")`:'none';
@@ -2284,13 +2440,13 @@
       const scale=viewWidth/(13.333*72);
       if(slide.showTitle)document.getElementById('pptTitleMock').style.fontSize=plan.fontPt*scale+'px';
       panel.querySelectorAll('.ppt-lyric-row').forEach(el=>{el.style.fontSize=plan.fontPt*scale+'px';});
-      info.textContent=`第 ${i+1} / ${plan.slides.length} 頁｜全份 ${plan.fontPt} pt、行距 ${plan.lineSpacing.toFixed(2)} 倍`;
+      info.textContent=`第 ${i+1} / ${view.length} 頁｜全份 ${plan.fontPt} pt、行距 ${plan.lineSpacing.toFixed(2)} 倍`;
 
       const thumbBg=pptState.mode==='light'?'#ffffff':'#0a0c10';
       const thumbImage=pptState.mode==='image'&&pptState.backgroundData?`background-image:url('${pptState.backgroundData}');background-size:cover;background-position:center;`:'';
       const strip = document.getElementById('pptThumbs'), oldScroll = strip.scrollLeft;
-      strip.innerHTML=plan.slides.map((s,j)=>
-        `<button type="button" onclick="setPptPage(${j})" aria-label="預覽第 ${j+1} 頁" class="shrink-0 rounded-lg border ${i===j?'border-teal-500 border-2':'border-slate-400/30'} p-0.5" title="第 ${j+1} 頁"><span style="width:78px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px;gap:3px;border-radius:3px;overflow:hidden;background:${thumbBg};${thumbImage}"><span style="font-size:6px;font-weight:bold;color:${pptState.titleColor};white-space:nowrap">${s.showTitle?escapeSongText(s.title||plan.title):''}</span><span style="font-size:6px;font-weight:800;color:${pptState.textColor};text-align:center;line-height:1.1;overflow:hidden">${escapeSongText((s.lines||[]).slice(0,3).join(' '))}</span></span><span class="block text-[10px] text-slate-500">${j+1}</span></button>`).join('');
+      strip.innerHTML=view.map((s,j)=>
+        `<button type="button" draggable="true" data-j="${j}" onclick="setPptPage(${j})" aria-label="預覽第 ${j+1} 頁（可拖曳調整順序）" class="ppt-thumb shrink-0 rounded-lg border ${i===j?'border-teal-500 border-2':'border-slate-400/30'} p-0.5" title="第 ${j+1} 頁（拖曳可調整順序）"><span style="width:78px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px;gap:3px;border-radius:3px;overflow:hidden;background:${thumbBg};${thumbImage}"><span style="font-size:6px;font-weight:bold;color:${pptState.titleColor};white-space:nowrap">${s.showTitle?escapeSongText(s.title||plan.title):''}</span><span style="font-size:6px;font-weight:800;color:${pptState.textColor};text-align:center;line-height:1.1;overflow:hidden">${escapeSongText((s.lines||[]).slice(0,3).join(' '))}</span></span><span class="block text-[10px] text-slate-500">${j+1}</span></button>`).join('');
       strip.scrollTo({left:oldScroll, behavior:'instant'});
       const selected = strip.children[i];
       if (selected) {
@@ -2497,8 +2653,8 @@
       resetPaperHistory();
       renderAll(); renderSetlist(); updateLayoutSaveUi();
       // 預覽跳到這首的第一頁（每首第一頁帶歌名）。
-      const starts = (pptState.plan?.slides || []).map((sl, k) => sl.showTitle ? k : -1).filter(k => k >= 0);
-      if (starts[i] != null) { pptState.page = starts[i]; renderPptPreview(); }
+      const start = pptViewSlides().findIndex(sl => (sl.song || 0) === i);
+      if (start >= 0) { pptState.page = start; renderPptPreview(); }
     }
     function moveSetlist(i, d) {
       const j = i + d;

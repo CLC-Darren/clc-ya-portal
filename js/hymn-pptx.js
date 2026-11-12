@@ -126,7 +126,7 @@
     const fontPt=opts.autoFont===false?opts.fontPt:recommendFontSet(list);
     const parts=list.map(song=>plan(song,{...opts,autoFont:false,fontPt}));
     return {title:parts[0].title,baseTitle:parts.map(x=>x.baseTitle).filter(Boolean).join('＋'),
-      fontPt:parts[0].fontPt,lineSpacing:parts[0].lineSpacing,slides:parts.flatMap(x=>x.slides)};
+      fontPt:parts[0].fontPt,lineSpacing:parts[0].lineSpacing,slides:parts.flatMap((x,k)=>x.slides.map(s=>({...s,song:k})))};
   }
   function textRuns(value,fontPt,color){
     const runs=[];let text='',font='';
@@ -147,7 +147,10 @@
     const foreground=hex(opts.textColor,mode==='light'?'111111':'FFFFFF');
     const accent=hex(opts.titleColor,mode==='light'?'4C915A':'7FD6DF');
     const step=p.fontPt*p.lineSpacing/72;
-    for(const s of p.slides){
+    // opts.order：使用者在縮圖拖曳後的投影片順序（索引排列）；無效時維持原順序。
+    const n=p.slides.length, ord=opts.order;
+    const ordered=Array.isArray(ord)&&ord.length===n&&new Set(ord).size===n&&ord.every(i=>Number.isInteger(i)&&i>=0&&i<n)?ord.map(i=>p.slides[i]):p.slides;
+    for(const s of ordered){
       const slide=pptx.addSlide();slide.background={color:background};
       if(mode==='image'&&opts.backgroundData){
         slide.addImage({data:opts.backgroundData,x:0,y:0,w:W,h:H});

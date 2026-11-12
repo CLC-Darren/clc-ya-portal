@@ -179,6 +179,22 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.token.email;
       allow delete: if isAdmin();
     }
+    // PPT 預設（投影片順序、字級、行距）：與歌詞列印的 hymn_layouts 分開存
+    match /hymn_ppt_layouts/{songId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && songId.matches('^[a-f0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['title', 'order', 'fontPt', 'autoFont', 'lineSpacing', 'basis', 'updatedAt', 'updatedBy'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.order is list && request.resource.data.order.size() <= 300
+        && request.resource.data.fontPt is number
+        && request.resource.data.autoFont is bool
+        && request.resource.data.lineSpacing is number
+        && request.resource.data.basis is string && request.resource.data.basis.size() <= 40
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+    }
 
     // ---------- 使用者自行新增、列印／下載時送出的待審核歌詞 ----------
     // 不需登入即可「新增」（只能新增、不能讀或改）；文件 ID＝歌名＋歌詞的雜湊，同一首重複送出會被擋下。
