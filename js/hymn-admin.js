@@ -44,7 +44,7 @@
     gate('', false);
     $('viewerNote').classList.toggle('hidden', S.canEdit);
     $('panel').classList.remove('hidden');
-    ['btnNew', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources', 'bulkSave', 'bulkFiles'].forEach(id => { $(id).disabled = !S.canEdit; });
+    ['btnNew', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources', 'bulkSave', 'bulkFiles'].forEach(id => { if ($(id)) $(id).disabled = !S.canEdit; });
     if (!S.entered) { S.entered = true; loadAll(); if (S.canEdit) loadSubmissions(); }
     else { renderList(); renderSources(); }
   }
@@ -919,6 +919,7 @@
     } catch (e) { $('sourceStatus').innerHTML = `<span class="text-rose-500">讀取失敗：${esc(friendly(e))}</span>`; }
   }
   function renderSources() {
+    if (!$('sourceRows')) return; // 搜尋來源設定已移除
     const ro = !S.canEdit;
     $('sourceRows').innerHTML = S.sources.map((s, i) => `<div class="rounded-xl border border-slate-200 dark:border-white/10 p-2.5 space-y-2">
       <div class="flex items-center gap-2">

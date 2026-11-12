@@ -1536,6 +1536,19 @@
       const lineDelta = before.split('\n').length - 1;
       return {section, line: start + lineDelta, offset: before.split('\n').pop().length, count};
     }
+    function placeBlockCaret(el, offset) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node, last = null, remaining = offset;
+      const range = document.createRange();
+      while ((node = walker.nextNode())) {
+        last = node;
+        if (remaining <= node.textContent.length) { range.setStart(node, remaining); break; }
+        remaining -= node.textContent.length;
+      }
+      if (!range.startContainer || range.startContainer === document) { if (last) range.setStart(last, last.textContent.length); else range.setStart(el, 0); }
+      range.collapse(true);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    }
     function restoreBlockCaret(where) {
       if (!where) return;
       const blocks = [...document.querySelectorAll('.lyrics-block[data-section]')]
@@ -1950,6 +1963,17 @@
         if(!sel?.rangeCount)return;
         const range=sel.getRangeAt(0);
         if(!el.contains(range.commonAncestorContainer))return;
+        // 段落最後的空白行：Chromium 刪不掉結尾的換行（Backspace 會改刪前一個字），這裡自己刪。
+        if((e.inputType==='deleteContentBackward'||e.inputType==='deleteContentForward') && range.collapsed && blockText(el).endsWith('\n')){
+          const len=blockText(el).length, at=caretCharacterOffset(el);
+          if((e.inputType==='deleteContentBackward' && at>=len) || (e.inputType==='deleteContentForward' && at>=len-1)){
+            e.preventDefault();
+            el.textContent=blockText(el).slice(0,-1);
+            placeBlockCaret(el, blockText(el).length);
+            syncBlockFromDom(el); scheduleBlockReflow(el);
+            return;
+          }
+        }
         // Chromium 的 plaintext-only 在尾端兩次 Enter 後輸入文字，可能吞掉一個空白行。
         // 只在此狀況接管一般輸字，其餘文字與中文輸入法仍由瀏覽器處理。
         const tailInsert = e.inputType === 'insertText' && !!e.data &&
@@ -1963,6 +1987,26 @@
         range.setStartAfter(node);range.collapse(true);
         sel.removeAllRanges();sel.addRange(range);
         syncBlockFromDom(el);scheduleBlockReflow(el);
+      });
+      // 點在結尾空白行上、或在最後一行按 ↓／Ctrl＋End：游標放到空白行（換行之後），才能用 Backspace 刪掉它。
+      el.addEventListener('click',e=>{
+        const text=blockText(el);
+        if(!text.endsWith('\n')||text.length<2)return;
+        const end=document.createRange(), walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+        let node,last=null; while((node=walker.nextNode()))last=node;
+        if(!last||last.textContent.length<2)return;
+        end.setStart(last,last.textContent.length-2); end.setEnd(last,last.textContent.length-1);
+        const r=end.getBoundingClientRect();
+        if(r.height && e.clientY>r.bottom) placeBlockCaret(el,text.length);
+      });
+      el.addEventListener('keydown',e=>{
+        if(e.shiftKey||e.altKey||e.isComposing)return;
+        const end=(e.key==='End'&&(e.ctrlKey||e.metaKey))||e.key==='ArrowDown';
+        const text=blockText(el);
+        if(!end||!text.endsWith('\n'))return;
+        const at=caretCharacterOffset(el);
+        if(e.key==='ArrowDown' && at<text.length-1 && text.indexOf('\n',at)!==text.length-1)return; // 還不是最後一行
+        e.preventDefault(); placeBlockCaret(el,text.length);
       });
       el.addEventListener('paste',e=>{
         noteTyping();
