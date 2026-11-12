@@ -119,6 +119,16 @@ service cloud.firestore {
     //   - 禁止 list（無法列舉全部歌詞）；停用的歌曲只有管理員 / 檢視者讀得到。
     //   - 前台搜尋 Worker 透過 hymn_meta/index 取得 ID，再依 ID 讀取歌詞。
     // 寫入：只有 admin / superuser（isAdmin()）；viewer 不可寫入。
+    // 回收桶：刪除的歌保留 30 天（後台「🗑️ 回收桶」可還原）
+    match /hymn_trash/{songId} {
+      allow read: if isAdmin() || isViewer();
+      allow create, update, delete: if isAdmin();
+    }
+    // 回收桶找回「回收桶上線前」刪除的歌：跨歌曲讀取修改紀錄（只能讀）
+    match /{path=**}/revisions/{revId} {
+      allow read: if isAdmin() || isViewer();
+    }
+
     match /hymn_songs/{songId} {
       allow get: if isAdmin() || isViewer() || resource.data.active == true;
       allow list: if isAdmin() || isViewer();

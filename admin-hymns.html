@@ -91,6 +91,7 @@
       <div class="flex gap-2 text-sm font-bold">
         <button id="tabBtnSongs" class="btn tab-on" onclick="HymnAdmin.showTab('songs')">🎼 歌詞清單</button>
         <button id="tabBtnSubs" class="btn btn-ghost" onclick="HymnAdmin.showTab('subs')">📥 待審核 <span id="subsCount" class="hidden ml-1 rounded-full bg-rose-500 text-white text-[10px] px-1.5"></span></button>
+        <button id="tabBtnTrash" class="btn btn-ghost" onclick="HymnAdmin.showTab('trash')">🗑️ 回收桶</button>
       </div>
 
       <!-- ===== 歌詞清單 ===== -->
@@ -167,6 +168,12 @@
       </div>
 
       <!-- ===== 待審核：使用者自行新增並列印／下載時送出的歌詞 ===== -->
+      <!-- ===== 回收桶：刪除的歌保留 30 天 ===== -->
+      <div id="tabTrash" class="hidden space-y-3">
+        <p class="text-xs text-slate-500 dark:text-slate-400">刪除的歌曲會在這裡保留 30 天，按「還原」放回歌詞庫（修改紀錄、版本都會保留）。超過 30 天自動清除。</p>
+        <div id="trashStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></div>
+        <div id="trashList" class="space-y-2"></div>
+      </div>
       <div id="tabSubs" class="hidden space-y-3">
         <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
           <p>使用者在歌詞頁「找不到要的歌曲？自行新增＋」打好歌詞，並勾選「允許審核後加入歌詞庫」後列印或下載 PDF，就會送到這裡。</p>
@@ -241,6 +248,6 @@
   <script src="header.js?v=20261111-hymn-gear-rebuild"></script>
   <script src="js/hymn-core.js?v=20261112-title"></script>
   <script src="js/hymn-autolabel.js?v=20261111"></script>
-  <script src="js/hymn-admin.js?v=20261112-restore"></script>
+  <script src="js/hymn-admin.js?v=20261112-trash"></script>
 </body>
 </html>

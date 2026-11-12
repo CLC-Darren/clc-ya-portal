@@ -605,7 +605,7 @@
           <button type="button" id="btnRedo" onclick="redoPaper()" disabled title="重做（Ctrl+Shift+Z）" aria-label="重做" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold w-9 text-base disabled:opacity-30">↷</button>
           <span class="h-5 w-px bg-slate-300 dark:bg-white/15" aria-hidden="true"></span>
           <button type="button" onclick="resetPaperToDefault()" title="回到剛載入時（或管理員存的預設排版）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">⟲ 回復預設值</button>
-          <button type="button" id="btnToggleLabels" onclick="toggleSectionLabels()" aria-pressed="false" title="隱藏時，段落標籤變成半行高的空白（列印也一樣）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">🏷️ 隱藏段落標籤</button>
+          <button type="button" id="btnToggleLabels" onclick="toggleSectionLabels()" aria-pressed="false" title="隱藏時，段落標籤變成半行高的空白（列印也一樣）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">🏷️ 隱藏標籤</button>
           <span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>白紙可直接編輯</span>
         </div>
         <div class="flex items-center space-x-2 text-xs shrink-0 ml-2">
@@ -1234,7 +1234,7 @@
     function syncLabelToggle() {
       const b = document.getElementById('btnToggleLabels');
       if (!b) return;
-      b.textContent = hideSectionLabels ? '🏷️ 顯示段落標籤' : '🏷️ 隱藏段落標籤';
+      b.textContent = hideSectionLabels ? '🏷️ 顯示標籤' : '🏷️ 隱藏標籤';
       b.setAttribute('aria-pressed', String(hideSectionLabels));
     }
     function toggleSectionLabels() {
@@ -1780,8 +1780,8 @@
       }
       // 每頁最上面的段首：空白不佔高度、標籤不留上邊距
       pages.forEach(p=>{
-        const first=[...innerOf(p).children].find(c=>!c.classList.contains('lyrics-title'));
-        if(!first) return;
+        const first=innerOf(p).firstElementChild;
+        if(!first || first.classList.contains('lyrics-title')) return; // 歌名下面照常保留空行
         if(first.classList.contains('lyr-gap')) first.style.height='0';
         else if(first.classList.contains('lyr-label')) first.style.marginTop='0';
       });

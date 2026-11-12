@@ -256,6 +256,8 @@
       if (songSnap.exists) {
         const p = songSnap.data();
         tx.set(songRef.collection('revisions').doc(), { title: p.title, aliases: p.aliases || [], category: p.category || '', note: p.note || '', lyrics: p.lyrics, active: p.active, action, version: (p.version || 0) + 1, editedAt: ts(), editedBy: email });
+        // 刪除的歌先放進回收桶保留 30 天，可還原
+        if (action === 'delete') tx.set(window.db.collection('hymn_trash').doc(id), { ...p, deletedAt: ts(), deletedBy: email });
         tx.delete(songRef);
       }
       const songs = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== id);
@@ -309,7 +311,7 @@
     await guarded(async () => { await removeSong(row.id, 'revert-to-static'); await loadAll(); verifySync(); }, '還原');
   }
   async function deleteRow(row) {
-    if (!S.canEdit || !confirm(`確定永久刪除後台新增的「${row.title}」？\n（只影響後台新增的歌曲，修改紀錄保留；靜態歌詞庫不受影響。）`)) return;
+    if (!S.canEdit || !confirm(`確定刪除「${row.title}」？\n刪除後會放在「🗑️ 回收桶」保留 30 天，期間可以還原。`)) return;
     await guarded(async () => { await removeSong(row.id, 'delete'); await loadAll(); verifySync(); }, '刪除');
   }
 
@@ -1088,11 +1090,88 @@
   function showTab(t) {
     $('tabSongs').classList.toggle('hidden', t !== 'songs'); $('tabSources')?.classList.toggle('hidden', t !== 'sources');
     $('tabSubs').classList.toggle('hidden', t !== 'subs');
+    $('tabTrash')?.classList.toggle('hidden', t !== 'trash');
+    if ($('tabBtnTrash')) $('tabBtnTrash').className = 'btn ' + (t === 'trash' ? 'tab-on' : 'btn-ghost');
+    if (t === 'trash') loadTrash();
     $('tabBtnSongs').className = 'btn ' + (t === 'songs' ? 'tab-on' : 'btn-ghost');
     if ($('tabBtnSources')) $('tabBtnSources').className = 'btn ' + (t === 'sources' ? 'tab-on' : 'btn-ghost');
     $('tabBtnSubs').className = 'btn ' + (t === 'subs' ? 'tab-on' : 'btn-ghost');
     if (t === 'sources' && !S.sourcesLoaded) loadSources();
     if (t === 'subs') loadSubmissions();
+  }
+
+  // ------------------------------------------------------------------ 回收桶（hymn_trash，保留 30 天）
+  // 刪除時整首歌存進 hymn_trash/{歌曲ID}；超過 30 天在打開回收桶時清除。
+  // 回收桶上線前刪掉的歌：從修改紀錄（action=delete）找回 30 天內的。
+  const TRASH_DAYS = 30, DAY = 86400000;
+  S.trash = [];
+  const msOf = t => t?.toMillis?.() || 0;
+  async function loadTrash() {
+    $('trashStatus').textContent = '讀取中…';
+    const now = Date.now(), list = [], seen = new Set();
+    try {
+      const snap = await window.db.collection('hymn_trash').get();
+      for (const d of snap.docs) {
+        const x = d.data(), at = msOf(x.deletedAt) || now;
+        if (now - at > TRASH_DAYS * DAY) { if (S.canEdit) d.ref.delete().catch(() => {}); continue; }
+        seen.add(d.id); list.push({ id: d.id, data: x, at, by: x.deletedBy || '', from: 'trash' });
+      }
+    } catch (e) {
+      $('trashStatus').textContent = e?.code === 'permission-denied' ? '讀取失敗：請確認 Firebase 線上規則已加入 hymn_trash 段落。' : '讀取失敗：' + friendly(e);
+      $('trashList').innerHTML = ''; return;
+    }
+    try {
+      const revs = await window.db.collectionGroup('revisions').get();
+      const best = new Map();
+      for (const d of revs.docs) {
+        const x = d.data(), id = d.ref.parent.parent?.id;
+        if (!id || x.action !== 'delete' || seen.has(id) || S.fs.has(id)) continue;
+        const at = msOf(x.editedAt);
+        if (!at || now - at > TRASH_DAYS * DAY) continue;
+        if (!best.has(id) || best.get(id).at < at) best.set(id, { id, data: x, at, by: x.editedBy || '', from: 'revision' });
+      }
+      list.push(...best.values());
+    } catch (_) { /* 修改紀錄的跨歌曲查詢需新版規則；沒有也不影響回收桶 */ }
+    list.sort((a, b) => b.at - a.at);
+    S.trash = list;
+    $('trashStatus').textContent = list.length ? `共 ${list.length} 首，刪除超過 ${TRASH_DAYS} 天會自動清除。` : '回收桶是空的。';
+    $('trashList').innerHTML = list.map((x, i) => {
+      const left = Math.max(0, Math.ceil((x.at + TRASH_DAYS * DAY - now) / DAY));
+      return `<details class="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-brand-card p-3 text-sm">
+        <summary class="flex flex-wrap items-center gap-2 cursor-pointer">
+          <b>${esc(x.data.title || '')}</b>${x.data.note ? `<span class="text-xs text-slate-500">｜${esc(x.data.note)}</span>` : ''}
+          <span class="text-xs text-slate-500">${esc(new Date(x.at).toLocaleString('zh-TW'))} 由 ${esc(x.by)} 刪除</span>
+          <span class="chip bg-amber-500/15 text-amber-600">剩 ${left} 天</span>
+          <span class="ml-auto"><button type="button" class="btn btn-primary" data-trash-restore="${i}" ${S.canEdit ? '' : 'disabled'}>還原</button></span>
+        </summary>
+        <pre class="mt-2 whitespace-pre-wrap font-sans text-[13px] leading-relaxed">${esc(x.data.lyrics || '')}</pre>
+      </details>`;
+    }).join('');
+    $('trashList').querySelectorAll('[data-trash-restore]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); restoreTrash(S.trash[Number(b.dataset.trashRestore)]); }));
+  }
+  async function restoreTrash(x) {
+    if (!x || !S.canEdit || !confirm(`還原「${x.data.title}」到歌詞庫？`)) return;
+    await guarded(async () => {
+      const email = window.auth.currentUser.email, id = x.id;
+      const songRef = window.db.collection('hymn_songs').doc(id), idxRef = window.db.collection('hymn_meta').doc('index');
+      const p = x.data;
+      await window.db.runTransaction(async tx => {
+        const idxSnap = await tx.get(idxRef), cur = await tx.get(songRef);
+        if (cur.exists) throw new Error('歌詞庫裡已經有這首歌（同一個 ID），不需要還原。');
+        const version = (Number(p.version) || 0) + 1;
+        const doc = { title: p.title, aliases: p.aliases || [], category: p.category || '', note: p.note || '', lyrics: p.lyrics,
+          active: p.active !== false, origin: 'custom', version, updatedAt: ts(), updatedBy: email };
+        if (p.createdAt) doc.createdAt = p.createdAt; if (p.createdBy) doc.createdBy = p.createdBy;
+        tx.set(songRef, doc);
+        tx.set(songRef.collection('revisions').doc(), { title: doc.title, aliases: doc.aliases, category: doc.category, note: doc.note, lyrics: doc.lyrics, active: doc.active, action: 'restore', version, editedAt: ts(), editedBy: email });
+        const songs = ((idxSnap.exists && idxSnap.data().songs) || []).filter(e => e.i !== id);
+        songs.push(indexEntry({ id, ...doc }));
+        tx.set(idxRef, { songs, rev: Math.max(Date.now(), Number(idxSnap.data()?.rev || 0) + 1), count: songs.length, updatedAt: ts(), updatedBy: email });
+        if (x.from === 'trash') tx.delete(window.db.collection('hymn_trash').doc(id));
+      });
+      await loadAll(); verifySync(); await loadTrash();
+      alert(`已還原「${p.title}」。`);
+    }, '還原');
   }
 
   // ------------------------------------------------------------------ 待審核（hymn_submissions）
