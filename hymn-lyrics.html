@@ -550,11 +550,15 @@
       
       <!-- 縮放與提示工具列 (no-print) -->
       <div id="previewZoomToolbar" class="w-full flex items-center justify-between mb-3 px-2 no-print">
-        <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
-          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span>歌詞編輯與正式預覽（點選白紙文字即可修改）</span>
+        <!-- 白紙編輯工具：復原／重做（Ctrl+Z、Ctrl+Shift+Z 或 Ctrl+Y）｜回復預設值＋提示；縮放在最右 -->
+        <div id="paperHistoryBar" class="flex items-center gap-2 text-xs min-w-0 flex-wrap">
+          <button type="button" id="btnUndo" onclick="undoPaper()" disabled title="復原（Ctrl+Z）" aria-label="復原" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold w-9 text-base disabled:opacity-30">↶</button>
+          <button type="button" id="btnRedo" onclick="redoPaper()" disabled title="重做（Ctrl+Shift+Z）" aria-label="重做" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold w-9 text-base disabled:opacity-30">↷</button>
+          <span class="h-5 w-px bg-slate-300 dark:bg-white/15" aria-hidden="true"></span>
+          <button type="button" onclick="resetPaperToDefault()" title="回到剛載入時（或管理員存的預設排版）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">⟲ 回復預設值</button>
+          <span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>白紙可直接編輯</span>
         </div>
-        <div class="flex items-center space-x-2 text-xs">
+        <div class="flex items-center space-x-2 text-xs shrink-0 ml-2">
           <span>縮放:</span>
           <select id="previewScaleSelect" onchange="changePreviewScale(this.value)" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1 font-bold">
             <option value="auto">適應寬度</option>
@@ -564,13 +568,6 @@
             <option value="0.25">25%</option>
           </select>
         </div>
-      </div>
-
-      <!-- 白紙編輯工具：復原／重做／回復預設值（Ctrl+Z、Ctrl+Shift+Z 或 Ctrl+Y 也可以） -->
-      <div id="paperHistoryBar" class="w-full mb-2 no-print flex items-center gap-2 text-xs">
-        <button type="button" id="btnUndo" onclick="undoPaper()" disabled title="復原（Ctrl+Z）" class="h-8 w-9 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold text-base disabled:opacity-30">↶</button>
-        <button type="button" id="btnRedo" onclick="redoPaper()" disabled title="重做（Ctrl+Shift+Z）" class="h-8 w-9 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold text-base disabled:opacity-30">↷</button>
-        <button type="button" onclick="resetPaperToDefault()" title="回到剛載入時（或管理員存的預設排版）" class="h-8 px-3 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold">⟲ 回復預設值</button>
       </div>
 
       <!-- 預覽容器 (Viewport) -->
@@ -1208,6 +1205,8 @@
       el.appendChild(ty);
       el.addEventListener('mouseenter', () => placeTypeMenu(el, ty));
       el.addEventListener('focusin', () => placeTypeMenu(el, ty));
+      // 編輯標題變長／變短時，▾ 跟著移到文字右邊，不會壓到字
+      el.addEventListener('input', e => { if (e.target.classList?.contains('lyrics-label')) placeTypeMenu(el, ty); });
       // 右上：向上合併、刪除
       const tr = makeToolGroup('sec-tr', fs);
       if (secIndex > 0) toolButton(tr, '⤒', '與上一段合併', '', () => mergeSectionUp(secIndex));
