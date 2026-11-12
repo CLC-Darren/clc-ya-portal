@@ -55,6 +55,10 @@
     .chip { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
     .tab-on { background: #007E8A; color: #fff; }
     .modal-bg { background: rgba(0,0,0,.72); backdrop-filter: blur(4px); }
+    /* 字級下限 10pt：歌詞管理頁面（含編輯視窗）的文字不小於 10pt */
+    :is(main, .modal-bg) :is(.text-xs, .text-sm, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\], .btn, .chip, .field):not([class*="sm:text-"]) { font-size: 10pt !important; }
+    @media (max-width: 639px) { :is(main, .modal-bg) :is(.text-xs, .text-sm, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\])[class*="sm:text-"] { font-size: 10pt !important; } }
+    @media (min-width: 640px) { :is(main, .modal-bg) [class*="sm:text-sm"] { font-size: 10pt !important; } }
   </style>
   <script>
     (function () {
