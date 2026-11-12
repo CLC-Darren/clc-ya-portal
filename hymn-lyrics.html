@@ -512,10 +512,13 @@
           </div>
         </div>
 
+        <div class="flex items-center justify-between gap-2 flex-wrap">
         <label class="flex items-start gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
           <input id="keepSectionTogether" type="checkbox" onchange="setKeepSectionsTogether(this.checked)" class="mt-0.5 accent-[#007E8A] shrink-0">
-          <span class="flex items-center">段落盡量維持在同一頁<button type="button" class="hint" aria-label="說明" data-tip="預設勾選。整段放不下時會整段移到下一頁；段落本身超過一頁才會跨頁。取消勾選則從目前頁剩下的空間直接接著排。">i</button></span>
+          <span class="flex items-center">段落盡量維持在同一頁<button type="button" class="hint" aria-label="說明" data-tip="預設不勾選：從目前頁剩下的空間直接接著排。勾選時，整段放不下會整段移到下一頁；段落本身超過一頁才會跨頁。">i</button></span>
         </label>
+          <span class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>白紙可直接編輯</span>
+        </div>
 
         <!-- 管理員：把 A4 / A3 / A3 多拼目前的段落與字級存成這首歌的預設 -->
         <div id="layoutSaveBox" class="hidden space-y-1 rounded-xl border border-sky-300/40 bg-sky-500/5 p-2.5">
@@ -623,7 +626,6 @@
           <span class="h-5 w-px bg-slate-300 dark:bg-white/15" aria-hidden="true"></span>
           <button type="button" onclick="resetPaperToDefault()" title="回到剛載入時（或管理員存的預設排版）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">⟲ 回復預設值</button>
           <button type="button" id="btnToggleLabels" onclick="toggleSectionLabels()" aria-pressed="false" title="隱藏時，段落標籤變成半行高的空白（列印也一樣）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">🏷️ 隱藏標籤</button>
-          <span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>白紙可直接編輯</span>
         </div>
         <div class="flex items-center space-x-2 text-xs shrink-0 ml-2">
           <span>縮放:</span>
