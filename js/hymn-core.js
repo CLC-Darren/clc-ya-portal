@@ -206,11 +206,9 @@
       warnings.push('找不到歌名行，已改用檔名當作歌名，請確認。');
     }
     const body = lines.slice(startIdx).join('\n');
-    const titleKey = normKey(title);
-    // 內文中單獨一行等於歌名者視為重複歌名，移除。
-    const cleaned = body.split('\n').filter(l => !(l && titleKey && normKey(l) === titleKey)).join('\n');
-    if (cleaned.split('\n').length !== body.split('\n').length) warnings.push('已移除內文中重複出現的歌名。');
-    return { title, lyrics: normalizeLyrics(cleaned, title), warnings };
+    // 內文中和歌名相同的句子是真正的歌詞（很多歌第一句就是歌名、副歌也常重複），不再刪除；
+    // 開頭若真的重複貼了一次歌名，normalizeLyrics → parseLyrics 會依「後面接空行／段落標籤」的規則略過。
+    return { title, lyrics: normalizeLyrics(body, title), warnings };
   }
 
   /** 讀取 .docx（ArrayBuffer）。JSZip 由呼叫端傳入。舊版 .doc 明確拒絕並提示轉檔。 */
