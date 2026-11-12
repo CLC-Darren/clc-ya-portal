@@ -90,7 +90,6 @@
     <section id="panel" class="hidden space-y-4">
       <div class="flex gap-2 text-sm font-bold">
         <button id="tabBtnSongs" class="btn tab-on" onclick="HymnAdmin.showTab('songs')">🎼 歌詞清單</button>
-        <button id="tabBtnSources" class="btn btn-ghost" onclick="HymnAdmin.showTab('sources')">🔎 搜尋來源設定</button>
         <button id="tabBtnSubs" class="btn btn-ghost" onclick="HymnAdmin.showTab('subs')">📥 待審核 <span id="subsCount" class="hidden ml-1 rounded-full bg-rose-500 text-white text-[10px] px-1.5"></span></button>
       </div>
 
@@ -164,33 +163,7 @@
         <div id="subsList" class="space-y-2"></div>
       </div>
 
-      <!-- ===== 搜尋來源設定 ===== -->
-      <div id="tabSources" class="hidden space-y-3">
-        <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          <p><b>搜尋順序：</b>歌詞頁會先查「教會歌詞庫」，再依下方順序查詢其他來源。</p>
-          <p><b>🟢 自動搜尋：</b>只有內建並已驗證的解析器（台灣聖經網、讚美之泉）能自動擷取歌詞。修改它們的網址只會改變頁面上的連結，不會改變解析器抓取的位置。</p>
-          <p><b>🟠 連結搜尋：</b>您新增的任何網站都屬於連結搜尋，只會帶入歌名開啟外部網頁，<u>不會</u>自動取得歌詞，也不會由伺服器抓取（避免 SSRF）。網址可用 <code class="px-1 rounded bg-slate-200 dark:bg-white/10">{q}</code> 代表歌名，例如 https://example.com/search?q={q}</p>
-        </div>
-        <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-3 space-y-2">
-          <div class="flex items-center gap-2 rounded-xl border border-teal-500/40 bg-teal-500/10 p-3">
-            <span class="text-base">🔒</span>
-            <div class="flex-1 min-w-0">
-              <div class="font-bold text-sm">第 1 順位：教會歌詞庫（Firestore 後台最新版 ＋ 靜態歌詞庫）</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">固定第一順位：不可移動、停用、刪除或被取代。</div>
-            </div>
-            <span class="chip bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">自動搜尋</span>
-          </div>
-          <div id="sourceRows" class="space-y-2"></div>
-          <div id="sourceStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></div>
-          <div class="flex flex-wrap gap-2 justify-between pt-1">
-            <div class="flex gap-2">
-              <button id="btnAddSource" class="btn btn-ghost" onclick="HymnAdmin.addSource()">＋ 新增來源</button>
-              <button id="btnRestoreSources" class="btn btn-ghost" onclick="HymnAdmin.restoreDefaultSources()">還原內建來源</button>
-            </div>
-            <button id="btnSaveSources" class="btn btn-primary" onclick="HymnAdmin.saveSources()">💾 儲存來源設定</button>
-          </div>
-        </div>
-      </div>
+      <!-- 搜尋來源設定已移除（2026-11-12）：不再上網搜尋外部歌詞網站，好的歌詞來源改為一次匯入歌詞庫。 -->
     </section>
   </main>
 
@@ -255,6 +228,6 @@
   <script src="header.js?v=20261111-hymn-gear-rebuild"></script>
   <script src="js/hymn-core.js?v=20261108"></script>
   <script src="js/hymn-autolabel.js?v=20261111"></script>
-  <script src="js/hymn-admin.js?v=20261111-submissions"></script>
+  <script src="js/hymn-admin.js?v=20261112-nosources"></script>
 </body>
 </html>

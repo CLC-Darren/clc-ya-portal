@@ -988,10 +988,10 @@
   }
 
   function showTab(t) {
-    $('tabSongs').classList.toggle('hidden', t !== 'songs'); $('tabSources').classList.toggle('hidden', t !== 'sources');
+    $('tabSongs').classList.toggle('hidden', t !== 'songs'); $('tabSources')?.classList.toggle('hidden', t !== 'sources');
     $('tabSubs').classList.toggle('hidden', t !== 'subs');
     $('tabBtnSongs').className = 'btn ' + (t === 'songs' ? 'tab-on' : 'btn-ghost');
-    $('tabBtnSources').className = 'btn ' + (t === 'sources' ? 'tab-on' : 'btn-ghost');
+    if ($('tabBtnSources')) $('tabBtnSources').className = 'btn ' + (t === 'sources' ? 'tab-on' : 'btn-ghost');
     $('tabBtnSubs').className = 'btn ' + (t === 'subs' ? 'tab-on' : 'btn-ghost');
     if (t === 'sources' && !S.sourcesLoaded) loadSources();
     if (t === 'subs') loadSubmissions();
@@ -1067,11 +1067,11 @@
     ['edName', 'edAliases', 'edVersionNote', 'edLyrics', 'edActive'].forEach(id => $(id).addEventListener('input', refreshPreview));
     $('edCat').addEventListener('change', () => { $('edCatOther').classList.toggle('hidden', $('edCat').value !== '__other'); refreshPreview(); });
     $('wordFile').addEventListener('change', onWordFile);
-    $('sourceRows').addEventListener('input', ev => {
+    $('sourceRows')?.addEventListener('input', ev => {
       const t = ev.target, i = Number(t.dataset.i), f = t.dataset.f; if (!f || !S.sources[i]) return;
       S.sources[i][f] = f === 'enabled' ? t.checked : t.value;
     });
-    $('sourceRows').addEventListener('click', ev => {
+    $('sourceRows')?.addEventListener('click', ev => {
       const mv = ev.target.closest('[data-mv]'), rm = ev.target.closest('[data-rm]');
       if (mv && !mv.disabled) { const i = Number(mv.dataset.i), j = i + Number(mv.dataset.mv); [S.sources[i], S.sources[j]] = [S.sources[j], S.sources[i]]; renderSources(); }
       if (rm && !rm.disabled) {
