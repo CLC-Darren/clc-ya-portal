@@ -227,6 +227,9 @@
     #printArea.paper-editor { outline: none; caret-color: #007E8A; cursor: text; }
     #printArea.paper-editor .lyr-label[data-empty="1"]::before { content: '（段落標籤）'; color: #94a3b8; font-weight: 400; }
     #printArea .lyr-gap { user-select: none; }
+    #printArea .lyr-type { position: absolute; z-index: 5; line-height: 1; user-select: none; }
+    #printArea .lyr-type select { -webkit-appearance: none; appearance: none; width: 1.7em; height: 1.7em; text-align: center; text-align-last: center; font: 700 1em/1 system-ui, sans-serif; color: #334155; background: #fff; border: 0.08em solid #94a3b8; border-radius: 999px; padding: 0; cursor: pointer; opacity: 0.55; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    #printArea .lyr-type select:hover, #printArea .lyr-type select:focus { opacity: 1; }
     /* 文字以換行結尾時，在最後一行保留可見的空白行高度（不改動實際歌詞資料）。 */
     .sheet-page .lyrics-block[data-trailing-break="1"]::after { content: "\200B"; }
     @media print {
@@ -1249,7 +1252,8 @@
     // ====== 復原／重做／回復預設值 ======
     // 記錄「目前紙張格式」的歌名與段落；打字時每一段連續輸入算一步。
     let paperHistory = [], paperFuture = [], typingOpen = false, typingTimer = null;
-    const snapshotPaper = () => ({ format: currentFormat, title: currentSong.title, sections: cloneSections(currentSong.sections) });
+    const snapshotPaper = () => ({ format: currentFormat, title: currentSong.title, sections: cloneSections(currentSong.sections),
+      all: currentSong.byFormat ? Object.fromEntries(LAYOUT_FORMATS.map(f => [f, cloneSections(currentSong.byFormat[f])])) : null });
     function pushHistory() {
       paperHistory.push(snapshotPaper());
       if (paperHistory.length > 100) paperHistory.shift();
@@ -1270,6 +1274,7 @@
     function applySnapshot(snap) {
       ensureFormatCopies(currentSong);
       currentSong.byFormat[snap.format] = cloneSections(snap.sections);
+      if (snap.all) for (const f of LAYOUT_FORMATS) if (f !== snap.format && snap.all[f]) currentSong.byFormat[f] = cloneSections(snap.all[f]);
       currentSong.title = snap.title;
       if (snap.format !== currentFormat) { setLayoutFormat(snap.format); }
       currentSong.sections = currentSong.byFormat[currentFormat];
@@ -1354,7 +1359,14 @@
       });
       if (!out.length) out.push({ label: 'Verse', lines: [] });
       out.forEach(x => { if (!x.lines.length) x.lines.push(''); });
+      // 其他紙張（A4／A3／A3 多拼）原本和目前這張內容相同時，一起更新；管理員特別排過不同段落的紙張不動
+      const before = JSON.stringify(currentSong.sections);
       currentSong.sections.splice(0, currentSong.sections.length, ...out); // 保持與 byFormat 同一個陣列
+      if (currentSong.byFormat) for (const f of LAYOUT_FORMATS) {
+        const other = currentSong.byFormat[f];
+        if (other && other !== currentSong.sections && JSON.stringify(other) === before)
+          other.splice(0, other.length, ...cloneSections(currentSong.sections));
+      }
       return map;
     }
     function syncPaperFromDom() {
@@ -1576,6 +1588,7 @@
       const host = paperHost();
       if (!host) return;
       rowEls(host).forEach(el => { if (el.classList.contains('lyr-label')) el.dataset.empty = rowTextOf(el) ? '' : '1'; });
+      placeLabelMenus();
       syncPaperFromDom();
       clearTimeout(blockReflowTimer);
       blockReflowTimer = setTimeout(() => {
@@ -1613,6 +1626,69 @@
       paperEdit((rs, rr) => deleteRows(rs, rr.ia, rr.oa, rr.ib, rr.ob));
     });
     document.addEventListener('dragstart', e => { if (inPaper(e)) e.preventDefault(); }, true);
+    // 顯示標籤時：每個標籤旁的 ▾ 下拉（Verse／Chorus／Bridge／自行編輯），標籤文字也可以直接改
+    const LABEL_CHOICES = ['Verse', 'Chorus', 'Bridge'];
+    function addLabelMenus(host) {
+      host.querySelectorAll('.lyr-label').forEach(row => {
+        const inner = row.parentElement;
+        inner.style.position = 'relative';
+        const box = document.createElement('span');
+        box.className = 'lyr-type no-print'; box.contentEditable = 'false';
+        box.dataset.for = row.dataset.s;
+        const sel = document.createElement('select');
+        sel.setAttribute('aria-label', '段落類型');
+        sel.innerHTML = '<option value="" disabled selected>▾</option>' + LABEL_CHOICES.map(t => `<option value="${t}">${t}</option>`).join('') + '<option value="__custom">自行編輯…</option>';
+        sel.addEventListener('mousedown', e => e.stopPropagation());
+        sel.addEventListener('change', () => setLabelChoice(Number(row.dataset.s), sel.value));
+        box.appendChild(sel);
+        inner.appendChild(box);
+      });
+      requestAnimationFrame(placeLabelMenus);
+    }
+    // ▾ 放在標籤文字右邊（白紙預覽有縮放，用實際尺寸換算）
+    function placeLabelMenus() {
+      const host = paperHost();
+      if (!host) return;
+      host.querySelectorAll('.lyr-type').forEach(box => {
+        const row = host.querySelector(`.lyr-label[data-s="${box.dataset.for}"]`);
+        if (!row) { box.remove(); return; }
+        const inner = row.parentElement, ir = inner.getBoundingClientRect();
+        const scale = ir.width / (inner.offsetWidth || ir.width) || 1;
+        const r = document.createRange(); r.selectNodeContents(row);
+        let tr = r.getBoundingClientRect();
+        if (!tr.width) tr = row.getBoundingClientRect();
+        const rr = row.getBoundingClientRect();
+        const left = rowTextOf(row) ? (tr.right - ir.left) / scale + 8 : (rr.left + rr.width / 2 - ir.left) / scale + 8;
+        box.style.left = left + 'px';
+        box.style.top = ((rr.top - ir.top) / scale + (rr.height / scale - box.offsetHeight) / 2) + 'px';
+        box.style.fontSize = Math.max(12, parseFloat(row.style.fontSize) * 0.6) + 'pt';
+      });
+    }
+    function setLabelChoice(s, value) {
+      const host = paperHost();
+      if (!host || !currentSong.sections[s]) return;
+      if (value === '__custom') {
+        // 自行編輯：選取標籤文字，直接輸入
+        const row = host.querySelector(`.lyr-label[data-s="${s}"]`);
+        if (!row) return;
+        host.focus({ preventScroll: true });
+        const r = document.createRange(); r.selectNodeContents(row);
+        const ss = getSelection(); ss.removeAllRanges(); ss.addRange(r);
+        return;
+      }
+      syncPaperFromDom();
+      if (currentSong.sections[s].label === value) return;
+      pushHistory(); typingOpen = false;
+      const rows = rowsFromDom();
+      let k = -1, seen = -1;
+      rows.forEach((x, i) => { if (x.label) { seen++; if (seen === s) k = i; } });
+      if (k < 0) return;
+      rows[k] = { label: true, text: value };
+      commitRows(rows);
+      renderPreview();
+      placePaperCaret({ s, l: 0, o: 0 });
+    }
+
     function scheduleWysiwygRedraw() {
       clearTimeout(redrawAfterBlur);
       redrawAfterBlur = setTimeout(() => {
@@ -1792,6 +1868,7 @@
         if(first.classList.contains('lyr-gap')) first.style.height='0';
         else if(first.classList.contains('lyr-label')) first.style.marginTop='0';
       });
+      if(!exportingPaper && !hideSectionLabels) addLabelMenus(printArea);
       if(!exportingPaper){
         printArea.contentEditable='true'; printArea.spellcheck=false;
         printArea.classList.add('paper-editor');
