@@ -529,21 +529,15 @@
 <div id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden">
 <div id="pptControls" class="w-full lg:w-[410px] shrink-0 rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 space-y-4 no-print">
         <h2 class="font-extrabold text-base flex items-center">敬拜 PPT 製作｜16:9<button type="button" class="hint" aria-label="說明" data-tip="以歌單上的歌製作投影片；每首第一頁有彩色歌名，後續只保留歌詞。一個段落優先一頁，全份字級一致。">i</button></h2>
-        <fieldset class="space-y-2 text-sm">
-          <legend class="font-bold text-xs mb-1">投影片背景</legend>
-          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="dark" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 黑底白字</label>
-          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="light" checked onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 白底黑字（預設）</label>
-          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="image" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 自行上傳背景</label>
-          <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="preset" onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 其他背景</label>
-        </fieldset>
+          <!-- 選擇背景：白底黑字（預設）→ 黑底白字 → 背景圖庫 → 其他背景（自行上傳，選了才在下方出現上傳區） -->
           <div id="pptPresetOptions" class="space-y-2">
-            <p class="font-bold text-xs">背景圖庫<span class="font-normal text-slate-500">（點縮圖直接套用）</span></p>
+            <p class="font-bold text-xs">選擇背景</p>
             <div class="flex items-center gap-1.5">
               <button type="button" id="pptPresetPrev" onclick="scrollPptPresets(-1)" aria-label="上一組背景" class="shrink-0 w-7 h-7 rounded-lg border border-slate-300 dark:border-white/15 font-bold disabled:opacity-30">‹</button>
               <div id="pptPresetStrip" class="flex gap-2 overflow-x-auto flex-1 min-w-0 scroll-smooth py-0.5" style="scrollbar-width:none"></div>
               <button type="button" id="pptPresetNext" onclick="scrollPptPresets(1)" aria-label="下一組背景" class="shrink-0 w-7 h-7 rounded-lg border border-slate-300 dark:border-white/15 font-bold disabled:opacity-30">›</button>
             </div>
-            <p id="pptPresetStatus" class="text-xs text-slate-500">點選縮圖套用背景（可左右滑動）。</p>
+            <p id="pptPresetStatus" class="text-xs text-slate-500">已套用：白底黑字</p>
           </div>
         <div id="pptImageOptions" class="hidden space-y-3">
           <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-3 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
@@ -2167,6 +2161,8 @@
       document.getElementById('pptImageDrop').classList.toggle('hidden', value !== 'image');
       document.getElementById('pptImageStatus').classList.toggle('hidden', value !== 'image');
       if (value === 'preset') initPptPresets(true); else markPptPreset();
+      if (value !== 'preset') document.getElementById('pptPresetStatus').textContent =
+        value === 'light' ? '已套用：白底黑字' : value === 'dark' ? '已套用：黑底白字' : pptState.backgroundData ? '已套用：其他背景（自行上傳）' : '已選：其他背景（請在下方上傳圖片）';
       autoPptColors();
       renderPptPreview();
     }
@@ -2336,10 +2332,13 @@
         pptState.backgroundData=canvas.toDataURL('image/jpeg',.89);
         pptState.bgCache[source]={data:pptState.backgroundData,brightness:pptState.imageBrightness};
         pptState.mode='image'; pptState.bgSource=source;
-        document.querySelector(`input[name="pptTheme"][value="${source==='preset'?'preset':'image'}"]`).checked=true;
         document.getElementById('pptImageOptions').classList.remove('hidden');
+        document.getElementById('pptImageDrop').classList.toggle('hidden', source!=='upload');
+        document.getElementById('pptImageStatus').classList.toggle('hidden', source!=='upload');
+        markPptPreset();
         autoPptColors();
         status.textContent=source==='preset'?`已套用：${label}`:`已載入：${file.name}（依 16:9 自動裁切，僅本次輸出）`;
+        if(source!=='preset')document.getElementById('pptPresetStatus').textContent='已套用：其他背景（自行上傳）';
       }catch(e){status.textContent='背景讀取失敗，請改用其他圖片。';}
       finally{URL.revokeObjectURL(url);}
     }
@@ -2353,19 +2352,29 @@
           if(!res.ok)throw new Error('HTTP '+res.status);
           const list=await res.json();
           pptState.presets=(Array.isArray(list)?list:[]).filter(x=>x&&typeof x.file==='string'&&/^[\w.-]+\.(jpe?g|png|webp)$/i.test(x.file));
-        }catch(e){ status.textContent='背景清單讀取失敗，請重新整理。'; return; }
-        strip.innerHTML=pptState.presets.map((x,i)=>
-          `<button type="button" data-i="${i}" onclick="applyPptPreset(${i})" title="${escapeSongText(x.name||x.file)}" class="ppt-preset shrink-0 rounded-lg border-2 border-transparent p-0.5"><img src="ppt-backgrounds/thumbs/${escapeSongText(x.file)}" alt="${escapeSongText(x.name||x.file)}" loading="lazy" style="width:96px;height:54px;object-fit:cover;border-radius:4px;display:block"></button>`).join('');
-        strip.addEventListener('scroll',updatePptPresetArrows,{passive:true});
-        window.addEventListener('resize',updatePptPresetArrows);
+        }catch(e){ status.textContent='背景清單讀取失敗，請重新整理。'; }
+        const tile=(key,click,title,inner)=>`<button type="button" data-k="${key}" onclick="${click}" title="${title}" aria-label="${title}" class="ppt-preset shrink-0 rounded-lg border-2 border-transparent p-0.5">${inner}</button>`;
+        const box='width:96px;height:54px;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:10pt;line-height:1.2';
+        strip.innerHTML=
+          tile('light',"setPptTheme('light')",'白底黑字',`<span style="${box};background:#fff;color:#111;border:1px solid #cbd5e1">白底黑字</span>`)+
+          tile('dark',"setPptTheme('dark')",'黑底白字',`<span style="${box};background:#0a0c10;color:#fff">黑底白字</span>`)+
+          (pptState.presets||[]).map((x,i)=>tile('p'+i,`applyPptPreset(${i})`,escapeSongText(x.name||x.file),
+            `<img src="ppt-backgrounds/thumbs/${escapeSongText(x.file)}" alt="${escapeSongText(x.name||x.file)}" loading="lazy" style="width:96px;height:54px;object-fit:cover;border-radius:4px;display:block">`)).join('')+
+          tile('upload',"setPptTheme('image')",'其他背景（自行上傳）',`<span style="${box};border:2px dashed rgba(13,148,136,.6);color:#0d9488">＋ 其他背景</span>`);
+        if(!strip.dataset.ready){
+          strip.dataset.ready='1';
+          strip.addEventListener('scroll',updatePptPresetArrows,{passive:true});
+          window.addEventListener('resize',updatePptPresetArrows);
+        }
       }
       markPptPreset();
       requestAnimationFrame(updatePptPresetArrows);
-      if(autoApply&&!pptState.bgCache.preset&&pptState.presets.length)applyPptPreset(0);
+      if(autoApply&&!pptState.bgCache.preset&&pptState.presets?.length)applyPptPreset(0);
     }
     function markPptPreset(){
       document.querySelectorAll('#pptPresetStrip .ppt-preset').forEach(el=>{
-        const on=pptState.mode==='image'&&pptState.bgSource==='preset'&&Number(el.dataset.i)===pptState.presetIndex;
+        const cur=pptState.mode!=='image'?pptState.mode:pptState.bgSource==='preset'?'p'+pptState.presetIndex:'upload';
+        const on=el.dataset.k===cur;
         el.classList.toggle('border-teal-500',on); el.classList.toggle('border-transparent',!on);
       });
     }
