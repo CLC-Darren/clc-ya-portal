@@ -846,9 +846,10 @@
         currentSong._id = data.id || item.id;
         renderAll();
         showStatus(`✅ 已載入【${item.title}】${item.note ? '（' + item.note + '）' : ''}，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
-        applySavedLayout(currentSong);
+        const layoutDone = applySavedLayout(currentSong);
         loadPptLayout(currentSong);
         input.value = ''; syncHymnSearchClear();
+        return layoutDone;
       } catch (err) {
         showStatus(`⚠️ ${err.message || '載入失敗'}。原有歌詞不受影響。`, 'rose');
       }
@@ -2033,6 +2034,7 @@
       if (isPaperEditorActive()) document.activeElement.blur();
       askRemoveEmptySections();
       submitSongForReview();
+      submitEditSuggestion();
       clearTimeout(redrawAfterBlur);
       exportingPaper = true;
       try { renderPreview(); } finally { exportingPaper = false; }
@@ -2173,6 +2175,7 @@
       if (isPaperEditorActive()) document.activeElement.blur();
       askRemoveEmptySections();
       submitSongForReview();
+      submitEditSuggestion();
       clearTimeout(redrawAfterBlur);
       try { await document.fonts?.ready; } catch (_) {} // 字型載入完再排版產生 PDF
       exportingPaper = true;
@@ -2760,6 +2763,70 @@
         setLayoutSaveStatus(sameLyrics ? '已套用管理員儲存的預設排版。' : '歌詞已在後台修改過，只套用預設字級；段落請重新排好再存一次。');
       } catch (err) { console.warn('預設排版讀取失敗：', err); }
     }
+    // =========================================================================
+    // 使用者修改建議（後台「📥 待審核」可開關）：一般使用者改過歌詞庫歌曲的排版並列印／下載 PDF 時，
+    // 暫存一份到 hymn_edit_suggestions（不影響歌詞庫）；每週二 09:00 寄信給管理員審核。
+    // 管理員點信裡的「到網站調整」→ hymn-lyrics.html?review=ID，載入建議後按「存為預設排版」即採用。
+    // =========================================================================
+    const sentSuggestions = new Set();
+    async function submitEditSuggestion() {
+      try {
+        const song = currentSong;
+        if (addSongMode || !window.db || !song?._id || !song._initial) return;
+        if (window.isAdmin && window.auth?.currentUser) return;
+        const cfg = await window.db.collection('system_config').doc('hymn_edit_suggest').get();
+        if (!(cfg.exists && cfg.data().enabled === true)) return;
+        ensureFormatCopies(song);
+        const num = o => ({ A4: Number(o?.A4) || 0, A3: Number(o?.A3) || 0, A2: Number(o?.A2) || 0 });
+        const now = { sections: cloneSections(song.byFormat.A3), fonts: num({ A4: currentFontSizeA4, A3: currentFontSizeA3, A2: currentFontSizeA2 }), lh: num(lineHeights), keep: !!keepSectionsTogether };
+        const init = song._initial;
+        const before = { sections: cloneSections(init.byFormat?.A3), fonts: num(init.fonts), lh: num(init.lineHeights), keep: !!init.keepTogether };
+        if (JSON.stringify(now) === JSON.stringify(before)) return; // 沒改就不送
+        if (now.sections.length > 60) return;
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(song._id + '|' + JSON.stringify(now)));
+        const id = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+        if (sentSuggestions.has(id)) return;
+        sentSuggestions.add(id);
+        await window.db.collection('hymn_edit_suggestions').doc(id).set({
+          songId: song._id, title: String(song.title || '').slice(0, 120), basis: song._basis || '',
+          before: before.sections.slice(0, 60), sections: now.sections, fonts: now.fonts, lineHeights: now.lh, keepTogether: now.keep,
+          status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(() => {}); // 同一份已送過時規則會擋下，不需提示
+      } catch (err) { console.warn('修改建議送出失敗：', err); }
+    }
+    let reviewSuggestionId = null;
+    async function openSuggestionReview() {
+      const id = new URLSearchParams(location.search).get('review');
+      if (!id || reviewSuggestionId) return;
+      if (!(window.isAdmin && window.auth?.currentUser && window.db)) { showStatus('🔒 請先以管理員登入，才能審核使用者的修改建議。', 'amber'); return; }
+      reviewSuggestionId = id;
+      try {
+        const snap = await window.db.collection('hymn_edit_suggestions').doc(id).get();
+        if (!snap.exists) throw new Error('找不到這筆修改建議（可能已經處理過）');
+        const x = snap.data();
+        if (document.getElementById('pptWorkspace') && !document.getElementById('pptWorkspace').classList.contains('hidden')) switchLyricsTab('print');
+        await loadLibrarySong({ id: x.songId, title: String(x.title || '').replace(/^【|】$/g, '') });
+        if (!isValidSections(x.sections)) throw new Error('修改建議的內容不完整');
+        ensureFormatCopies(currentSong);
+        for (const f of LAYOUT_FORMATS) currentSong.byFormat[f] = cloneSections(x.sections);
+        currentSong.sections = currentSong.byFormat[currentFormat];
+        if (x.fonts) { if (x.fonts.A4 >= 20) currentFontSizeA4 = x.fonts.A4; if (x.fonts.A3 >= 20) currentFontSizeA3 = x.fonts.A3; if (x.fonts.A2 >= 20) currentFontSizeA2 = x.fonts.A2; }
+        if (x.lineHeights) for (const f of LAYOUT_FORMATS) { const v = Number(x.lineHeights[f]); if (v >= 1 && v <= 2) lineHeights[f] = v; }
+        if (typeof x.keepTogether === 'boolean') keepSectionsTogether = x.keepTogether;
+        currentSong._reviewId = id;
+        resetPaperHistory();
+        syncLayoutControls(); renderAll();
+        setLayoutSaveStatus('📝 目前顯示的是使用者的修改建議。確認或調整後按「存為預設排版」即採用；按「回復預設值」可看原本的排版。');
+        showStatus(x.status === 'pending' ? '📝 已載入使用者的修改建議，請確認後存為預設排版。' : `📝 這筆修改建議先前已${x.status === 'approved' ? '採用' : '不採用'}。`, 'amber');
+      } catch (err) { showStatus('⚠️ ' + (err.message || err), 'rose'); }
+    }
+    window.addEventListener('clc-admin-changed', openSuggestionReview);
+    function markSuggestionReviewed(song, status) {
+      if (!song?._reviewId || !window.db) return;
+      window.db.collection('hymn_edit_suggestions').doc(song._reviewId).update({ status, reviewedAt: firebase.firestore.FieldValue.serverTimestamp(), reviewedBy: window.auth.currentUser.email }).catch(() => {});
+      song._reviewId = null;
+    }
+
     function setLayoutSaveStatus(msg, error = false) {
       const el = document.getElementById('layoutSaveStatus');
       if (!el) return;
@@ -2795,6 +2862,7 @@
           updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: window.auth.currentUser.email
         });
         rememberInitialLayout(song); // 「回復預設值」從此回到剛存的這份
+        markSuggestionReviewed(song, 'approved');
         setLayoutSaveStatus('✅ 已存為預設排版，所有人之後搜尋這首歌都會套用。');
         return true;
       } catch (err) {

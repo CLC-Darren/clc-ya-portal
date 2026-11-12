@@ -1176,7 +1176,47 @@
 
   // ------------------------------------------------------------------ 待審核（hymn_submissions）
   S.subs = [];
+  // ------------------------------------------------------------------ 使用者修改建議（開關＋待處理清單）
+  async function loadEditSuggestions() {
+    const tg = $('editSuggestToggle');
+    if (!tg) return;
+    try {
+      const cfg = await window.db.collection('system_config').doc('hymn_edit_suggest').get();
+      tg.checked = !!(cfg.exists && cfg.data().enabled === true);
+      tg.disabled = !S.canEdit;
+      const snap = await window.db.collection('hymn_edit_suggestions').where('status', '==', 'pending').get();
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      $('editSuggestStatus').textContent = (tg.checked ? '目前：收集中。' : '目前：已關閉。') + (list.length ? `待處理 ${list.length} 筆：` : '沒有待處理的修改建議。');
+      $('editSuggestList').innerHTML = list.map(x => `
+        <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 p-2">
+          <b>${esc(String(x.title || '').replace(/^【|】$/g, ''))}</b>
+          <span class="text-slate-500">${x.createdAt?.toDate ? esc(x.createdAt.toDate().toLocaleString('zh-TW')) : ''}</span>
+          <span class="ml-auto flex gap-2">
+            <a class="btn btn-primary" href="hymn-lyrics.html?review=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">到網站查看／採用</a>
+            <button type="button" class="btn btn-danger" data-es-del="${esc(x.id)}" ${S.canEdit ? '' : 'disabled'}>不採用</button>
+          </span>
+        </div>`).join('');
+      $('editSuggestList').querySelectorAll('[data-es-del]').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('不採用這筆修改建議？')) return;
+        try { await window.db.collection('hymn_edit_suggestions').doc(b.dataset.esDel).update({ status: 'rejected', reviewedAt: ts(), reviewedBy: window.auth.currentUser.email }); loadEditSuggestions(); }
+        catch (e) { alert('操作失敗：' + friendly(e)); }
+      }));
+    } catch (e) {
+      $('editSuggestStatus').textContent = e?.code === 'permission-denied' ? '讀取失敗：請確認 Firebase 線上規則已加入 hymn_edit_suggestions 段落。' : '讀取失敗：' + friendly(e);
+    }
+    if (!tg.dataset.ready) {
+      tg.dataset.ready = '1';
+      tg.addEventListener('change', async () => {
+        if (!S.canEdit) return;
+        try {
+          await window.db.collection('system_config').doc('hymn_edit_suggest').set({ enabled: tg.checked, updatedAt: ts(), updatedBy: window.auth.currentUser.email });
+          loadEditSuggestions();
+        } catch (e) { tg.checked = !tg.checked; alert('儲存失敗：' + friendly(e)); }
+      });
+    }
+  }
   async function loadSubmissions() {
+    loadEditSuggestions();
     try {
       const snap = await window.db.collection('hymn_submissions').where('status', '==', 'pending').get();
       S.subs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
