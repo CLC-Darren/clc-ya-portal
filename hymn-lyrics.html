@@ -457,14 +457,6 @@
         </div>
       </div>
       <p id="addSongHint" class="hidden text-xs text-rose-500"></p>
-      <!-- 管理員：拖曳 Word／文字檔，歌名與歌詞自動帶入白紙 -->
-      <div class="add-admin-only">
-        <div id="songFileDrop" role="button" tabindex="0" class="rounded-xl border-2 border-dashed border-[#007E8A]/40 bg-teal-500/5 hover:bg-teal-500/10 p-3 text-center text-xs font-bold text-[#007E8A] dark:text-teal-300 cursor-pointer transition">
-          📄 拖曳 Word 檔到這裡，或點選上傳<span class="block font-normal text-slate-500 dark:text-slate-400 mt-0.5">支援 .docx／.doc／.txt，歌名與歌詞會自動帶入白紙</span>
-        </div>
-        <input id="songFileInput" type="file" accept=".docx,.doc,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" class="hidden">
-        <p id="songFileStatus" class="hidden text-xs mt-1"></p>
-      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label class="add-admin-only text-xs font-bold">版本備註（同名時必填）
           <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
@@ -477,7 +469,12 @@
         <label class="add-admin-only text-xs font-bold">英文歌名／別名（選填）
           <input id="quickSongAliases" maxlength="300" placeholder="多個別名用逗號分隔" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
         </label>
+        <!-- 管理員：上傳 Word／文字檔（點連結跳出視窗，可拖曳或點選），歌名與歌詞自動帶入白紙 -->
+        <div class="add-admin-only flex items-end justify-end">
+          <button type="button" onclick="openUploadModal('songFileModal')" class="pb-2 text-xs font-bold text-[#007E8A] dark:text-teal-300 underline underline-offset-2 hover:opacity-80">📄 上傳 Word 檔</button>
+        </div>
       </div>
+      <p id="songFileStatus" class="hidden text-xs mt-1"></p>
       <label class="add-user-only flex items-start gap-2 text-xs font-bold">
         <input id="allowSubmitSong" type="checkbox" checked class="mt-0.5 accent-[#007E8A] shrink-0">
         <span>允許本歌詞審核後加入歌詞庫</span>
@@ -585,9 +582,7 @@
             <p id="pptPresetStatus" class="text-xs text-slate-500">已套用：白底黑字</p>
           </div>
         <div id="pptImageOptions" class="hidden space-y-3">
-          <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-3 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
-          <input id="pptImageFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
-          <p id="pptImageStatus" class="text-xs text-slate-500">圖片只用於本次輸出，不上傳伺服器。</p>
+          <p id="pptImageStatus" class="text-xs text-slate-500"></p>
           <label class="block text-xs font-bold">背景遮罩強度 <span id="pptOverlayLabel">12%</span>
             <input type="range" id="pptOverlay" min="0" max="60" value="12" step="2" class="w-full accent-[#007E8A] mt-1" oninput="updatePptOverlay(this.value)">
           </label>
@@ -2310,7 +2305,7 @@
       document.getElementById('pptImageStatus').classList.toggle('hidden', value !== 'image');
       if (value === 'preset') initPptPresets(true); else markPptPreset();
       if (value !== 'preset') document.getElementById('pptPresetStatus').textContent =
-        value === 'light' ? '已套用：白底黑字' : value === 'dark' ? '已套用：黑底白字' : pptState.backgroundData ? '已套用：其他背景（自行上傳）' : '已選：其他背景（請在下方上傳圖片）';
+        value === 'light' ? '已套用：白底黑字' : value === 'dark' ? '已套用：黑底白字' : pptState.backgroundData ? '已套用：其他背景（自行上傳）' : '已選：其他背景（請上傳圖片）';
       autoPptColors();
       renderPptPreview();
     }
@@ -2613,6 +2608,7 @@
     }
     async function setPptBackgroundImage(file, source='upload', label='') {
       const status=document.getElementById(source==='preset'?'pptPresetStatus':'pptImageStatus');
+      if(source==='upload') closeUploadModal('pptBgModal');
       if(!/^image\/(png|jpeg|webp)$/.test(file.type)) {status.textContent='請選 JPG、PNG 或 WebP 背景。';return;}
       if(file.size>15*1024*1024){status.textContent='圖片不可超過 15 MB。';return;}
       const url=URL.createObjectURL(file);
@@ -2662,7 +2658,7 @@
           tile('dark',"setPptTheme('dark')",'黑底白字',`<span style="${box};background:#0a0c10;color:#fff">黑底白字</span>`)+
           (pptState.presets||[]).map((x,i)=>tile('p'+i,`applyPptPreset(${i})`,escapeSongText(x.name||x.file),
             `<img src="ppt-backgrounds/thumbs/${escapeSongText(x.file)}" alt="${escapeSongText(x.name||x.file)}" loading="lazy" style="width:96px;height:54px;object-fit:cover;border-radius:4px;display:block">`)).join('')+
-          tile('upload',"setPptTheme('image')",'其他背景（自行上傳）',`<span style="${box};border:2px dashed rgba(13,148,136,.6);color:#0d9488">＋ 其他背景</span>`);
+          tile('upload',"setPptTheme('image');openUploadModal('pptBgModal')",'其他背景（自行上傳）',`<span style="${box};border:2px dashed rgba(13,148,136,.6);color:#0d9488">＋ 其他背景</span>`);
         if(!strip.dataset.ready){
           strip.dataset.ready='1';
           strip.addEventListener('scroll',updatePptPresetArrows,{passive:true});
@@ -3004,6 +3000,7 @@
       const list=[...(files||[])];
       if(!list.length) return;
       const file=list[0];
+      closeUploadModal('songFileModal');
       const H=window.HymnCore;
       try{
         if(!/\.(docx|doc|txt)$/i.test(file.name)) throw new Error('只支援 .docx、.doc、.txt。');
@@ -3222,5 +3219,30 @@
     });
   </script>
   
+  <div id="songFileModal" class="upl-modal hidden fixed inset-0 z-[90] items-center justify-center bg-black/40 backdrop-blur-sm p-4" onclick="if(event.target===this)closeUploadModal('songFileModal')">
+    <div role="dialog" aria-modal="true" aria-label="上傳 Word 歌詞檔" class="relative w-full max-w-md rounded-2xl bg-white/95 dark:bg-[#1A1D27]/95 shadow-2xl p-5 space-y-3">
+      <button type="button" onclick="closeUploadModal('songFileModal')" aria-label="關閉" class="absolute top-2 right-3 text-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      <h3 class="text-sm font-extrabold">上傳 Word 歌詞檔</h3>
+        <div id="songFileDrop" role="button" tabindex="0" class="rounded-xl border-2 border-dashed border-[#007E8A]/40 bg-teal-500/5 hover:bg-teal-500/10 p-6 text-center text-xs font-bold text-[#007E8A] dark:text-teal-300 cursor-pointer transition">
+          📄 拖曳 Word 檔到這裡，或點選上傳<span class="block font-normal text-slate-500 dark:text-slate-400 mt-0.5">支援 .docx／.doc／.txt，歌名與歌詞會自動帶入白紙</span>
+        </div>
+        <input id="songFileInput" type="file" accept=".docx,.doc,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" class="hidden">
+      <p class="text-xs text-slate-500 dark:text-slate-400">選好檔案後視窗會自動關閉，歌詞帶入右側白紙。</p>
+    </div>
+  </div>
+  <div id="pptBgModal" class="upl-modal hidden fixed inset-0 z-[90] items-center justify-center bg-black/40 backdrop-blur-sm p-4" onclick="if(event.target===this)closeUploadModal('pptBgModal')">
+    <div role="dialog" aria-modal="true" aria-label="上傳其他背景" class="relative w-full max-w-md rounded-2xl bg-white/95 dark:bg-[#1A1D27]/95 shadow-2xl p-5 space-y-3">
+      <button type="button" onclick="closeUploadModal('pptBgModal')" aria-label="關閉" class="absolute top-2 right-3 text-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      <h3 class="text-sm font-extrabold">上傳其他背景</h3>
+          <div id="pptImageDrop" role="button" tabindex="0" class="rounded-xl p-6 text-center border-2 border-dashed border-teal-600/40 text-xs cursor-pointer">🖼️ 拖曳 JPG／PNG／WebP，或點選上傳背景</div>
+          <input id="pptImageFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+      <p class="text-xs text-slate-500 dark:text-slate-400">圖片只用於本次輸出，不上傳伺服器。</p>
+    </div>
+  </div>
+  <script>
+    function openUploadModal(id){ const m=document.getElementById(id); if(!m) return; m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeUploadModal(id){ const m=document.getElementById(id); if(!m) return; m.classList.add('hidden'); m.classList.remove('flex'); }
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.upl-modal.flex').forEach(m=>closeUploadModal(m.id)); });
+  </script>
 </body>
 </html>
