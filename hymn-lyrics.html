@@ -436,6 +436,14 @@
         </div>
       </div>
       <p id="addSongHint" class="hidden text-xs text-rose-500"></p>
+      <!-- 管理員：拖曳 Word／文字檔，歌名與歌詞自動帶入白紙 -->
+      <div class="add-admin-only">
+        <div id="songFileDrop" role="button" tabindex="0" class="rounded-xl border-2 border-dashed border-[#007E8A]/40 bg-teal-500/5 hover:bg-teal-500/10 p-3 text-center text-xs font-bold text-[#007E8A] dark:text-teal-300 cursor-pointer transition">
+          📄 拖曳 Word 檔到這裡，或點選上傳<span class="block font-normal text-slate-500 dark:text-slate-400 mt-0.5">支援 .docx／.doc／.txt，歌名與歌詞會自動帶入白紙</span>
+        </div>
+        <input id="songFileInput" type="file" accept=".docx,.doc,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" class="hidden">
+        <p id="songFileStatus" class="hidden text-xs mt-1"></p>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label class="add-admin-only text-xs font-bold">版本備註（同名時必填）
           <input id="quickSongNote" maxlength="80" placeholder="例如：台語版、CLC版" class="w-full mt-1 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#11131B] p-2 text-sm" />
@@ -644,7 +652,7 @@
 
   <script>
     // =========================================================================
-    // 預設資料：精確採用範本檔案《神本為大》
+    // 預設資料：精確採用範本檔案《神本為大》（DEFAULT_SONG 保留一份原始內容，離開新增歌曲時回到這首）
     // =========================================================================
     let currentSong = {
       title: "【神本為大】",
@@ -669,7 +677,8 @@
           ]
         }
       ]
-    };
+    };    const DEFAULT_SONG = JSON.parse(JSON.stringify(currentSong));
+
 
     let currentFormat = 'A3'; // A2 為相容舊版的內部代碼，畫面顯示 A3 橫向多拼
     let currentFontSizeA4 = 38; // pt (A4 直向版面最大值)
@@ -2442,7 +2451,7 @@
       document.getElementById('tabPpt').setAttribute('aria-selected', String(isPpt));
       document.getElementById('pptExtraSongs').classList.toggle('hidden', !isPpt);
       // PPT 頁籤不顯示新增歌曲（表單收起、按鈕隱藏），避免畫面太亂。
-      if (isPpt && addSongMode) exitAddSongMode();
+      if (addSongMode) exitAddSongMode(); // 在新增歌曲時按「紙本歌詞」或「PPT 製作」都回到搜尋頁
       updateQuickAdminVisibility();
       if (isPpt) { pptState.page = 0; seedSetlist(); renderPptPreview(); initPptPresets(); }
       else { renderSetlist(); requestAnimationFrame(autoFitPreview); }
@@ -2908,19 +2917,20 @@
       const box = document.getElementById('layoutSaveBox'), btn = document.getElementById('btnSaveLayout');
       if (!box || !btn) return;
       const admin = !!(window.isAdmin && window.auth?.currentUser);
-      box.classList.toggle('hidden', !admin);
+      // 新增歌曲模式：由下方「確認新增至歌詞資料庫」一併存排版，這裡不顯示。
+      box.classList.toggle('hidden', !admin || addSongMode);
       btn.disabled = !currentSong._id;
       btn.title = currentSong._id ? '' : '只有從教會歌詞庫載入的歌曲可以存預設排版';
       if (admin && !currentSong._id) setLayoutSaveStatus('只有從教會歌詞庫載入的歌曲可以存預設排版。');
     }
     window.addEventListener('clc-admin-changed', updateLayoutSaveUi);
-    async function saveLayoutDefault() {
+    async function saveLayoutDefault(silent = false) {
       const song = currentSong;
       if (!window.isAdmin || !window.auth?.currentUser || !window.db) { setLayoutSaveStatus('請先以管理員登入。', true); return; }
       if (!song._id) { setLayoutSaveStatus('只有從教會歌詞庫載入的歌曲可以存預設排版。', true); return; }
       if (isPaperEditorActive()) document.activeElement.blur();
       ensureFormatCopies(song);
-      if (!confirm(`將《${song.title}》目前 A4、A3、A3 多拼的排版（段落、字級與行距）存為預設，之後所有人搜尋這首歌都會看到這個排版，確定嗎？`)) return;
+      if (!silent && !confirm(`將《${song.title}》目前 A4、A3、A3 多拼的排版（段落、字級與行距）存為預設，之後所有人搜尋這首歌都會看到這個排版，確定嗎？`)) return;
       const btn = document.getElementById('btnSaveLayout');
       btn.disabled = true; setLayoutSaveStatus('⏳ 儲存中…');
       try {
@@ -2933,6 +2943,7 @@
         });
         rememberInitialLayout(song); // 「回復預設值」從此回到剛存的這份
         setLayoutSaveStatus('✅ 已存為預設排版，所有人之後搜尋這首歌都會套用。');
+        return true;
       } catch (err) {
         setLayoutSaveStatus(err?.code === 'permission-denied'
           ? '權限不足：請確認 Firebase 線上規則已加入 hymn_layouts 段落。' : '儲存失敗：' + (err.message || err), true);
@@ -3034,6 +3045,7 @@
       document.getElementById('sourceBadge')?.classList.toggle('hidden',on);
       document.getElementById('backToSearchRow')?.classList.toggle('hidden',!on);
       updateQuickAdminVisibility();
+      updateLayoutSaveUi();
     }
     function enterAddSongMode(){
       if(!document.getElementById('pptWorkspace').classList.contains('hidden')) switchLyricsTab('print');
@@ -3047,12 +3059,77 @@
       document.getElementById('quickSongCategory').value='慢歌';
       document.getElementById('allowSubmitSong').checked=true;
       document.getElementById('addSongHint').className='hidden text-xs text-rose-500';
-      quickSongStatus('');
+      quickSongStatus(''); songFileStatus('');
       setAddSongMode(true);
       renderAll(); renderSetlist();
       const t=document.getElementById('quickSongTitle'); t.dataset.manual='1'; t.focus();
     }
-    function exitAddSongMode(){ setAddSongMode(false); }
+    // ====== 管理員：拖曳 Word／文字檔帶入歌名與歌詞（.docx 用 JSZip，.doc 用 docToText，.txt 直接讀） ======
+    function loadScriptOnce(src){
+      return new Promise((ok,fail)=>{
+        if(document.querySelector(`script[src="${src}"]`)) return ok();
+        const el=document.createElement('script'); el.src=src; el.onload=()=>ok(); el.onerror=()=>fail(new Error('無法載入解析器：'+src));
+        document.head.appendChild(el);
+      });
+    }
+    function songFileStatus(msg,error=false){
+      const el=document.getElementById('songFileStatus');
+      el.textContent=msg||''; el.className=msg?('text-xs mt-1 '+(error?'text-rose-500':'text-slate-500 dark:text-slate-400')):'hidden';
+    }
+    async function loadSongFile(files){
+      const list=[...(files||[])];
+      if(!list.length) return;
+      const file=list[0];
+      const H=window.HymnCore;
+      try{
+        if(!/\.(docx|doc|txt)$/i.test(file.name)) throw new Error('只支援 .docx、.doc、.txt。');
+        if(file.size>5*1024*1024) throw new Error('檔案超過 5 MB。');
+        songFileStatus('⏳ 讀取中…');
+        let r;
+        if(/\.txt$/i.test(file.name)) r=H.fromParagraphs((await file.text()).replace(/\r\n?/g,'\n').split('\n'),file.name);
+        else {
+          if(/\.docx$/i.test(file.name) && !window.JSZip) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+          if(/\.doc$/i.test(file.name) && typeof window.docToText!=='function') await loadScriptOnce('https://cdn.jsdelivr.net/gh/Alpaq92/JSDoc@main/src/docToText.js');
+          r=await H.readWord(await file.arrayBuffer(),file.name,window.JSZip,window.docToText);
+        }
+        if(!r||!String(r.lyrics||'').trim()) throw new Error('檔案裡沒有讀到歌詞。');
+        const titleInput=document.getElementById('quickSongTitle');
+        const title=H.stripBrackets(r.title||'').trim();
+        if(title){ titleInput.value=title; }
+        if(isPaperEditorActive()){ document.activeElement.dataset.skipBlur='1'; document.activeElement.blur(); }
+        pushHistory();
+        const secs=H.parseLyrics(r.lyrics,title).sections.map(x=>({label:x.label,lines:[...x.lines]}));
+        currentSong.title=title?`【${title}】`:currentSong.title;
+        currentSong.sections=H.orderSections?H.orderSections(secs):secs;
+        currentSong.byFormat=null; ensureFormatCopies(currentSong);
+        syncSongBadge(); renderAll();
+        const more=list.length>1?`（一次只能帶入一首，已使用第一個檔案；多首請到「歌詞管理」批次匯入）`:'';
+        songFileStatus(`✅ 已帶入「${file.name}」，請在白紙上確認歌詞與段落。${more}${(r.warnings||[]).length?' ⚠️ '+r.warnings.join('；'):''}`, false);
+      }catch(err){ songFileStatus('讀取失敗：'+(err.message||err),true); }
+    }
+    function initSongFileDrop(){
+      const drop=document.getElementById('songFileDrop'), input=document.getElementById('songFileInput');
+      if(!drop||!input) return;
+      drop.addEventListener('click',()=>input.click());
+      drop.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); input.click(); } });
+      input.addEventListener('change',()=>{ loadSongFile(input.files); input.value=''; });
+      for(const t of ['dragenter','dragover']) drop.addEventListener(t,e=>{ e.preventDefault(); drop.classList.add('ring-2','ring-[#007E8A]'); });
+      for(const t of ['dragleave','drop']) drop.addEventListener(t,e=>{ e.preventDefault(); drop.classList.remove('ring-2','ring-[#007E8A]'); });
+      drop.addEventListener('drop',e=>loadSongFile(e.dataTransfer?.files));
+    }
+
+    function exitAddSongMode(){
+      if(isPaperEditorActive()){ document.activeElement.dataset.skipBlur='1'; document.activeElement.blur(); }
+      const saved=!!currentSong._id;
+      setAddSongMode(false);
+      // 剛新增完的歌：留在白紙上；沒有存的：回到預設的《神本為大》。
+      if(!saved) currentSong=JSON.parse(JSON.stringify(DEFAULT_SONG));
+      currentSong.byFormat=null; ensureFormatCopies(currentSong);
+      resetLayoutDefaults(); resetPaperHistory(); rememberInitialLayout(currentSong);
+      setLayoutSaveStatus(''); updateLayoutSaveUi();
+      if(saved) applySavedLayout(currentSong);
+      renderAll(); renderSetlist();
+    }
     // 一般使用者自行新增的歌：列印／下載 PDF 時（且勾選允許）送到 hymn_submissions 待審核；不影響列印本身。
     const submittedSongs=new Set();
     async function submitSongForReview(){
@@ -3169,6 +3246,9 @@
         });
         quickSongStatus(`✅ 已新增「${title}」${note?'（'+note+'）':''}；搜尋索引同步完成。`);
         currentSong._id=id; currentSong._basis=lyricsBasis(a.normalized); updateLayoutSaveUi();
+        // 同時把白紙目前的排版（段落、字級、行距）存為這首歌的預設排版，取代上方「存為預設排版」按鈕。
+        try { if (await saveLayoutDefault(true)) quickSongStatus(`✅ 已新增「${title}」${note?'（'+note+'）':''}，並存為預設排版；搜尋索引同步完成。`); }
+        catch(err){ console.warn('預設排版儲存失敗',err); }
         document.getElementById('quickSongSaveBtn').textContent='✅ 已儲存，可繼續新增';
       }catch(e){
         console.error('頁尾新增歌詞失敗',e);
@@ -3188,6 +3268,7 @@
       });
       renderAll();
       updateQuickAdminVisibility();
+      initSongFileDrop();
       initPptBackgroundUpload();
       initPptThumbDrag();
       renderPptPreview();
