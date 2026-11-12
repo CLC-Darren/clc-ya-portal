@@ -45,10 +45,9 @@
   <!-- html2pdf.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
-  <!-- Google Fonts：全站英文 Inter、中文思源黑體（Noto Sans TC） -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
 
   <script>
     tailwind.config = {
@@ -56,8 +55,8 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', '"Noto Sans TC"', 'sans-serif'],
-            sheet: ['Inter', '"Noto Sans TC"', '"Microsoft JhengHei"', 'sans-serif'],
+            sans: ['"CLC Arial"', 'Arial', '"Microsoft JhengHei"', 'sans-serif'],
+            sheet: ['"CLC Arial"', 'Arial', '"Microsoft JhengHei"', 'sans-serif'],
           },
           colors: {
             brand: {
@@ -83,15 +82,15 @@
     html.neutral-lyrics .branded-attribution { display: none !important; }
     html.neutral-lyrics .neutral-attribution { display: block !important; }
     html { font-size: 15px; }
-    /* 頂部與全站控制項：英文 Inter、中文思源黑體（三站一致） */
+    /* 全站字型：英文 Arial、中文微軟正黑體（三站一致；粗體用 Arial Bold，見 header.js） */
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
-      font-family: Inter, "Noto Sans TC", sans-serif; /* 英文 Inter、中文思源黑體 */
+      font-family: "CLC Arial", Arial, "Microsoft JhengHei", sans-serif; /* 英文 Arial、中文微軟正黑體 */
     }
 
     #clc-header {
-      font-family: Inter, "Noto Sans TC", sans-serif !important;
+      font-family: "CLC Arial", Arial, "Microsoft JhengHei", sans-serif !important;
       font-size: 16px; /* 首頁 Header 使用 16px/19px 的字級基準 */
     }
     @media (min-width: 1024px) { #clc-header { font-size: 19px; } }
@@ -106,7 +105,7 @@
       page-break-after: always;
       break-after: page;
       box-sizing: border-box;
-      font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif; /* 英文 Inter、中文思源黑體（各裝置一致） */
+      font-family: "CLC Arial", Arial, "Microsoft JhengHei", sans-serif; /* 英文 Arial、中文微軟正黑體 */
       text-align: center; /* 歌詞全部至中 */
     }
 
@@ -658,7 +657,7 @@
     <p class="neutral-attribution hidden">詩歌歌詞工具 · 歌詞版權屬原創作者所有。</p>
   </footer>
 
-  <script src="header.js?v=20261111-no-theme-toggle"></script>
+  <script src="header.js?v=20261112-fonts"></script>
   <script src="js/hymn-core.js?v=20261112-title"></script>
   <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
@@ -1801,7 +1800,7 @@
         el.style.lineHeight = l < 0 ? '1.2' : String(lh);
         el.style.fontWeight = '800'; el.style.textAlign = 'center';
         el.style.whiteSpace = 'pre-wrap'; el.style.overflowWrap = 'anywhere'; el.style.wordBreak = 'break-word';
-        if (l < 0) { el.style.color = '#1e293b'; el.style.marginBottom = '5px'; el.dataset.empty = text ? '' : '1'; }
+        if (l < 0) { el.style.fontWeight = '400'; el.style.color = '#1e293b'; el.style.marginBottom = '5px'; el.dataset.empty = text ? '' : '1'; } // 段落標籤不加粗
         if (text) el.textContent = text; else el.appendChild(document.createElement('br'));
         return el;
       };
@@ -2027,8 +2026,9 @@
             <meta charset="UTF-8">
             <title>${escapeSongText(currentSong.title || '詩歌歌詞')}</title>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+            
             <style>
+              ${window.CLC_FONT_FACE_CSS || ''}
               @page {
                 size: ${pageSizeRule};
                 margin: 0;
@@ -2052,7 +2052,7 @@
                 page-break-after: always !important;
                 break-after: page !important;
                 box-sizing: border-box !important;
-                font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif !important;
+                font-family: "CLC Arial", Arial, "Microsoft JhengHei", sans-serif !important;
                 text-align: center !important;
               }
               .sheet-page:last-child {
@@ -2115,7 +2115,7 @@
       renderPreview(); // 列印內容已複製到 iframe，畫面恢復可編輯（含段落工具）
 
       iframe.contentWindow.focus();
-      // 等列印視窗的網頁字型（Inter／思源黑體）載入完再列印，避免印成系統字
+      // 等列印視窗的字型就緒再列印
       const fontsReady = Promise.race([
         new Promise(ok => setTimeout(ok, 200)).then(() => iframe.contentDocument?.fonts?.ready),
         new Promise(ok => setTimeout(ok, 4000))
