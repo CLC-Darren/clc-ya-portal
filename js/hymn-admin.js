@@ -592,6 +592,37 @@
     });
   }
 
+  // 覆蓋二次確認：須在輸入框填入指定文字；可點指定文字（或📋）自動帶入並複製，免手打。
+  function typeToConfirm(message, phrase) {
+    return new Promise(resolve => {
+      const wrap = document.createElement('div');
+      wrap.className = 'fixed inset-0 z-[90] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4';
+      wrap.innerHTML = `<div role="dialog" aria-modal="true" class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1A1D27] shadow-2xl p-5 space-y-3 text-sm">
+        <h3 class="font-extrabold">【覆蓋二次確認】</h3>
+        <p></p>
+        <p class="text-xs">請在下方輸入 <button type="button" data-fill class="font-bold text-[#007E8A] dark:text-teal-300 underline underline-offset-2" title="點一下自動帶入"></button>
+          <button type="button" data-fill title="複製並帶入" aria-label="複製並帶入">📋</button> 才會開始上傳。</p>
+        <input class="field" autocomplete="off">
+        <div class="flex justify-end gap-2"><button type="button" data-no class="btn btn-ghost">取消</button><button type="button" data-yes class="btn btn-danger" disabled>確認覆蓋</button></div>
+      </div>`;
+      wrap.querySelector('p').textContent = message;
+      wrap.querySelector('[data-fill]').textContent = phrase;
+      const input = wrap.querySelector('input'), yes = wrap.querySelector('[data-yes]');
+      const sync = () => { yes.disabled = input.value.trim() !== phrase; };
+      const done = v => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(v); };
+      const onKey = e => { if (e.key === 'Escape') done(false); if (e.key === 'Enter' && !yes.disabled) done(true); };
+      wrap.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => {
+        input.value = phrase; sync(); input.focus();
+        try { navigator.clipboard && navigator.clipboard.writeText(phrase).catch(() => {}); } catch (e) {}
+      }));
+      input.addEventListener('input', sync);
+      yes.addEventListener('click', () => done(true));
+      wrap.querySelector('[data-no]').addEventListener('click', () => done(false));
+      wrap.addEventListener('click', e => { if (e.target === wrap) done(false); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(wrap); input.focus();
+    });
+  }
   async function saveBulk() {
     if (!S.canEdit || S.busy) return;
     const ready = S.bulk.filter(x => !x.done && !validateBulkItem(x));
@@ -603,8 +634,8 @@
     if (!confirm(`即將新增 ${toCreate} 首，覆蓋既有歌詞 ${toOverwrite.length} 首。\n${toOverwrite.length ? '覆蓋對象：' + names + (toOverwrite.length > 12 ? ' 等' : '') + '\n' : ''}\n覆蓋會取代原歌詞，保留原歌曲 ID、分類與修改紀錄。確定繼續？`)) return;
     // 第二次確認：有任何覆蓋時必須手動輸入指定文字；取消即整批不寫入。
     if (toOverwrite.length) {
-      const answer = prompt(`【覆蓋二次確認】\n即將取代 ${toOverwrite.length} 首既有歌曲的歌詞。\n請輸入「覆蓋 ${toOverwrite.length}」才會開始上傳，其他輸入均取消。`, '');
-      if (answer !== `覆蓋 ${toOverwrite.length}`) { alert('已取消本次匯入，原有資料沒有被更動。'); return; }
+      const ok = await typeToConfirm(`即將取代 ${toOverwrite.length} 首既有歌曲的歌詞。`, `覆蓋 ${toOverwrite.length}`);
+      if (!ok) { alert('已取消本次匯入，原有資料沒有被更動。'); return; }
     }
     S.busy = true;
     let created = 0, replaced = 0;
