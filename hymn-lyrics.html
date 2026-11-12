@@ -513,7 +513,7 @@
         </div>
 
         <label class="flex items-start gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
-          <input id="keepSectionTogether" type="checkbox" checked onchange="setKeepSectionsTogether(this.checked)" class="mt-0.5 accent-[#007E8A] shrink-0">
+          <input id="keepSectionTogether" type="checkbox" onchange="setKeepSectionsTogether(this.checked)" class="mt-0.5 accent-[#007E8A] shrink-0">
           <span class="flex items-center">段落盡量維持在同一頁<button type="button" class="hint" aria-label="說明" data-tip="預設勾選。整段放不下時會整段移到下一頁；段落本身超過一頁才會跨頁。取消勾選則從目前頁剩下的空間直接接著排。">i</button></span>
         </label>
 
@@ -711,7 +711,7 @@
     let currentFontSizeA4 = 38; // pt (A4 直向版面最大值)
     let currentFontSizeA3 = 56; // pt (A3 直向版面最大值)
     let currentFontSizeA2 = 86; // pt (A3 橫向多拼預設值，張數不設限)
-    let keepSectionsTogether = true; // 優先整段同頁；關閉時可從目前頁剩餘空間直接續排
+    let keepSectionsTogether = false; // 預設不勾：從目前頁剩餘空間直接續排；勾選時優先整段同頁
     // A4 / A3 / A2（A3 多拼）各自保留一份段落與字級：切換紙張不會互相影響；搜尋新歌時才重設。
     const DEFAULT_FONT = { A4: 38, A3: 56, A2: 86 };
     const DEFAULT_LINE_HEIGHT = 1.25;
@@ -729,7 +729,7 @@
     function resetLayoutDefaults() {
       currentFontSizeA4 = DEFAULT_FONT.A4; currentFontSizeA3 = DEFAULT_FONT.A3; currentFontSizeA2 = DEFAULT_FONT.A2;
       for (const f of LAYOUT_FORMATS) lineHeights[f] = DEFAULT_LINE_HEIGHT;
-      keepSectionsTogether = true;
+      keepSectionsTogether = false;
       syncLayoutControls();
     }
     function syncLayoutControls() {
