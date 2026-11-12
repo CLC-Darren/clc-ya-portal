@@ -637,7 +637,7 @@
   </footer>
 
   <script src="header.js?v=20261111-no-theme-toggle"></script>
-  <script src="js/hymn-core.js?v=20261108-v3"></script>
+  <script src="js/hymn-core.js?v=20261112-order"></script>
   <!-- V2：PPTX（PptxGenJS 4.0.1 單一檔案 bundle，已含 JSZip）與本站匯出模組 -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
   <script src="js/hymn-pptx.js?v=20261111-multi-v7"></script>
@@ -1133,7 +1133,8 @@
         sections.push({ label: "Verse", lines: lines.filter(Boolean) });
       }
 
-      currentSong.sections = sections;
+      // 有兩段以上 Verse：紙本與 PPT 都排成 Verse 1 → Verse 2 → Chorus → Bridge（規則在 hymn-core.js）。
+      currentSong.sections = window.HymnCore?.orderSections ? window.HymnCore.orderSections(sections) : sections;
       currentSong.byFormat = null;
       currentSong._id = null;
       currentSong._basis = lyricsBasis(text);

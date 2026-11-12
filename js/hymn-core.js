@@ -254,8 +254,38 @@
     return result;
   }
 
+  // 段落標準順序：有兩段以上 Verse 時，排成 Verse 1 → Verse 2 …（依編號）→ Pre-Chorus → Chorus → 其他 → Bridge（一定最後）。
+  // 同類段落維持原本先後；只有一段 Verse 的歌不調整。歌詞頁（紙本與 PPT）與日後資料庫整理共用這個規則。
+  function sectionKind(label) {
+    const t = String(label || '').trim();
+    if (/^pre-?\s*chorus/i.test(t) || /導歌/.test(t)) return 'pre';
+    if (/^chorus/i.test(t) || /副歌/.test(t)) return 'chorus';
+    if (/^bridge/i.test(t) || /橋段/.test(t)) return 'bridge';
+    if (/^verse/i.test(t) || /主歌/.test(t)) return 'verse';
+    return 'other';
+  }
+  function orderSections(sections) {
+    const list = Array.isArray(sections) ? sections : [];
+    const kinds = list.map(s => sectionKind(s && s.label));
+    if (kinds.filter(k => k === 'verse').length < 2) return list;
+    const rank = { verse: 0, pre: 1, chorus: 2, other: 3, bridge: 4 };
+    const num = s => { const m = String(s.label || '').match(/(\d+)/); return m ? Number(m[1]) : null; };
+    const verses = list.map((s, i) => ({ s, i, n: num(s) })).filter((x, i) => kinds[x.i] === 'verse');
+    // Verse 依編號排序；沒有編號的維持原本位置順序（排在有編號的同號之後）。
+    verses.sort((a, b) => (a.n ?? Infinity) - (b.n ?? Infinity) || a.i - b.i);
+    const rest = list.map((s, i) => ({ s, i })).filter(x => kinds[x.i] !== 'verse')
+      .sort((a, b) => rank[kinds[a.i]] - rank[kinds[b.i]] || a.i - b.i);
+    // 重排後同類、內容完全相同的段落（例如寫了兩次的副歌）只保留第一個。
+    const seen = new Set();
+    return verses.map(x => x.s).concat(rest.map(x => x.s)).filter(sec => {
+      const key = sectionKind(sec.label) + '|' + (sec.lines || []).map(normKey).join('|');
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+  }
+
   const api = { normKey, good, isLabelLine, frontendMisreads, canonicalLabel, stripBrackets, parseLyrics, serialize, normalizeLyrics,
-    dedupeSections, analyze, parseAliases, findSimilar, versionConflict, charCount, docxParagraphs, fromParagraphs, readDocx, readWord };
+    dedupeSections, analyze, parseAliases, findSimilar, versionConflict, charCount, docxParagraphs, fromParagraphs, readDocx, readWord, sectionKind, orderSections };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HymnCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
