@@ -87,7 +87,7 @@
     body {
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
-      font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
+      font-family: Arial, "Noto Sans TC", "Microsoft JhengHei", sans-serif; /* 英文一律 Arial */
     }
 
     #clc-header {
@@ -106,7 +106,7 @@
       page-break-after: always;
       break-after: page;
       box-sizing: border-box;
-      font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif;
+      font-family: Arial, "Microsoft JhengHei", "微軟正黑體", sans-serif; /* 英文 Arial、中文微軟正黑體 */
       text-align: center; /* 歌詞全部至中 */
     }
 
@@ -228,7 +228,8 @@
     #printArea.paper-editor .lyr-label[data-empty="1"]::before { content: '（段落標籤）'; color: #94a3b8; font-weight: 400; }
     #printArea .lyr-gap { user-select: none; }
     #printArea .lyr-type { position: absolute; z-index: 5; line-height: 1; user-select: none; }
-    #printArea .lyr-type select { -webkit-appearance: none; appearance: none; width: 1.7em; height: 1.7em; text-align: center; text-align-last: center; font: 700 1em/1 system-ui, sans-serif; color: #334155; background: #fff; border: 0.08em solid #94a3b8; border-radius: 999px; padding: 0; cursor: pointer; opacity: 0.55; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    #printArea .lyr-type select { -webkit-appearance: none; appearance: none; width: 1.3em; height: 1.3em; text-align: center; text-align-last: center; font: 400 1em/1 Arial, sans-serif; color: #64748b; background: transparent; border: 0; border-radius: 4px; padding: 0; cursor: pointer; opacity: 0.7; }
+    #printArea .lyr-type select:hover, #printArea .lyr-type select:focus { background: #e2e8f0; outline: none; }
     #printArea .lyr-type select:hover, #printArea .lyr-type select:focus { opacity: 1; }
     /* 文字以換行結尾時，在最後一行保留可見的空白行高度（不改動實際歌詞資料）。 */
     .sheet-page .lyrics-block[data-trailing-break="1"]::after { content: "\200B"; }
@@ -1217,8 +1218,8 @@
     let wysiwygComposition = false;
     let redrawAfterBlur = null;
     let blockReflowTimer = null;
-    // 預設隱藏段落標籤；使用者按過「顯示標籤」才記住顯示
-    let hideSectionLabels = (() => { try { return localStorage.getItem('hymnHideLabels') !== '0'; } catch (_) { return true; } })();
+    // 每次進網站都是隱藏段落標籤（按「顯示標籤」只在這次瀏覽有效）
+    let hideSectionLabels = true;
     const paperHost = () => document.getElementById('printArea');
 
     function isPaperEditorActive() {
@@ -1244,7 +1245,6 @@
     function toggleSectionLabels() {
       leaveEditor();
       hideSectionLabels = !hideSectionLabels;
-      try { localStorage.setItem('hymnHideLabels', hideSectionLabels ? '1' : '0'); } catch (_) {}
       syncLabelToggle();
       renderPreview();
     }
@@ -1359,13 +1359,11 @@
       });
       if (!out.length) out.push({ label: 'Verse', lines: [] });
       out.forEach(x => { if (!x.lines.length) x.lines.push(''); });
-      // 其他紙張（A4／A3／A3 多拼）原本和目前這張內容相同時，一起更新；管理員特別排過不同段落的紙張不動
-      const before = JSON.stringify(currentSong.sections);
+      // 三種紙張（A4／A3／A3 多拼）的歌詞與分段永遠一致：在哪一張編輯都一起更新
       currentSong.sections.splice(0, currentSong.sections.length, ...out); // 保持與 byFormat 同一個陣列
       if (currentSong.byFormat) for (const f of LAYOUT_FORMATS) {
         const other = currentSong.byFormat[f];
-        if (other && other !== currentSong.sections && JSON.stringify(other) === before)
-          other.splice(0, other.length, ...cloneSections(currentSong.sections));
+        if (other && other !== currentSong.sections) other.splice(0, other.length, ...cloneSections(currentSong.sections));
       }
       return map;
     }
@@ -1658,10 +1656,10 @@
         let tr = r.getBoundingClientRect();
         if (!tr.width) tr = row.getBoundingClientRect();
         const rr = row.getBoundingClientRect();
-        const left = rowTextOf(row) ? (tr.right - ir.left) / scale + 8 : (rr.left + rr.width / 2 - ir.left) / scale + 8;
+        const left = rowTextOf(row) ? (tr.right - ir.left) / scale + 4 : (rr.left + rr.width / 2 - ir.left) / scale + 4;
         box.style.left = left + 'px';
         box.style.top = ((rr.top - ir.top) / scale + (rr.height / scale - box.offsetHeight) / 2) + 'px';
-        box.style.fontSize = Math.max(12, parseFloat(row.style.fontSize) * 0.6) + 'pt';
+        box.style.fontSize = Math.max(8, parseFloat(row.style.fontSize) * 0.45) + 'pt';
       });
     }
     function setLabelChoice(s, value) {
@@ -2052,7 +2050,7 @@
                 page-break-after: always !important;
                 break-after: page !important;
                 box-sizing: border-box !important;
-                font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif !important;
+                font-family: Arial, "Microsoft JhengHei", "微軟正黑體", sans-serif !important;
                 text-align: center !important;
               }
               .sheet-page:last-child {
@@ -2666,7 +2664,9 @@
         if (!snap.exists || song !== currentSong) return;
         const d = snap.data() || {}, f = d.formats || {};
         const sameLyrics = d.basis === song._basis;
-        if (sameLyrics) for (const k of LAYOUT_FORMATS) if (isValidSections(f[k]?.sections)) song.byFormat[k] = cloneSections(f[k].sections);
+        // 三種紙張的分段一律以 A3 為準（A3 沒存時用任一種有存的），只有字級、行距各自保留
+        const master = [f.A3, f.A4, f.A2].find(x => isValidSections(x?.sections));
+        if (sameLyrics && master) for (const k of LAYOUT_FORMATS) song.byFormat[k] = cloneSections(master.sections);
         song.sections = song.byFormat[currentFormat];
         if (Number(f.A4?.fontSize) >= 20) currentFontSizeA4 = Number(f.A4.fontSize);
         if (Number(f.A3?.fontSize) >= 20) currentFontSizeA3 = Number(f.A3.fontSize);
