@@ -3274,7 +3274,9 @@
         // 同時把白紙目前的排版（段落、字級、行距）存為這首歌的預設排版，取代上方「存為預設排版」按鈕。
         try { if (await saveLayoutDefault(true)) quickSongStatus(`✅ 已新增「${title}」${note?'（'+note+'）':''}，並存為預設排版；搜尋索引同步完成。`); }
         catch(err){ console.warn('預設排版儲存失敗',err); }
-        document.getElementById('quickSongSaveBtn').textContent='✅ 已儲存，可繼續新增';
+        // 新增完成：回到歌詞搜尋頁，白紙保留剛新增的這首歌。
+        exitAddSongMode();
+        showStatus(`✅ 已新增「${title}」${note?'（'+note+'）':''}到歌詞庫，並存為預設排版。`, 'emerald');
       }catch(e){
         console.error('頁尾新增歌詞失敗',e);
         quickSongStatus('新增失敗：'+(e?.code==='permission-denied'?'目前 Firebase 權限不足，請確認 admin 權限及 hymn_songs／revisions／hymn_meta 規則。':e.message||e),true);
