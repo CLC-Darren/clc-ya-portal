@@ -223,6 +223,10 @@
       text-align: center;
     }
     .sheet-page .lyrics-section { width: 100%; min-width: 0; }
+    /* 整篇編輯 */
+    #printArea.paper-editor { outline: none; caret-color: #007E8A; cursor: text; }
+    #printArea.paper-editor .lyr-label[data-empty="1"]::before { content: '（段落標籤）'; color: #94a3b8; font-weight: 400; }
+    #printArea .lyr-gap { user-select: none; }
     /* 文字以換行結尾時，在最後一行保留可見的空白行高度（不改動實際歌詞資料）。 */
     .sheet-page .lyrics-block[data-trailing-break="1"]::after { content: "\200B"; }
     @media print {
@@ -601,6 +605,7 @@
           <button type="button" id="btnRedo" onclick="redoPaper()" disabled title="重做（Ctrl+Shift+Z）" aria-label="重做" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold w-9 text-base disabled:opacity-30">↷</button>
           <span class="h-5 w-px bg-slate-300 dark:bg-white/15" aria-hidden="true"></span>
           <button type="button" onclick="resetPaperToDefault()" title="回到剛載入時（或管理員存的預設排版）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">⟲ 回復預設值</button>
+          <button type="button" id="btnToggleLabels" onclick="toggleSectionLabels()" aria-pressed="false" title="隱藏時，段落標籤變成半行高的空白（列印也一樣）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">🏷️ 隱藏段落標籤</button>
           <span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>白紙可直接編輯</span>
         </div>
         <div class="flex items-center space-x-2 text-xs shrink-0 ml-2">
@@ -1200,234 +1205,44 @@
       }
     }
 
+    // =========================================================================
+    // 白紙整篇編輯（2026-11-12）：所有頁的歌詞是同一個編輯區（#printArea），每一行是一個 .lyr-row：
+    //   段落標籤行 .lyr-label、歌詞行 .lyr-line；隱藏標籤時，標籤行變成半行高的空白 .lyr-gap（不可編輯）。
+    // 行內打字交給瀏覽器；換行、跨行刪除、貼上、剪下由程式改 sections 後重畫並放回游標。
+    // =========================================================================
     let selectedWysiwyg = null;
     let wysiwygComposition = false;
     let redrawAfterBlur = null;
+    let blockReflowTimer = null;
+    let hideSectionLabels = (() => { try { return localStorage.getItem('hymnHideLabels') === '1'; } catch (_) { return false; } })();
+    const paperHost = () => document.getElementById('printArea');
 
     function isPaperEditorActive() {
-      const el = document.activeElement;
-      return !!(el && el.isContentEditable && el.closest('#printArea'));
+      const h = paperHost();
+      return !!(h && document.activeElement === h && h.isContentEditable);
     }
-
     function editTarget(kind, sectionIndex = -1, lineIndex = -1) {
       return { kind, sectionIndex, lineIndex };
     }
-
-    function focusWysiwyg(target) {
-      if (!target) return;
-      const sel = target.kind === 'block'
-        ? `.lyrics-block[data-section="${target.sectionIndex}"]`
-        : `[data-wysiwyg-kind="${target.kind}"][data-section="${target.sectionIndex}"]`;
-      const el = document.querySelector(sel);
-      if (!el) return;
-      el.focus({ preventScroll: true });
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      range.collapse(false);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      // 不自動跳到頁面頂端；讓手機鍵盤維持在目前編輯行附近。
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-
-    function changeWysiwygAndFocus(target) {
-      clearTimeout(redrawAfterBlur);
-      selectedWysiwyg = target;
-      syncSongBadge();
-      renderPreview();
-      focusWysiwyg(target);
-    }
-
-    function addWysiwygSection(chosenLabel) {
-      const label = chosenLabel === undefined
-        ? window.prompt('新增段落名稱（例如 Verse、Chorus、Bridge；若不需要標籤可留空）：', 'Verse')
-        : chosenLabel;
-      if (label === null) return;
-      const target = selectedWysiwyg;
-      const index = target && target.sectionIndex >= 0
-        ? Math.min(currentSong.sections.length, target.sectionIndex + 1) : currentSong.sections.length;
-      currentSong.sections.splice(index, 0, { label: label.trim().replace(/\s+/g, ' '), lines: [''] });
-      changeWysiwygAndFocus(editTarget('block', index, 0));
-    }
-
-    // ====== 白紙段落工具 ======
-    // 左上：⠿ 拖曳排序、段落類型下拉；右上：↑ 上移、⤒ 併入上段、－ 刪除；下方：＋ 新增段落、↓ 下移。
-    // 按鈕 mousedown 先擋下，避免編輯中的段落失焦重畫把按鈕吃掉。
-    const SECTION_TYPES = ['Verse', 'Chorus', 'Bridge'];
-    function makeToolGroup(cls, fs) {
-      const box = document.createElement('div');
-      box.className = 'sec-tools no-print ' + cls;
-      box.style.fontSize = Math.max(14, Math.round((fs || 38) * 0.42)) + 'pt'; // 預覽會縮小，按鈕跟著紙張字級放大
-      box.contentEditable = 'false';
-      return box;
-    }
-    function toolButton(box, text, title, cls, fn) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = text; b.title = title; b.setAttribute('aria-label', title);
-      if (cls) b.className = cls;
-      b.addEventListener('pointerdown', e => e.preventDefault());
-      b.addEventListener('mousedown', e => e.preventDefault());
-      b.addEventListener('click', e => {
-        e.preventDefault(); e.stopPropagation();
-        // 焦點若還在搜尋框等輸入欄，Ctrl＋Z 會變成復原那個欄位；先移開，白紙的復原才會生效。
-        const a = document.activeElement;
-        if (a && a !== document.body && !a.closest?.('#printArea')) a.blur();
-        fn();
-      });
-      box.appendChild(b);
-      return b;
-    }
-    function decorateSection(el, secIndex, fs) {
-      const sec = currentSong.sections[secIndex], last = currentSong.sections.length - 1;
-      // 左上：拖曳把手＋段落類型
-      const tl = makeToolGroup('sec-tl', fs);
-      // 拖曳把手不能擋 mousedown（否則無法開始拖曳）；改成先同步編輯中的段落並略過失焦重畫
-      const grip = document.createElement('button');
-      grip.type = 'button'; grip.textContent = '⠿'; grip.title = '拖曳調整順序'; grip.className = 'sec-grip';
-      grip.setAttribute('aria-label', '拖曳調整順序');
-      grip.addEventListener('mousedown', () => {
-        const a = document.activeElement;
-        if (a && a.classList?.contains('lyrics-block')) { syncBlockFromDom(a); a.dataset.skipBlur = '1'; }
-      });
-      grip.addEventListener('click', e => e.preventDefault());
-      tl.appendChild(grip);
-      grip.draggable = true;
-      grip.addEventListener('dragstart', e => {
-        syncActiveBlock();
-        dragSection = secIndex;
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', String(secIndex));
-        el.classList.add('dragging-src');
-      });
-      grip.addEventListener('dragend', () => { dragSection = null; clearDropMarks(); el.classList.remove('dragging-src'); });
-      if (secIndex > 0) toolButton(tl, '↑', '上移', '', () => moveSection(secIndex, secIndex - 1));
-      el.appendChild(tl);
-      // 段落標題旁：類型下拉（Verse／Chorus／Bridge／自行編輯）
-      const ty = makeToolGroup('sec-type', fs);
-      const tyBtn = document.createElement('span');
-      tyBtn.className = 'sec-type-btn'; tyBtn.textContent = '▾'; tyBtn.title = '選擇段落類型';
-      const sel = document.createElement('select');
-      sel.setAttribute('aria-label', '段落類型');
-      const known = SECTION_TYPES.includes(sec.label);
-      sel.innerHTML = '<option value="__cur" disabled' + (known ? '' : ' selected') + '>段落類型</option>' +
-        SECTION_TYPES.map(t => `<option value="${t}"${sec.label === t ? ' selected' : ''}>${t}</option>`).join('') +
-        '<option value="__custom">自行編輯…</option>';
-      // 從編輯中的段落直接點下拉時，取消失焦後的重畫，避免下拉選單被重畫掉
-      sel.addEventListener('focus', () => clearTimeout(redrawAfterBlur));
-      sel.addEventListener('change', () => setSectionType(secIndex, sel.value));
-      tyBtn.appendChild(sel); ty.appendChild(tyBtn);
-      el.appendChild(ty);
-      el.addEventListener('mouseenter', () => placeTypeMenu(el, ty));
-      el.addEventListener('focusin', () => placeTypeMenu(el, ty));
-      // 編輯標題變長／變短時，▾ 跟著移到文字右邊，不會壓到字
-      el.addEventListener('input', e => { if (e.target.classList?.contains('lyrics-label')) placeTypeMenu(el, ty); });
-      // 右上：向上合併、刪除
-      const tr = makeToolGroup('sec-tr', fs);
-      if (secIndex > 0) toolButton(tr, '⤒', '與上一段合併', '', () => mergeSectionUp(secIndex));
-      toolButton(tr, '✕', '刪除這一段', 'sec-del', () => deleteSection(secIndex));
-      el.appendChild(tr);
-      // 左下：下移
-      if (secIndex < last) {
-        const bl = makeToolGroup('sec-bl', fs);
-        toolButton(bl, '↓', '下移', '', () => moveSection(secIndex, secIndex + 1));
-        el.appendChild(bl);
-      }
-      // 右下：向下合併、在下方新增段落
-      const br = makeToolGroup('sec-br', fs);
-      if (secIndex < last) toolButton(br, '⤓', '與下一段合併', '', () => mergeSectionUp(secIndex + 1));
-      toolButton(br, '＋', '在下方新增段落', '', () => insertSectionAfter(secIndex));
-      el.appendChild(br);
-      // 拖放目標
-      el.addEventListener('dragover', e => {
-        if (dragSection === null) return;
-        e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-        const r = el.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
-        clearDropMarks(); el.classList.add(after ? 'drop-after' : 'drop-before');
-      });
-      el.addEventListener('dragleave', () => el.classList.remove('drop-before', 'drop-after'));
-      el.addEventListener('drop', e => {
-        if (dragSection === null) return;
-        e.preventDefault();
-        const r = el.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
-        const from = dragSection; let to = secIndex + (after ? 1 : 0);
-        if (from < to) to--;
-        dragSection = null; clearDropMarks();
-        moveSection(from, to);
-      });
-    }
-    // 把 ▾ 放在段落標題文字的右邊（白紙預覽有縮放，用實際尺寸換算）
-    function placeTypeMenu(el, ty) {
-      const lab = el.querySelector(':scope > .lyrics-label');
-      if (!lab) { ty.style.display = 'none'; return; }
-      const r = document.createRange(); r.selectNodeContents(lab);
-      const tr = r.getBoundingClientRect(), er = el.getBoundingClientRect();
-      const scale = er.width / (el.offsetWidth || er.width) || 1;
-      ty.style.display = '';
-      ty.style.left = ((tr.right - er.left) / scale + 6) + 'px';
-      ty.style.top = ((tr.top - er.top) / scale + (tr.height / scale - ty.offsetHeight) / 2) + 'px';
-    }
-    let dragSection = null;
-    function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after')); }
-    function syncActiveBlock() {
-      const el = document.activeElement;
-      if (el && el.classList?.contains('lyrics-block') && el.isConnected) syncBlockFromDom(el);
-    }
+    function syncActiveBlock() { syncPaperFromDom(); }
     function leaveEditor() {
-      if (isPaperEditorActive()) { document.activeElement.dataset.skipBlur = '1'; document.activeElement.blur(); }
-      selectedWysiwyg = null; clearTimeout(redrawAfterBlur);
+      const h = paperHost();
+      if (h && document.activeElement === h) { syncPaperFromDom(); h.dataset.skipBlur = '1'; h.blur(); h.dataset.skipBlur = ''; }
+      selectedWysiwyg = null; clearTimeout(redrawAfterBlur); clearTimeout(blockReflowTimer);
     }
-    function setSectionType(i, value) {
-      const sec = currentSong.sections[i];
-      if (!sec) return;
-      syncActiveBlock();
-      if (value === '__cur') return;
-      if (value === '__custom') {
-        // 自行編輯：游標放到段落標題，直接輸入
-        if (!sec.label.trim()) { pushHistory(); sec.label = '段落'; }
-        leaveEditor(); renderPreview();
-        const lab = document.querySelector(`.lyrics-label[data-section="${i}"]`);
-        if (lab) { lab.focus(); const r = document.createRange(); r.selectNodeContents(lab); const ss = getSelection(); ss.removeAllRanges(); ss.addRange(r); }
-        return;
-      }
-      if (sec.label === value) return;
-      pushHistory(); sec.label = value;
-      leaveEditor(); renderPreview();
+    // 隱藏／顯示段落標籤（只改顯示，歌詞資料不變；記在這個瀏覽器）
+    function syncLabelToggle() {
+      const b = document.getElementById('btnToggleLabels');
+      if (!b) return;
+      b.textContent = hideSectionLabels ? '🏷️ 顯示段落標籤' : '🏷️ 隱藏段落標籤';
+      b.setAttribute('aria-pressed', String(hideSectionLabels));
     }
-    function insertSectionAfter(i) {
-      syncActiveBlock(); pushHistory();
-      currentSong.sections.splice(i + 1, 0, { label: 'Verse', lines: [''] });
-      changeWysiwygAndFocus(editTarget('block', i + 1, 0));
-    }
-    function moveSection(from, to) {
-      const list = currentSong.sections;
-      if (from === to || !list[from] || to < 0 || to >= list.length) return;
-      syncActiveBlock(); pushHistory();
-      const [sec] = list.splice(from, 1); list.splice(to, 0, sec);
-      leaveEditor(); renderPreview();
-    }
-    function deleteSection(i) {
-      syncActiveBlock();
-      const sec = currentSong.sections[i];
-      if (!sec) return;
-      if (!sectionIsEmpty(sec) && !confirm(`刪除「${sec.label || '這一段'}」？這段歌詞會一起刪除（可按 ↶ 復原）。`)) return;
-      pushHistory();
-      if (currentSong.sections.length === 1) currentSong.sections[0] = { label: 'Verse', lines: [''] };
-      else currentSong.sections.splice(i, 1);
-      leaveEditor(); renderPreview();
-    }
-    function mergeSectionUp(i) {
-      syncActiveBlock();
-      const prev = currentSong.sections[i - 1], cur = currentSong.sections[i];
-      if (!prev || !cur) return;
-      if (!confirm(`把「${cur.label || '這一段'}」合併到上一段「${prev.label || '上一段'}」？（可按 ↶ 復原）`)) return;
-      pushHistory();
-      const keep = l => String(l).trim();
-      prev.lines = [...prev.lines.filter(keep), ...cur.lines.filter(keep)];
-      if (!prev.lines.length) prev.lines = [''];
-      currentSong.sections.splice(i, 1);
+    function toggleSectionLabels() {
       leaveEditor();
-      changeWysiwygAndFocus(editTarget('block', i - 1, 0));
+      hideSectionLabels = !hideSectionLabels;
+      try { localStorage.setItem('hymnHideLabels', hideSectionLabels ? '1' : '0'); } catch (_) {}
+      syncLabelToggle();
+      renderPreview();
     }
 
     // ====== 復原／重做／回復預設值 ======
@@ -1518,373 +1333,291 @@
       leaveEditor(); renderPreview();
     }
 
-    // 區塊編輯單位是完整的 Verse/Chorus，而非獨立的一行。
-    // 一個很長的段落可因版面分配而在多張紙出現；存檔仍維持 sections[].lines 格式。
-    let blockReflowTimer = null;
-    function blockText(el) {
-      // 原版會移除尾端換行，按 Enter 產生的空白行因此消失。
-      // 直接編輯的純文字節點需完整保留，包括連續 Enter 與尾端空白行。
-      const source = el.querySelector('div,p,br') ? el.innerText : el.textContent;
-      return String(source ?? '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+    // ====== 整篇編輯：資料（每段＝標籤行＋歌詞行）與畫面上的行互相轉換 ======
+    const rowEls = host => [...(host || paperHost())?.querySelectorAll('.lyr-row') || []];
+    const rowTextOf = el => String(el.textContent || '').replace(/[​\n\r]/g, '').replace(/ /g, ' ');
+    // 畫面上的行（依出現順序）→ 行清單；隱藏標籤時，空白行帶著原本的標籤文字
+    function rowsFromDom() {
+      return rowEls().map(el => el.classList.contains('lyr-gap')
+        ? { label: true, text: el.dataset.label || '' }
+        : { label: el.classList.contains('lyr-label'), text: rowTextOf(el) });
     }
-    function blockLines(raw) {
-      return String(raw).split('\n').map(line => line.trim());
-    }
-    function caretCharacterOffset(el) {
-      const selection = window.getSelection();
-      if (!selection || !selection.rangeCount) return blockText(el).length;
-      const r = selection.getRangeAt(0);
-      if (!el.contains(r.startContainer)) return blockText(el).length;
-      const before = r.cloneRange();
-      before.selectNodeContents(el);
-      before.setEnd(r.startContainer, r.startOffset);
-      return before.toString().length;
-    }
-    function locateCaretWithinSection(el) {
-      const section = Number(el.dataset.section);
-      const start = Number(el.dataset.line);
-      const count = Number(el.dataset.lineCount || 1);
-      const raw = blockText(el);
-      const before = raw.slice(0, Math.min(raw.length, caretCharacterOffset(el)));
-      const lineDelta = before.split('\n').length - 1;
-      return {section, line: start + lineDelta, offset: before.split('\n').pop().length, count};
-    }
-    function placeBlockCaret(el, offset) {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let node, last = null, remaining = offset;
-      const range = document.createRange();
-      while ((node = walker.nextNode())) {
-        last = node;
-        if (remaining <= node.textContent.length) { range.setStart(node, remaining); break; }
-        remaining -= node.textContent.length;
-      }
-      if (!range.startContainer || range.startContainer === document) { if (last) range.setStart(last, last.textContent.length); else range.setStart(el, 0); }
-      range.collapse(true);
-      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
-    }
-    function restoreBlockCaret(where) {
-      if (!where) return;
-      const blocks = [...document.querySelectorAll('.lyrics-block[data-section]')]
-        .filter(el => Number(el.dataset.section) === where.section);
-      if (!blocks.length) return;
-      const el = blocks.find(b => {
-        const start = Number(b.dataset.line);
-        return where.line >= start && where.line < start + Number(b.dataset.lineCount);
-      }) || blocks[blocks.length - 1];
-      const start = Number(el.dataset.line);
-      const lines = blockText(el).split('\n');
-      const localIndex = Math.max(0, Math.min(lines.length - 1, where.line - start));
-      const want = lines.slice(0,localIndex).reduce((n,l)=>n+l.length+1,0) + Math.min(where.offset,lines[localIndex]?.length || 0);
-      el.focus({preventScroll: true});
-      const selection = window.getSelection(), range = document.createRange();
-      // 選區位移需支援 contentEditable 自動產生的 div、br 等子節點。
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let node, remaining = want, placed = false;
-      while ((node = walker.nextNode())) {
-        const len = node.textContent.length;
-        if (remaining <= len) {range.setStart(node,remaining);placed=true;break;}
-        remaining -= len;
-      }
-      if (!placed) {range.selectNodeContents(el);range.collapse(false);} else range.collapse(true);
-      selection.removeAllRanges();selection.addRange(range);
-      el.scrollIntoView({block:'nearest',inline:'nearest'});
-      selectedWysiwyg=editTarget('block',where.section,Number(el.dataset.line));
-    }
-    function syncBlockFromDom(el) {
-      const index = Number(el.dataset.section), start = Number(el.dataset.line);
-      const count = Number(el.dataset.lineCount || 1), sec = currentSong.sections[index];
-      if (!sec || !Number.isInteger(start) || start < 0 || start > sec.lines.length) return;
-      const lines = blockLines(blockText(el));
-      sec.lines.splice(start, count, ...lines);
-      el.dataset.lineCount=String(lines.length);
-      el.closest('.lyrics-section')?.classList.toggle('sec-empty', sectionIsEmpty(sec));
-      el.dataset.trailingBreak=blockText(el).endsWith('\n') ? '1' : '0';
-      const delta=lines.length-count;
-      if (delta) document.querySelectorAll(`.lyrics-block[data-section="${index}"]`).forEach(other=>{
-        if (other===el)return;
-        const at=Number(other.dataset.line);
-        if (at>=start+count)other.dataset.line=String(at+delta);
+    // 行清單 → sections（標籤行開始新的一段）；回傳每一行對應的 {s, l}
+    function commitRows(rows) {
+      const out = [], map = [];
+      rows.forEach((r, i) => {
+        if (r.label || !out.length) out.push({ label: r.label ? r.text : '', lines: [] });
+        const s = out.length - 1;
+        if (r.label) map[i] = { s, l: -1 };
+        else { out[s].lines.push(r.text); map[i] = { s, l: out[s].lines.length - 1 }; }
       });
+      if (!out.length) out.push({ label: 'Verse', lines: [] });
+      out.forEach(x => { if (!x.lines.length) x.lines.push(''); });
+      currentSong.sections.splice(0, currentSong.sections.length, ...out); // 保持與 byFormat 同一個陣列
+      return map;
     }
-    function scheduleBlockReflow(el, force=false) {
+    function syncPaperFromDom() {
+      const host = paperHost();
+      if (!host || exportingPaper || !host.isContentEditable || !rowEls(host).length) return;
+      commitRows(rowsFromDom());
+    }
+    // DOM 位置 → {i: 第幾行, o: 第幾個字}；落在歌名或紙張空白處時取後面最近一行的開頭
+    function rowPos(node, offset) {
+      const host = paperHost();
+      if (!host || !node) return null;
+      const els = rowEls(host);
+      const el = (node.nodeType === 1 ? node : node.parentElement)?.closest?.('.lyr-row');
+      if (el && host.contains(el)) {
+        const i = els.indexOf(el);
+        if (el.classList.contains('lyr-gap')) return { i, o: 0 };
+        const r = document.createRange(); r.selectNodeContents(el);
+        try { r.setEnd(node, offset); } catch (_) { return { i, o: 0 }; }
+        return { i, o: r.toString().replace(/[​\n\r]/g, '').length };
+      }
+      const p = document.createRange();
+      try { p.setStart(node, offset); } catch (_) { return null; }
+      const next = els.findIndex(x => p.comparePoint(x, 0) >= 0);
+      if (next >= 0) return { i: next, o: 0 };
+      return els.length ? { i: els.length - 1, o: rowTextOf(els[els.length - 1]).length } : null;
+    }
+    function selRange() {
+      const host = paperHost(), sel = getSelection();
+      if (!host || !sel || !sel.rangeCount) return null;
+      const r = sel.getRangeAt(0);
+      if (!host.contains(r.startContainer) && r.startContainer !== host) return null;
+      const a = rowPos(r.startContainer, r.startOffset), b = rowPos(r.endContainer, r.endOffset);
+      if (!a || !b) return null;
+      const swap = a.i > b.i || (a.i === b.i && a.o > b.o);
+      const [x, y] = swap ? [b, a] : [a, b];
+      return { ia: x.i, oa: x.o, ib: y.i, ob: y.o, collapsed: x.i === y.i && x.o === y.o };
+    }
+    function placePaperCaret(pos) {
+      const host = paperHost();
+      if (!host || !pos) return;
+      let el = host.querySelector(`.lyr-row[data-s="${pos.s}"][data-l="${pos.l}"]`);
+      let o = pos.o;
+      if (!el || el.classList.contains('lyr-gap')) { el = host.querySelector(`.lyr-row[data-s="${pos.s}"][data-l="0"]`) || host.querySelector('.lyr-line'); o = 0; }
+      if (!el) return;
+      host.focus({ preventScroll: true });
+      const range = document.createRange(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let n, rest = o, ok = false, last = null;
+      while ((n = w.nextNode())) { last = n; if (rest <= n.textContent.length) { range.setStart(n, rest); ok = true; break; } rest -= n.textContent.length; }
+      if (!ok) { if (last) range.setStart(last, last.textContent.length); else range.setStart(el, 0); }
+      range.collapse(true);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    // 改資料 → 存復原點 → 重畫 → 放回游標
+    function paperEdit(fn) {
+      const r = selRange();
+      if (!r) return;
       clearTimeout(blockReflowTimer);
-      if (wysiwygComposition) return;
-      // 編輯時僅在實際超過頁面高度時換頁；其他時刻離開焦點再整理。
-      const page=el.closest('.sheet-page');
-      const body=page?.querySelector('.lyrics-page-inner');
-      const style=page?getComputedStyle(page):null;
-      const available=page? page.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-2 : 0;
-      if (!force && (!body || body.scrollHeight <= available)) return;
-      const where=locateCaretWithinSection(el);
-      blockReflowTimer=setTimeout(()=>{
-        if (!el.isConnected || wysiwygComposition) return;
-        syncBlockFromDom(el);
-        // 刪除舊 DOM 前標記，避免 blur 重複寫入。
-        el.dataset.skipBlur='1';
-        renderPreview();
-        restoreBlockCaret(where);
-      }, 220);
+      const rows = rowsFromDom();
+      const res = fn(rows, r);
+      if (!res) return;
+      commitRows(rows);
+      pushHistory(); typingOpen = false;
+      const map = commitRows(res.rows);
+      renderPreview();
+      const c = map[Math.max(0, Math.min(res.i, map.length - 1))] || { s: 0, l: 0 };
+      placePaperCaret({ s: c.s, l: c.l, o: res.o });
     }
-    function scheduleWysiwygRedraw() {
-      clearTimeout(redrawAfterBlur);
-      redrawAfterBlur=setTimeout(()=>{
-        if (!isPaperEditorActive()) renderPreview();
-      },75);
+    // 刪除 ia:oa ～ ib:ob（跨行時：前一行保留開頭、接上最後一行的結尾，中間的行與標籤移除）
+    function deleteRows(rows, ia, oa, ib, ob) {
+      const A = rows[ia], B = rows[ib];
+      const head = A.text.slice(0, oa), tail = B.text.slice(ob);
+      const n = rows.slice(0, ia);
+      if (ia !== ib && A.label && !B.label) { n.push({ ...A, text: head }, { label: false, text: tail }); }
+      else if (ia !== ib && !A.label && B.label && tail.trim()) { n.push({ ...A, text: head }, { ...B, text: tail }); }
+      else n.push({ ...A, text: head + tail });
+      n.push(...rows.slice(ib + 1));
+      return { rows: n, i: ia, o: oa };
     }
-
-    // =========================================================================
-    // 白紙跨段／跨頁選取：每個歌詞區塊是獨立的編輯框，瀏覽器原本不能跨框選取。
-    // 滑鼠拖出區塊、Shift＋點選、Shift＋方向鍵到區塊邊緣、Ctrl＋A 時，改成整張紙的選取，
-    // 並自行處理 Ctrl＋C／X／V、Delete／Backspace、直接輸入（改動寫回 sections，再重畫）。
-    // =========================================================================
-    let crossMode = false, crossDrag = null;
-    const paperBlocks = () => [...document.querySelectorAll('#printArea .lyrics-block[data-section]')];
-    const cmpPos = (a, b) => a.section - b.section || a.line - b.line || a.offset - b.offset;
-    function blockStartPos(el) { return { section: Number(el.dataset.section), line: Number(el.dataset.line), offset: 0 }; }
-    function blockEndPos(el) {
-      const lines = blockText(el).split('\n');
-      return { section: Number(el.dataset.section), line: Number(el.dataset.line) + lines.length - 1, offset: lines[lines.length - 1].length };
+    // Backspace 在一行開頭：和上一行接起來；在段落開頭：和上一段合併（這段的標籤刪除）
+    function joinBackward(rows, i) {
+      const row = rows[i], prev = rows[i - 1];
+      if (!prev) return null;
+      const n = rows.slice();
+      if (row.label) { n.splice(i, 1); return { rows: n, i: i - 1, o: prev.label ? 0 : prev.text.length }; }
+      if (prev.label) { if (i - 1 === 0) return null; n.splice(i - 1, 1); return { rows: n, i: i - 1, o: 0 }; }
+      n.splice(i - 1, 2, { ...prev, text: prev.text + row.text });
+      return { rows: n, i: i - 1, o: prev.text.length };
     }
-    // DOM 位置 → 歌詞位置（段落、行、字）；落在標籤、歌名、工具或紙張空白處時，取後面最近的區塊開頭。
-    function posFromDom(node, offset) {
-      if (!node) return null;
-      const el = (node.nodeType === 1 ? node : node.parentElement)?.closest('.lyrics-block[data-section]');
-      if (el && el.closest('#printArea')) {
-        const r = document.createRange(); r.selectNodeContents(el); r.setEnd(node, offset);
-        const before = r.toString().replace(/ /g, ' ').split('\n');
-        return { section: Number(el.dataset.section), line: Number(el.dataset.line) + before.length - 1, offset: before[before.length - 1].length };
+    // Delete 在一行結尾：接下一行；在段落最後：把下一段併進來
+    function joinForward(rows, i) {
+      const row = rows[i], next = rows[i + 1];
+      if (!next || row.label) return null;
+      const n = rows.slice();
+      if (next.label) { n.splice(i + 1, 1); return { rows: n, i, o: row.text.length }; }
+      n.splice(i, 2, { ...row, text: row.text + next.text });
+      return { rows: n, i, o: row.text.length };
+    }
+    // Enter：切成兩行；在空白行再按 Enter → 從這裡開始新的一段（預設 Verse）
+    function enterAt(rows, r) {
+      const d = r.collapsed ? { rows, i: r.ia, o: r.oa } : deleteRows(rows, r.ia, r.oa, r.ib, r.ob);
+      const R = d.rows, row = R[d.i], n = R.slice();
+      if (row.label) return { rows: n, i: d.i + 1, o: 0 };
+      const prevIsLabel = d.i > 0 && R[d.i - 1].label;
+      if (!row.text.trim() && !prevIsLabel) {
+        if (R[d.i + 1] && !R[d.i + 1].label) { n.splice(d.i, 1, { label: true, text: 'Verse' }); return { rows: n, i: d.i + 1, o: 0 }; }
+        n.splice(d.i, 1, { label: true, text: 'Verse' }, { label: false, text: '' });
+        return { rows: n, i: d.i + 1, o: 0 };
       }
-      const blocks = paperBlocks();
-      if (!blocks.length) return null;
-      const point = document.createRange(); point.setStart(node, offset);
-      const next = blocks.find(b => point.comparePoint(b, 0) >= 0);
-      return next ? blockStartPos(next) : blockEndPos(blocks[blocks.length - 1]);
+      n.splice(d.i, 1, { ...row, text: row.text.slice(0, d.o) }, { label: false, text: row.text.slice(d.o) });
+      return { rows: n, i: d.i + 1, o: 0 };
     }
-    function posFromPoint(x, y) {
-      const hit = document.elementFromPoint(x, y)?.closest('.lyrics-block[data-section]');
-      if (hit) {
-        const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-        if (r && hit.contains(r.startContainer)) return posFromDom(r.startContainer, r.startOffset);
-        const p = document.caretPositionFromPoint?.(x, y);
-        if (p && hit.contains(p.offsetNode)) return posFromDom(p.offsetNode, p.offset);
+    // 貼上：空行＝新段落（預設 Verse），Verse／Chorus 這類行＝段落標籤
+    function pasteAt(rows, r, text) {
+      let d = r.collapsed ? { rows, i: r.ia, o: r.oa } : deleteRows(rows, r.ia, r.oa, r.ib, r.ob);
+      let R = d.rows, i = d.i, o = d.o;
+      if (R[i].label) { i = i + 1; o = 0; if (!R[i]) { R = R.concat([{ label: false, text: '' }]); } }
+      const tokens = []; let blank = false;
+      for (const raw of String(text || '').replace(/\r\n?/g, '\n').split('\n')) {
+        const t = raw.replace(/ /g, ' ').trim();
+        if (!t) { blank = true; continue; }
+        if (isSectionLabel(t)) { tokens.push({ label: true, text: t }); blank = false; continue; }
+        if (blank && tokens.length) tokens.push({ label: true, text: 'Verse' });
+        blank = false;
+        tokens.push({ label: false, text: t });
       }
-      // 不在歌詞上（標籤、空白、紙張邊）：在同一張紙裡找最接近的區塊，點在區塊下方取結尾，上方取開頭。
-      const page = document.elementFromPoint(x, y)?.closest('.sheet-page');
-      if (!page) return null;
-      const inPage = paperBlocks().filter(b => page.contains(b));
-      if (!inPage.length) return null;
-      const above = inPage.filter(b => b.getBoundingClientRect().top <= y);
-      if (!above.length) return blockStartPos(inPage[0]);
-      const b = above[above.length - 1];
-      return y > b.getBoundingClientRect().bottom ? blockEndPos(b) : blockStartPos(b);
-    }
-    // 歌詞位置 → DOM 位置（找出涵蓋該行的區塊，再數到第幾個字）。
-    function domFromPos(pos) {
-      const blocks = paperBlocks().filter(b => Number(b.dataset.section) === pos.section);
-      if (!blocks.length) return null;
-      const el = blocks.find(b => pos.line >= Number(b.dataset.line) && pos.line < Number(b.dataset.line) + blockText(b).split('\n').length) || blocks[blocks.length - 1];
-      const lines = blockText(el).split('\n');
-      const li = Math.max(0, Math.min(lines.length - 1, pos.line - Number(el.dataset.line)));
-      let want = lines.slice(0, li).reduce((n, l) => n + l.length + 1, 0) + Math.min(pos.offset, lines[li].length);
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let node, last = null;
-      while ((node = walker.nextNode())) { last = node; if (want <= node.textContent.length) return { node, offset: want }; want -= node.textContent.length; }
-      return last ? { node: last, offset: last.textContent.length } : { node: el, offset: 0 };
-    }
-    function setPaperSelection(anchor, focus) {
-      const a = domFromPos(anchor), f = domFromPos(focus);
-      if (!a || !f) return;
-      window.getSelection().setBaseAndExtent(a.node, a.offset, f.node, f.offset);
-    }
-    function enterCrossMode(anchor, focus) {
-      if (!anchor || !focus) return;
-      clearTimeout(blockReflowTimer); clearTimeout(redrawAfterBlur);
-      const active = document.activeElement;
-      if (active?.classList?.contains('lyrics-block') && active.closest('#printArea')) syncBlockFromDom(active);
-      paperBlocks().forEach(b => { b.dataset.skipBlur = '1'; b.contentEditable = 'false'; });
-      crossMode = true;
-      setPaperSelection(anchor, focus);
-    }
-    function exitCrossMode() {
-      if (!crossMode) return;
-      crossMode = false;
-      paperBlocks().forEach(b => { b.contentEditable = 'plaintext-only'; b.dataset.skipBlur = '0'; });
-    }
-    function crossRange() {
-      const sel = window.getSelection();
-      if (!sel?.rangeCount) return null;
-      const a = posFromDom(sel.anchorNode, sel.anchorOffset), f = posFromDom(sel.focusNode, sel.focusOffset);
-      if (!a || !f) return null;
-      return cmpPos(a, f) <= 0 ? { start: a, end: f } : { start: f, end: a };
-    }
-    function crossText(start, end) {
+      if (!tokens.length) return d.rows === rows && r.collapsed ? null : { rows: R, i, o };
+      const cur = R[i], head = cur.text.slice(0, o), tail = cur.text.slice(o);
       const out = [];
-      for (let s = start.section; s <= end.section; s++) {
-        const lines = currentSong.sections[s]?.lines || [];
-        const l0 = s === start.section ? start.line : 0, l1 = s === end.section ? end.line : lines.length - 1;
-        for (let l = l0; l <= l1; l++) {
-          const t = String(lines[l] ?? '');
-          out.push(t.slice(s === start.section && l === l0 ? start.offset : 0, s === end.section && l === l1 ? end.offset : t.length));
+      let k = 0;
+      if (!tokens[0].label) { out.push({ ...cur, text: head + tokens[0].text }); k = 1; }
+      else if (head) out.push({ ...cur, text: head });
+      for (; k < tokens.length; k++) out.push({ label: tokens[k].label, text: tokens[k].text });
+      let ci, co;
+      const last = out[out.length - 1];
+      if (last && !last.label) { co = last.text.length; last.text += tail; ci = i + out.length - 1; }
+      else { out.push({ label: false, text: tail }); ci = i + out.length - 1; co = 0; }
+      return { rows: R.slice(0, i).concat(out, R.slice(i + 1)), i: ci, o: co };
+    }
+    function insertTextAt(rows, i, o, text) {
+      const n = rows.slice();
+      if (n[i].label && hideSectionLabels) { i++; o = 0; }
+      if (!n[i]) return null;
+      n[i] = { ...n[i], text: n[i].text.slice(0, o) + text + n[i].text.slice(o) };
+      return { rows: n, i, o: o + text.length };
+    }
+    // 複製多行：顯示標籤時連標籤一起；隱藏時段落之間空一行
+    function paperCopyText(r) {
+      const rows = rowsFromDom(), out = [];
+      for (let k = r.ia; k <= r.ib; k++) {
+        const row = rows[k];
+        const t = row.text.slice(k === r.ia ? r.oa : 0, k === r.ib ? r.ob : row.text.length);
+        if (row.label) {
+          if (k !== r.ia && out.length) out.push('');
+          if (!hideSectionLabels && t.trim()) out.push(t);
+          continue;
         }
+        out.push(t);
       }
       return out.join('\n');
     }
-    // 刪除選取範圍：同一段直接刪字；跨段時前段保留開頭、接上後段剩下的歌詞，中間的段落移除。
-    function crossDelete(start, end) {
-      const secs = currentSong.sections, A = secs[start.section], B = secs[end.section];
-      if (!A || !B) return;
-      if (!A.lines.length) A.lines.push('');
-      const head = String(A.lines[start.line] ?? '').slice(0, start.offset);
-      const tail = String(B.lines[end.line] ?? '').slice(end.offset);
-      const rest = B.lines.slice(end.line + 1);
-      if (start.section === end.section) A.lines.splice(start.line, end.line - start.line + 1, head + tail);
-      else { A.lines.splice(start.line, A.lines.length - start.line, head + tail, ...rest); secs.splice(start.section + 1, end.section - start.section); }
-    }
-    function crossInsert(pos, text) {
-      const sec = currentSong.sections[pos.section];
-      if (!sec) return pos;
-      if (!sec.lines.length) sec.lines.push('');
-      const line = String(sec.lines[pos.line] ?? ''), parts = String(text).replace(/\r\n?/g, '\n').split('\n').map(t => t.trim());
-      const before = line.slice(0, pos.offset), after = line.slice(pos.offset);
-      const last = parts.length - 1;
-      const repl = parts.map((p, i) => (i === 0 ? before : '') + p + (i === last ? after : ''));
-      sec.lines.splice(pos.line, 1, ...repl);
-      return { section: pos.section, line: pos.line + last, offset: (last ? 0 : before.length) + parts[last].length };
-    }
-    function crossReplace(text) {
-      const r = crossRange();
-      if (!r) { exitCrossMode(); return; }
-      pushHistory();
-      crossDelete(r.start, r.end);
-      const caret = text ? crossInsert(r.start, text) : r.start;
-      exitCrossMode();
-      renderPreview();
-      restoreBlockCaret(caret);
-    }
-    function crossCollapse(toEnd) {
-      const r = crossRange();
-      exitCrossMode();
-      if (r) restoreBlockCaret(toEnd ? r.end : r.start);
-    }
-    async function crossCopy(cut) {
-      const r = crossRange();
+    const inPaper = e => { const h = paperHost(); return !!(h && h.isContentEditable && (e.target === h || h.contains(e.target))); };
+
+    document.addEventListener('beforeinput', e => {
+      if (!inPaper(e)) return;
+      const t = e.inputType || '';
+      if (t === 'historyUndo' || t === 'historyRedo') { e.preventDefault(); if (t === 'historyUndo') undoPaper(); else redoPaper(); return; }
+      if (t.startsWith('format')) { e.preventDefault(); return; }
+      const r = selRange();
       if (!r) return;
-      const text = crossText(r.start, r.end);
-      try { await navigator.clipboard.writeText(text); } catch (_) {}
-      if (cut) crossReplace('');
-    }
-
-    document.addEventListener('pointerdown', e => {
-      const canvas = e.target.closest?.('#printArea');
-      if (crossMode && !(e.shiftKey && canvas)) exitCrossMode(); // 一般點擊：回到原本的區塊編輯
-      if (!canvas || e.button !== 0) { crossDrag = null; return; }
-      if (e.target.closest('.sec-tools, .sec-type-menu, button, select')) { crossDrag = null; return; }
-      // Shift＋點選：從目前游標延伸到點選處（跨區塊時）
-      if (e.shiftKey) {
-        const sel = window.getSelection();
-        const anchor = sel?.rangeCount ? posFromDom(sel.anchorNode, sel.anchorOffset) : null;
-        const focus = posFromPoint(e.clientX, e.clientY);
-        const sameBlock = !crossMode && document.activeElement?.contains?.(e.target) && e.target.closest('.lyrics-block');
-        if (anchor && focus && !sameBlock) { e.preventDefault(); enterCrossMode(anchor, focus); }
-        return;
+      const rows = rowsFromDom(), multi = r.ia !== r.ib;
+      if (!rows[r.ia] || !rows[r.ib]) { e.preventDefault(); return; }
+      if (t === 'insertParagraph' || t === 'insertLineBreak') { e.preventDefault(); paperEdit((rs, rr) => enterAt(rs, rr)); return; }
+      if (t === 'insertFromPaste' || t === 'insertFromDrop' || t === 'insertFromYank' || t === 'insertFromPasteAsQuotation') {
+        const text = e.dataTransfer?.getData('text/plain') ?? e.data ?? '';
+        e.preventDefault(); paperEdit((rs, rr) => pasteAt(rs, rr, text)); return;
       }
-      crossDrag = (e.pointerType === 'mouse' && e.target.closest('.lyrics-block')) ? { block: e.target.closest('.lyrics-block'), anchor: posFromPoint(e.clientX, e.clientY) } : null;
-    }, true);
-    document.addEventListener('pointermove', e => {
-      if (!crossDrag || !(e.buttons & 1)) return;
-      const over = document.elementFromPoint(e.clientX, e.clientY);
-      if (!crossMode) {
-        if (!over || !over.closest('#printArea') || (crossDrag.block && crossDrag.block.contains(over))) return;
-        if (!crossDrag.anchor) { crossDrag = null; return; }
-        crossDrag.focus = posFromPoint(e.clientX, e.clientY) || crossDrag.anchor;
-        enterCrossMode(crossDrag.anchor, crossDrag.focus);
-      } else if (crossDrag.anchor) {
-        const focus = posFromPoint(e.clientX, e.clientY);
-        if (focus) {
-          crossDrag.focus = focus;
-          // 瀏覽器原生的拖曳選取會在事件後改掉選區，下一個畫面再套回我們的範圍。
-          setPaperSelection(crossDrag.anchor, focus);
-          requestAnimationFrame(() => { if (crossMode && crossDrag?.focus) setPaperSelection(crossDrag.anchor, crossDrag.focus); });
-        }
-      }
-    });
-    document.addEventListener('pointerup', () => {
-      if (crossMode && crossDrag?.anchor && crossDrag.focus) {
-        const { anchor, focus } = crossDrag;
-        setPaperSelection(anchor, focus);
-        setTimeout(() => { if (crossMode) setPaperSelection(anchor, focus); }, 0);
-      }
-      crossDrag = null;
-    });
-    document.addEventListener('selectstart', e => { if (crossMode && crossDrag) e.preventDefault(); });
-    // 已經跨區塊選取時，拖曳不要變成「拖走選取文字」。
-    document.addEventListener('dragstart', e => {
-      const t = e.target?.nodeType === 3 ? e.target.parentElement : e.target;
-      if (crossMode && t?.closest?.('#printArea') && !t.closest('.sec-tools')) e.preventDefault();
-    }, true);
-
-    // 區塊內按 Shift＋方向鍵已到邊緣（游標不再移動）時，延伸到上一個／下一個區塊；Ctrl＋A 選取整首歌詞。
-    const CROSS_FWD = { ArrowRight: 'character', ArrowDown: 'line', End: 'lineboundary', PageDown: 'line' };
-    const CROSS_BACK = { ArrowLeft: 'character', ArrowUp: 'line', Home: 'lineboundary', PageUp: 'line' };
-    document.addEventListener('keydown', e => {
-      const block = e.target.closest?.('#printArea .lyrics-block');
-      if (!crossMode && block) {
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
-          const blocks = paperBlocks();
-          if (blocks.length > 1) { e.preventDefault(); enterCrossMode(blockStartPos(blocks[0]), blockEndPos(blocks[blocks.length - 1])); }
+      if (t.startsWith('delete')) {
+        const len = rows[r.ia].text.length;
+        if (multi || t === 'deleteByCut' || t === 'deleteByDrag') {
+          e.preventDefault();
+          if (!r.collapsed) paperEdit((rs, rr) => deleteRows(rs, rr.ia, rr.oa, rr.ib, rr.ob));
           return;
         }
-        if (!e.shiftKey || !(e.key in CROSS_FWD || e.key in CROSS_BACK) || e.isComposing) return;
-        const sel = window.getSelection(), before = [sel.focusNode, sel.focusOffset];
-        const fwd = e.key in CROSS_FWD;
-        setTimeout(() => {
-          if (crossMode || sel.focusNode !== before[0] || sel.focusOffset !== before[1]) return;
-          const blocks = paperBlocks(), i = blocks.indexOf(block), nb = blocks[fwd ? i + 1 : i - 1];
-          const anchor = posFromDom(sel.anchorNode, sel.anchorOffset);
-          if (!nb || !anchor) return;
-          enterCrossMode(anchor, fwd ? blockStartPos(nb) : blockEndPos(nb));
-        }, 0);
-        return;
+        const back = /Backward/.test(t);
+        if (r.collapsed && back && r.oa === 0) { e.preventDefault(); paperEdit((rs, rr) => joinBackward(rs, rr.ia)); return; }
+        if (r.collapsed && !back && r.oa >= len) { e.preventDefault(); paperEdit((rs, rr) => joinForward(rs, rr.ia)); return; }
+        // 這一行會被刪成空白時也由程式處理（避免瀏覽器把整行移除）
+        const lastChar = r.collapsed && len <= 1;
+        if (lastChar || (!r.collapsed && r.ob - r.oa >= len)) {
+          e.preventDefault();
+          paperEdit((rs, rr) => rr.collapsed ? deleteRows(rs, rr.ia, back ? rr.oa - 1 : rr.oa, rr.ia, back ? rr.oa : rr.oa + 1) : deleteRows(rs, rr.ia, rr.oa, rr.ib, rr.ob));
+          return;
+        }
+        noteTyping(); return;
       }
-      if (!crossMode) return;
-      const sel = window.getSelection();
-      if (!sel?.anchorNode?.isConnected) { exitCrossMode(); return; }
-      const mod = e.ctrlKey || e.metaKey, k = e.key;
-      if (mod && !e.altKey) {
-        const lk = k.toLowerCase();
-        if (lk === 'c') { e.preventDefault(); crossCopy(false); }
-        else if (lk === 'x') { e.preventDefault(); crossCopy(true); }
-        else if (lk === 'a') { e.preventDefault(); const b = paperBlocks(); setPaperSelection(blockStartPos(b[0]), blockEndPos(b[b.length - 1])); }
-        else if (lk === 'z' || lk === 'y') exitCrossMode(); // 交給原本的復原／重做
-        return; // Ctrl＋V 由 paste 事件處理
+      if (t.startsWith('insert')) {
+        if (multi) {
+          if (!e.cancelable) return;
+          e.preventDefault();
+          paperEdit((rs, rr) => { const d = deleteRows(rs, rr.ia, rr.oa, rr.ib, rr.ob); return e.data ? insertTextAt(d.rows, d.i, d.o, e.data) : d; });
+          return;
+        }
+        if (rows[r.ia].label && hideSectionLabels) { e.preventDefault(); return; }
+        noteTyping();
       }
-      if (e.shiftKey && (k in CROSS_FWD || k in CROSS_BACK)) {
-        e.preventDefault();
-        sel.modify('extend', k in CROSS_FWD ? 'forward' : 'backward', e.altKey ? 'word' : (CROSS_FWD[k] || CROSS_BACK[k]));
-        return;
-      }
-      if (k === 'Escape' || k.startsWith('Arrow') || k === 'Home' || k === 'End') { e.preventDefault(); crossCollapse(k === 'ArrowRight' || k === 'ArrowDown' || k === 'End'); return; }
-      if (k === 'Backspace' || k === 'Delete') { e.preventDefault(); crossReplace(''); return; }
-      if (k === 'Enter') { e.preventDefault(); crossReplace('\n'); return; }
-      if (k.length === 1 && !e.altKey) { e.preventDefault(); crossReplace(k); return; }
-      if (k === 'Process' || e.isComposing) { e.preventDefault(); crossReplace(''); } // 中文輸入法：先刪除選取，再繼續打字
+    });
+    // 中文輸入法開始前，若選取跨行，先刪除選取的範圍
+    document.addEventListener('keydown', e => {
+      if (!inPaper(e) || !(e.key === 'Process' || e.keyCode === 229)) return;
+      const r = selRange();
+      if (r && r.ia !== r.ib) paperEdit((rs, rr) => deleteRows(rs, rr.ia, rr.oa, rr.ib, rr.ob));
     }, true);
+    document.addEventListener('compositionstart', e => { if (inPaper(e)) { wysiwygComposition = true; clearTimeout(blockReflowTimer); } });
+    document.addEventListener('compositionend', e => { if (!inPaper(e)) return; wysiwygComposition = false; afterPaperInput(); });
+    document.addEventListener('input', e => { if (inPaper(e) && !wysiwygComposition) afterPaperInput(); });
+    let paperRowCount = 0;
+    function afterPaperInput() {
+      const host = paperHost();
+      if (!host) return;
+      rowEls(host).forEach(el => { if (el.classList.contains('lyr-label')) el.dataset.empty = rowTextOf(el) ? '' : '1'; });
+      syncPaperFromDom();
+      clearTimeout(blockReflowTimer);
+      blockReflowTimer = setTimeout(() => {
+        if (wysiwygComposition || !isPaperEditorActive()) return;
+        // 超出紙張高度，或瀏覽器自己增減了行時，重新排版並放回游標
+        const overflow = [...host.querySelectorAll('.sheet-page')].some(p => {
+          const st = getComputedStyle(p);
+          return p.firstElementChild.scrollHeight > p.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - 2;
+        });
+        if (!overflow && rowEls(host).length === paperRowCount) return;
+        const r = selRange(), map = commitRows(rowsFromDom());
+        renderPreview();
+        const c = r && map[Math.min(r.ia, map.length - 1)];
+        if (c) placePaperCaret({ s: c.s, l: c.l, o: r.oa });
+      }, 220);
+    }
+    document.addEventListener('focusout', e => {
+      const host = paperHost();
+      if (!host || e.target !== host) return;
+      if (host.dataset.skipBlur === '1') return;
+      syncPaperFromDom();
+      scheduleWysiwygRedraw();
+    });
     document.addEventListener('copy', e => {
-      if (!crossMode) return;
-      const r = crossRange(); if (!r) return;
-      e.preventDefault(); e.clipboardData.setData('text/plain', crossText(r.start, r.end));
+      if (!inPaper(e)) return;
+      const r = selRange();
+      if (!r || r.ia === r.ib) return; // 同一行：瀏覽器原本的複製
+      e.preventDefault(); e.clipboardData.setData('text/plain', paperCopyText(r));
     });
     document.addEventListener('cut', e => {
-      if (!crossMode) return;
-      const r = crossRange(); if (!r) return;
-      e.preventDefault(); e.clipboardData.setData('text/plain', crossText(r.start, r.end)); crossReplace('');
+      if (!inPaper(e)) return;
+      const r = selRange();
+      if (!r || r.collapsed) return;
+      e.preventDefault(); e.clipboardData.setData('text/plain', paperCopyText(r));
+      paperEdit((rs, rr) => deleteRows(rs, rr.ia, rr.oa, rr.ib, rr.ob));
     });
-    document.addEventListener('paste', e => {
-      if (!crossMode) return;
-      const txt = e.clipboardData?.getData('text/plain');
-      e.preventDefault();
-      crossReplace(txt || '');
-    });
+    document.addEventListener('dragstart', e => { if (inPaper(e)) e.preventDefault(); }, true);
+    function scheduleWysiwygRedraw() {
+      clearTimeout(redrawAfterBlur);
+      redrawAfterBlur = setTimeout(() => {
+        if (!isPaperEditorActive()) renderPreview();
+      }, 75);
+    }
 
     function escapeSongText(text) {
       return String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1932,120 +1665,6 @@
       return el;
     }
 
-    function makeEditableBlock(sectionIndex,start,count,fontPt) {
-      const section=currentSong.sections[sectionIndex];
-      const el=document.createElement('div');
-      el.className='editable-focus lyrics-line lyrics-block';
-      const lh=currentLineHeight();
-      el.style.fontSize=fontPt+'pt';el.style.lineHeight=String(lh);el.style.setProperty('--lh',String(lh));
-      el.style.fontWeight='800';el.style.textAlign='center';
-      el.style.whiteSpace='pre-wrap';el.style.overflowWrap='anywhere';
-      el.style.wordBreak='break-word';el.style.marginBottom='4px';
-      el.style.minHeight='1.25em';
-      el.textContent=section.lines.slice(start,start+count).join('\n');
-      el.dataset.trailingBreak=el.textContent.endsWith('\n') ? '1' : '0';
-      el.contentEditable='plaintext-only';el.spellcheck=false;
-      el.setAttribute('role','textbox');
-      el.setAttribute('aria-multiline','true');
-      el.setAttribute('aria-label',`${section.label||'歌詞'}：可連續編輯多行`);
-      el.dataset.wysiwygKind='block';
-      el.dataset.section=String(sectionIndex);
-      el.dataset.line=String(start);
-      el.dataset.lineCount=String(count);
-      el.addEventListener('focus',()=>{
-        selectedWysiwyg=editTarget('block',sectionIndex,start);
-      });
-      el.addEventListener('compositionstart',()=>{
-        wysiwygComposition=true;clearTimeout(blockReflowTimer);
-      });
-      el.addEventListener('compositionend',()=>{
-        wysiwygComposition=false;
-        syncBlockFromDom(el);
-        scheduleBlockReflow(el);
-      });
-      el.addEventListener('input',()=>{
-        if(wysiwygComposition)return;
-        syncBlockFromDom(el);
-        scheduleBlockReflow(el);
-      });
-      el.addEventListener('beforeinput',e=>{
-        noteTyping();
-        if (wysiwygComposition || e.isComposing || !e.cancelable) return;
-        const lineBreak = e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak';
-        const sel=window.getSelection();
-        if(!sel?.rangeCount)return;
-        const range=sel.getRangeAt(0);
-        if(!el.contains(range.commonAncestorContainer))return;
-        // 段落最後的空白行：Chromium 刪不掉結尾的換行（Backspace 會改刪前一個字），這裡自己刪。
-        if((e.inputType==='deleteContentBackward'||e.inputType==='deleteContentForward') && range.collapsed && blockText(el).endsWith('\n')){
-          const len=blockText(el).length, at=caretCharacterOffset(el);
-          if((e.inputType==='deleteContentBackward' && at>=len) || (e.inputType==='deleteContentForward' && at>=len-1)){
-            e.preventDefault();
-            el.textContent=blockText(el).slice(0,-1);
-            placeBlockCaret(el, blockText(el).length);
-            syncBlockFromDom(el); scheduleBlockReflow(el);
-            return;
-          }
-        }
-        // Chromium 的 plaintext-only 在尾端兩次 Enter 後輸入文字，可能吞掉一個空白行。
-        // 只在此狀況接管一般輸字，其餘文字與中文輸入法仍由瀏覽器處理。
-        const tailInsert = e.inputType === 'insertText' && !!e.data &&
-          blockText(el).endsWith('\n') && range.collapsed &&
-          caretCharacterOffset(el) >= blockText(el).length;
-        if(!lineBreak && !tailInsert)return;
-        e.preventDefault();
-        range.deleteContents();
-        const node=document.createTextNode(lineBreak ? '\n' : e.data);
-        range.insertNode(node);
-        range.setStartAfter(node);range.collapse(true);
-        sel.removeAllRanges();sel.addRange(range);
-        syncBlockFromDom(el);scheduleBlockReflow(el);
-      });
-      // 點在結尾空白行上、或在最後一行按 ↓／Ctrl＋End：游標放到空白行（換行之後），才能用 Backspace 刪掉它。
-      el.addEventListener('click',e=>{
-        const text=blockText(el);
-        if(!text.endsWith('\n')||text.length<2)return;
-        const end=document.createRange(), walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-        let node,last=null; while((node=walker.nextNode()))last=node;
-        if(!last||last.textContent.length<2)return;
-        end.setStart(last,last.textContent.length-2); end.setEnd(last,last.textContent.length-1);
-        const r=end.getBoundingClientRect();
-        if(r.height && e.clientY>r.bottom) placeBlockCaret(el,text.length);
-      });
-      el.addEventListener('keydown',e=>{
-        if(e.shiftKey||e.altKey||e.isComposing)return;
-        const end=(e.key==='End'&&(e.ctrlKey||e.metaKey))||e.key==='ArrowDown';
-        const text=blockText(el);
-        if(!end||!text.endsWith('\n'))return;
-        const at=caretCharacterOffset(el);
-        if(e.key==='ArrowDown' && at<text.length-1 && text.indexOf('\n',at)!==text.length-1)return; // 還不是最後一行
-        e.preventDefault(); placeBlockCaret(el,text.length);
-      });
-      el.addEventListener('paste',e=>{
-        noteTyping();
-        // 保留使用者從 Word 複製過來的純文字換行，不讓外部字型汙染白紙。
-        const txt=e.clipboardData?.getData('text/plain');
-        if(!txt)return;
-        e.preventDefault();
-        const sel=window.getSelection();
-        if(!sel?.rangeCount)return;
-        const range=sel.getRangeAt(0);
-        range.deleteContents();
-        const node=document.createTextNode(txt.replace(/\r\n?/g,'\n'));
-        range.insertNode(node);
-        range.setStartAfter(node);range.collapse(true);
-        sel.removeAllRanges();sel.addRange(range);
-        syncBlockFromDom(el);scheduleBlockReflow(el);
-      });
-      el.addEventListener('blur',()=>{
-        clearTimeout(blockReflowTimer);
-        if(el.dataset.skipBlur==='1'||!el.isConnected)return;
-        syncBlockFromDom(el);
-        scheduleWysiwygRedraw();
-      });
-      return el;
-    }
-
     function pageClass() {
       if (currentFormat === 'A4') return 'sheet-a4-portrait';
       if (currentFormat === 'A3') return 'sheet-a3-portrait';
@@ -2053,6 +1672,9 @@
     }
 
     function paginatedLayout(canvas, fs) {
+      // 重畫時舊的編輯區會被移除並觸發失焦；先標記，避免用舊畫面覆蓋剛改好的資料
+      const oldHost = document.getElementById('printArea');
+      if (oldHost) oldHost.dataset.skipBlur = '1';
       canvas.innerHTML = '';
       const printArea = document.createElement('div');
       printArea.id = 'printArea';
@@ -2089,82 +1711,86 @@
         // 歌名在白紙上不可修改（可選取複製）；新增歌曲時由左側「歌名」欄位輸入。
         const title = makeEditableText('title', currentSong.title, titleFs, '1.17', null, editTarget('title'));
         title.style.userSelect = 'text'; title.style.cursor = 'text';
+        title.contentEditable = 'false';
         title.style.marginBottom = '12px';
         innerOf(page).appendChild(title);
       }
 
-      const makeSection = (secIndex, continued) => {
-        const sec = currentSong.sections[secIndex];
+      const lh = currentLineHeight();
+      // 一行（標籤或歌詞）；空行放 <br> 才有高度、游標才放得進去
+      const makeRow = (s, l, text) => {
         const el = document.createElement('div');
-        el.className = 'lyrics-section';
-        el.style.marginBottom = '12px';
-        if (!exportingPaper && !continued) {
-          el.classList.add('has-tools');
-          if (sectionIsEmpty(sec)) el.classList.add('sec-empty');
-          decorateSection(el, secIndex, fs);
-        }
-        // 同一段跨頁時只接續歌詞，不重複顯示 Verse／Chorus 等段落標籤。
-        if (sec.label.trim() && !continued) {
-          const label = makeEditableText('label', sec.label, labelFs, '1.2',
-            text => { currentSong.sections[secIndex].label = text; },
-            editTarget('label', secIndex));
-          label.style.marginBottom = '5px';
-          label.style.color = '#1e293b';
-          el.appendChild(label);
-        }
+        el.className = l < 0 ? 'lyr-row lyr-label lyrics-label' : 'lyr-row lyr-line lyrics-line';
+        el.dataset.s = String(s); el.dataset.l = String(l);
+        el.style.fontSize = (l < 0 ? labelFs : fs) + 'pt';
+        el.style.lineHeight = l < 0 ? '1.2' : String(lh);
+        el.style.fontWeight = '800'; el.style.textAlign = 'center';
+        el.style.whiteSpace = 'pre-wrap'; el.style.overflowWrap = 'anywhere'; el.style.wordBreak = 'break-word';
+        if (l < 0) { el.style.color = '#1e293b'; el.style.marginBottom = '5px'; el.dataset.empty = text ? '' : '1'; }
+        if (text) el.textContent = text; else el.appendChild(document.createElement('br'));
+        return el;
+      };
+      // 隱藏標籤時的段落分隔：半行高空白（不可編輯，保留原標籤文字）
+      const makeGap = (s, label) => {
+        const el = document.createElement('div');
+        el.className = 'lyr-row lyr-gap';
+        el.dataset.s = String(s); el.dataset.l = '-1'; el.dataset.label = label || '';
+        el.contentEditable = 'false';
+        el.style.height = (fs * lh * 0.5) + 'pt';
         return el;
       };
       let oversizeLine=false;
-      const hasContent=p=>!!innerOf(p).querySelector('.lyrics-title, .lyrics-section');
-      const addSection=(secIndex,first,last,continued=false)=>{
-        const wrap=makeSection(secIndex,continued);
-        const block=makeEditableBlock(secIndex,first,last-first,fs);
-        wrap.appendChild(block);
-        innerOf(page).appendChild(wrap);
-        return {wrap,block};
-      };
+      const hasContent=p=>!!innerOf(p).querySelector('.lyrics-title, .lyr-row');
+      const add=el=>{ innerOf(page).appendChild(el); return el; };
       for(let s=0;s<currentSong.sections.length;s++){
         const sec=currentSong.sections[s];
         if(!sec.lines.length)sec.lines=[''];
         if(exportingPaper && sectionIsEmpty(sec)) continue;
-        const total=sec.lines.length;
-        // 一段先試完整放在目前頁；放不下則嘗試移動整段到下一頁。
-        let item=addSection(s,0,total,false);
-        if(fits(page))continue;
-        item.wrap.remove();
-        if(keepSectionsTogether && hasContent(page)){
-          const old=page;
-          const trial=makePage();
-          page=trial;
-          const all=addSection(s,0,total,false);
-          if(fits(trial))continue;
-          all.wrap.remove();trial.remove();pages.pop();page=old;
+        const items=[];
+        // 段首：標籤行（顯示時；輸出時沒有標籤就不印）或半行空白（隱藏時）
+        if(hideSectionLabels) items.push(()=>makeGap(s,sec.label));
+        else if(!(exportingPaper && !String(sec.label||'').trim())) items.push(()=>{ const el=makeRow(s,-1,sec.label); if(s>0) el.style.marginTop='12px'; return el; });
+        sec.lines.forEach((t,l)=>items.push(()=>makeRow(s,l,t)));
+        // 段落盡量維持在同一頁：本頁放不下時整段移到下一頁（下一頁也放不下才逐行分頁）
+        // 只有歌名的第一頁不算「已有內容」，避免第一頁只印歌名
+        if(keepSectionsTogether && innerOf(page).querySelector('.lyr-row')){
+          const els=items.map(f=>add(f()));
+          if(fits(page)) continue;
+          els.forEach(x=>x.remove());
+          const old=page, trial=makePage(); page=trial;
+          const els2=items.map(f=>add(f()));
+          if(fits(trial)) continue;
+          els2.forEach(x=>x.remove()); trial.remove(); pages.pop(); page=old;
         }
-        // 整段超過一頁：依「實際 DOM 高度」把邏輯段落切成多個可編輯的多行區塊。
-        let at=0,continued=false,safety=0;
-        while(at<total&&safety++<total+5){
-          // 如果本頁第一行都放不下，換到新紙；避免產生孤立段落標籤。
-          item=addSection(s,at,at+1,continued);
-          if(!fits(page)&&hasContent(page)&&innerOf(page).children.length>1){
-            item.wrap.remove();page=makePage();
-            item=addSection(s,at,at+1,continued);
+        for(let k=0;k<items.length;k++){
+          let el=add(items[k]());
+          if(fits(page)) continue;
+          if(hasContent(page) && innerOf(page).children.length>1){
+            el.remove();
+            // 段首（標籤／空白）不要單獨留在頁尾：一起移到下一頁
+            const prev=innerOf(page).lastElementChild;
+            const carry=(k===1 && prev && prev.classList.contains('lyr-row') && Number(prev.dataset.l)<0 && Number(prev.dataset.s)===s) ? prev : null;
+            if(carry) carry.remove();
+            page=makePage();
+            if(carry) add(carry);
+            el=add(items[k]());
           }
-          let last=at+1;
-          if(!fits(page))oversizeLine=true;
-          while(last<total){
-            item.block.textContent=sec.lines.slice(at,last+1).join('\n');
-            item.block.dataset.trailingBreak=item.block.textContent.endsWith('\n') ? '1' : '0';
-            if(!fits(page)){
-              item.block.textContent=sec.lines.slice(at,last).join('\n');
-              item.block.dataset.trailingBreak=item.block.textContent.endsWith('\n') ? '1' : '0';
-              break;
-            }
-            last++;
-          }
-          item.block.dataset.lineCount=String(last-at);
-          at=last;
-          if(at<total){page=makePage();continued=true;}
+          if(!fits(page)) oversizeLine=true;
         }
+      }
+      // 每頁最上面的段首：空白不佔高度、標籤不留上邊距
+      pages.forEach(p=>{
+        const first=[...innerOf(p).children].find(c=>!c.classList.contains('lyrics-title'));
+        if(!first) return;
+        if(first.classList.contains('lyr-gap')) first.style.height='0';
+        else if(first.classList.contains('lyr-label')) first.style.marginTop='0';
+      });
+      if(!exportingPaper){
+        printArea.contentEditable='true'; printArea.spellcheck=false;
+        printArea.classList.add('paper-editor');
+        printArea.setAttribute('role','textbox'); printArea.setAttribute('aria-multiline','true');
+        printArea.setAttribute('aria-label','歌詞（整篇可直接編輯）');
+        paperRowCount=rowEls(printArea).length;
       }
       return { pages, oversizeLine };
     }
@@ -3244,8 +2870,7 @@
       const col=document.getElementById('lyricsPreviewColumn');
       col?.scrollIntoView({behavior:'smooth',block:'start'});
       setTimeout(()=>{
-        const first=document.querySelector('#previewCanvas [data-line-count]');
-        if(first){ first.focus({preventScroll:true}); }
+        placePaperCaret({ s:0, l:0, o:0 });
       },450);
     }
     window.addEventListener('clc-admin-changed',updateQuickAdminVisibility);
@@ -3353,6 +2978,7 @@
       renderAll();
       updateQuickAdminVisibility();
       initSongFileDrop();
+      syncLabelToggle();
       initPptBackgroundUpload();
       initPptThumbDrag();
       renderPptPreview();
