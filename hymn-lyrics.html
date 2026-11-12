@@ -459,7 +459,7 @@
       </div>
       <label class="add-user-only flex items-start gap-2 text-xs font-bold">
         <input id="allowSubmitSong" type="checkbox" checked class="mt-0.5 accent-[#007E8A] shrink-0">
-        <span>允許本歌詞審核後加入歌詞庫 <span class="font-normal text-slate-500">（列印或下載 PDF 時送給管理員審核）</span></span>
+        <span>允許本歌詞審核後加入歌詞庫</span>
       </label>
 
         </div>
@@ -532,6 +532,11 @@
           <p class="text-xs font-bold text-[#7A6420] dark:text-[#F2D75C]">🔒 管理員：歌名、備註與白紙上的歌詞確認無誤後存入歌詞庫</p>
           <span id="quickSongSaveStatus" role="status" class="block text-xs text-slate-500 dark:text-slate-400"></span>
           <button id="quickSongSaveBtn" type="button" onclick="saveCurrentSongAsNew()" class="w-full py-3 rounded-2xl border border-[#F2D75C] bg-[#F2D75C] hover:bg-[#E9CB45] text-[#4B3B30] font-extrabold text-sm shadow-sm transition active:scale-[0.99]">💾 確認新增至歌詞資料庫</button>
+        </div>
+<!-- 一般使用者自行新增歌曲：提交歌詞給管理員審核（只在點「自行新增」後出現） -->
+<div id="userSubmitCard" class="hidden no-print rounded-2xl border border-[#007E8A]/40 bg-teal-500/5 p-4 shadow-sm space-y-2">
+          <button id="userSubmitBtn" type="button" onclick="submitSongByUser()" class="w-full py-3 rounded-2xl border-2 border-[#007E8A] text-[#007E8A] dark:text-teal-300 hover:bg-teal-500/10 font-extrabold text-sm transition active:scale-[0.99]">📨 提交歌詞</button>
+          <p id="userSubmitStatus" class="hidden text-xs"></p>
         </div>
 <div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-2">
           <button onclick="triggerPrint()" class="w-full py-3 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-95 flex items-center justify-center space-x-2">
@@ -1307,7 +1312,7 @@
       // 右上：向上合併、刪除
       const tr = makeToolGroup('sec-tr', fs);
       if (secIndex > 0) toolButton(tr, '⤒', '與上一段合併', '', () => mergeSectionUp(secIndex));
-      toolButton(tr, '－', '刪除這一段', 'sec-del', () => deleteSection(secIndex));
+      toolButton(tr, '✕', '刪除這一段', 'sec-del', () => deleteSection(secIndex));
       el.appendChild(tr);
       // 左下：下移
       if (secIndex < last) {
@@ -3034,6 +3039,7 @@
       const inPpt=!document.getElementById('pptWorkspace')?.classList.contains('hidden');
       document.getElementById('addSongLinkRow')?.classList.toggle('hidden',inPpt);
       document.getElementById('adminSaveCard')?.classList.toggle('hidden',!(granted && addSongMode && !inPpt));
+      document.getElementById('userSubmitCard')?.classList.toggle('hidden',!(!granted && addSongMode && !inPpt));
     }
     // 新增歌曲模式：左側搜尋區換成新增表單、右側白紙清空成一段空白 Verse；列印／排版設定維持不變。
     let addSongMode=false;
@@ -3060,6 +3066,7 @@
       document.getElementById('allowSubmitSong').checked=true;
       document.getElementById('addSongHint').className='hidden text-xs text-rose-500';
       quickSongStatus(''); songFileStatus('');
+      document.getElementById('userSubmitStatus').className='hidden text-xs';
       setAddSongMode(true);
       renderAll(); renderSetlist();
       const t=document.getElementById('quickSongTitle'); t.dataset.manual='1'; t.focus();
@@ -3132,18 +3139,18 @@
     }
     // 一般使用者自行新增的歌：列印／下載 PDF 時（且勾選允許）送到 hymn_submissions 待審核；不影響列印本身。
     const submittedSongs=new Set();
-    async function submitSongForReview(){
+    async function submitSongForReview(force=false){
       try{
-        if(!addSongMode || window.isAdmin || !document.getElementById('allowSubmitSong')?.checked || !window.db) return;
+        if(!addSongMode || window.isAdmin || (!force && !document.getElementById('allowSubmitSong')?.checked) || !window.db) return false;
         const H=window.HymnCore;
         const title=(H?.stripBrackets?H.stripBrackets(currentSong.title||''):String(currentSong.title||'')).trim();
         const lyrics=currentSong.sections.filter(sec=>sec.lines.some(l=>l.trim()))
           .map(sec=>[sec.label,...sec.lines.filter(l=>l.trim())].join('\n')).join('\n\n');
-        if(!title || lyrics.length<25 || title.length>100 || lyrics.length>20000) return;
+        if(!title || lyrics.length<25 || title.length>100 || lyrics.length>20000) return false;
         const key=title+'|'+lyrics.replace(/\s+/g,'');
         const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key.normalize('NFKC')));
         const id=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,40);
-        if(submittedSongs.has(id)) return;
+        if(submittedSongs.has(id)) return true;
         submittedSongs.add(id);
         // 已有人送過同一首時規則會拒絕（視為已送出），不需提示錯誤。
         await window.db.collection('hymn_submissions').doc(id).set({
@@ -3151,7 +3158,25 @@
         }).catch(()=>{});
         const hint=document.getElementById('addSongHint');
         if(hint){hint.textContent='📨 已送給管理員審核，通過後會加入歌詞庫。';hint.className='text-xs text-teal-600 dark:text-teal-400';}
-      }catch(err){console.warn('送審失敗：',err);}
+        return true;
+      }catch(err){console.warn('送審失敗：',err); return false;}
+    }
+    // 「📨 提交歌詞」：送給管理員審核，完成後詢問是否列印。
+    async function submitSongByUser(){
+      const st=document.getElementById('userSubmitStatus'), btn=document.getElementById('userSubmitBtn');
+      const say=(m,err)=>{ st.textContent=m; st.className='text-xs '+(err?'text-rose-500':'text-teal-600 dark:text-teal-400'); };
+      if(isPaperEditorActive()) document.activeElement.blur();
+      const H=window.HymnCore;
+      const title=(H?.stripBrackets?H.stripBrackets(currentSong.title||''):String(currentSong.title||'')).trim();
+      const chars=currentSong.sections.reduce((n,sec)=>n+sec.lines.join('').trim().length,0);
+      if(!title){ say('請先在左側輸入歌名。',true); document.getElementById('quickSongTitle')?.focus(); return; }
+      if(chars<10){ say('歌詞太短，請先在白紙上輸入完整歌詞。',true); return; }
+      btn.disabled=true; say('⏳ 提交中…');
+      const ok=await submitSongForReview(true);
+      btn.disabled=false;
+      if(!ok){ say('提交失敗：請確認歌名與歌詞完整（歌詞至少需要幾行）後再試一次。',true); return; }
+      say('📨 新歌詞已經提交，管理員審核通過後會加入歌詞庫。');
+      if(confirm('新歌詞已經提交，是否列印？')) triggerPrint();
     }
     // 「確認新增歌曲」：歌名已即時帶到白紙；捲到白紙並把游標放到第一段歌詞，直接開始輸入。
     function confirmAddSong(){
