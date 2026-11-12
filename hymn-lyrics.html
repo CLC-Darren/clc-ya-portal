@@ -150,10 +150,15 @@
     .sec-tools { position: absolute; z-index: 5; display: flex; align-items: center; gap: 0.3em; opacity: 0; pointer-events: none; transition: opacity .15s; }
     .sec-tools.sec-tr { top: -0.2em; right: -0.2em; }
     .sec-tools.sec-tl { top: -0.2em; left: -0.2em; }
-    .sec-tools.sec-bc { bottom: -0.95em; left: 50%; transform: translateX(-50%); }
-    .sec-tools.sec-br { bottom: -0.95em; right: -0.2em; }
+    .sec-tools.sec-bl { bottom: -0.2em; left: -0.2em; }
+    .sec-tools.sec-br { bottom: -0.2em; right: -0.2em; }
+    /* 段落標題旁的類型下拉：只顯示 ▾，透明的 select 疊在上面；點標題文字仍可直接編輯 */
+    .sec-tools.sec-type { top: 0; left: 50%; }
+    .sec-type .sec-type-btn { position: relative; width: 1.6em; height: 1.6em; border-radius: 999px; border: 0.08em solid #94a3b8; background: #fff; color: #334155;
+      display: grid; place-items: center; font: 800 0.8em/1 system-ui, sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    .sec-type .sec-type-btn:hover { border-color: #007E8A; color: #007E8A; }
+    .sec-type select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
     .lyrics-section.has-tools:hover > .sec-tools, .lyrics-section.has-tools:focus-within > .sec-tools { opacity: 1; pointer-events: auto; }
-    .sec-tools .sec-add { width: auto; padding: 0 0.7em; font-size: 0.8em; height: 2em; }
     .sec-tools .sec-grip { cursor: grab; letter-spacing: -0.1em; }
     .sec-tools select { height: 1.8em; border-radius: 999px; border: 0.08em solid #94a3b8; background: #fff; color: #334155; font: 700 0.75em/1 system-ui, sans-serif; padding: 0 0.5em; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
     .lyrics-section.drop-before { box-shadow: 0 -4px 0 0 #007E8A; }
@@ -1184,33 +1189,41 @@
         el.classList.add('dragging-src');
       });
       grip.addEventListener('dragend', () => { dragSection = null; clearDropMarks(); el.classList.remove('dragging-src'); });
+      if (secIndex > 0) toolButton(tl, '↑', '上移', '', () => moveSection(secIndex, secIndex - 1));
+      el.appendChild(tl);
+      // 段落標題旁：類型下拉（Verse／Chorus／Bridge／自行編輯）
+      const ty = makeToolGroup('sec-type', fs);
+      const tyBtn = document.createElement('span');
+      tyBtn.className = 'sec-type-btn'; tyBtn.textContent = '▾'; tyBtn.title = '選擇段落類型';
       const sel = document.createElement('select');
-      sel.title = '段落類型'; sel.setAttribute('aria-label', '段落類型');
+      sel.setAttribute('aria-label', '段落類型');
       const known = SECTION_TYPES.includes(sec.label);
-      sel.innerHTML = SECTION_TYPES.map(t => `<option value="${t}">${t}</option>`).join('') +
-        (known ? '' : `<option value="__cur" selected>${escapeSongText(sec.label || '（無標籤）')}</option>`) +
+      sel.innerHTML = '<option value="__cur" disabled' + (known ? '' : ' selected') + '>段落類型</option>' +
+        SECTION_TYPES.map(t => `<option value="${t}"${sec.label === t ? ' selected' : ''}>${t}</option>`).join('') +
         '<option value="__custom">自行編輯…</option>';
-      if (known) sel.value = sec.label;
       // 從編輯中的段落直接點下拉時，取消失焦後的重畫，避免下拉選單被重畫掉
       sel.addEventListener('focus', () => clearTimeout(redrawAfterBlur));
       sel.addEventListener('change', () => setSectionType(secIndex, sel.value));
-      tl.appendChild(sel);
-      el.appendChild(tl);
-      // 右上：上移、併入上段、刪除
+      tyBtn.appendChild(sel); ty.appendChild(tyBtn);
+      el.appendChild(ty);
+      el.addEventListener('mouseenter', () => placeTypeMenu(el, ty));
+      el.addEventListener('focusin', () => placeTypeMenu(el, ty));
+      // 右上：向上合併、刪除
       const tr = makeToolGroup('sec-tr', fs);
-      if (secIndex > 0) toolButton(tr, '↑', '上移', '', () => moveSection(secIndex, secIndex - 1));
       if (secIndex > 0) toolButton(tr, '⤒', '與上一段合併', '', () => mergeSectionUp(secIndex));
       toolButton(tr, '－', '刪除這一段', 'sec-del', () => deleteSection(secIndex));
       el.appendChild(tr);
-      // 下方：新增段落、下移
-      const bc = makeToolGroup('sec-bc', fs);
-      toolButton(bc, '＋ 新增段落', '在下方新增段落', 'sec-add', () => insertSectionAfter(secIndex));
-      el.appendChild(bc);
+      // 左下：下移
       if (secIndex < last) {
-        const br = makeToolGroup('sec-br', fs);
-        toolButton(br, '↓', '下移', '', () => moveSection(secIndex, secIndex + 1));
-        el.appendChild(br);
+        const bl = makeToolGroup('sec-bl', fs);
+        toolButton(bl, '↓', '下移', '', () => moveSection(secIndex, secIndex + 1));
+        el.appendChild(bl);
       }
+      // 右下：向下合併、在下方新增段落
+      const br = makeToolGroup('sec-br', fs);
+      if (secIndex < last) toolButton(br, '⤓', '與下一段合併', '', () => mergeSectionUp(secIndex + 1));
+      toolButton(br, '＋', '在下方新增段落', '', () => insertSectionAfter(secIndex));
+      el.appendChild(br);
       // 拖放目標
       el.addEventListener('dragover', e => {
         if (dragSection === null) return;
@@ -1228,6 +1241,17 @@
         dragSection = null; clearDropMarks();
         moveSection(from, to);
       });
+    }
+    // 把 ▾ 放在段落標題文字的右邊（白紙預覽有縮放，用實際尺寸換算）
+    function placeTypeMenu(el, ty) {
+      const lab = el.querySelector(':scope > .lyrics-label');
+      if (!lab) { ty.style.display = 'none'; return; }
+      const r = document.createRange(); r.selectNodeContents(lab);
+      const tr = r.getBoundingClientRect(), er = el.getBoundingClientRect();
+      const scale = er.width / (el.offsetWidth || er.width) || 1;
+      ty.style.display = '';
+      ty.style.left = ((tr.right - er.left) / scale + 6) + 'px';
+      ty.style.top = ((tr.top - er.top) / scale + (tr.height / scale - ty.offsetHeight) / 2) + 'px';
     }
     let dragSection = null;
     function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after')); }
