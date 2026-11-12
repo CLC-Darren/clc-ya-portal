@@ -1781,7 +1781,13 @@
       // 每頁最上面的段首：空白不佔高度、標籤不留上邊距
       pages.forEach(p=>{
         const first=innerOf(p).firstElementChild;
-        if(!first || first.classList.contains('lyrics-title')) return; // 歌名下面照常保留空行
+        if(first && first.classList.contains('lyrics-title')){
+          // 歌名下面的空行：一般段落空行的一半
+          const g=first.nextElementSibling;
+          if(g && g.classList.contains('lyr-gap')) g.style.height=(fs*lh*0.25)+'pt';
+          return;
+        }
+        if(!first) return;
         if(first.classList.contains('lyr-gap')) first.style.height='0';
         else if(first.classList.contains('lyr-label')) first.style.marginTop='0';
       });
