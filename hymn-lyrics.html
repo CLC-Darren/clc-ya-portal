@@ -171,8 +171,19 @@
     /* 空白段落：網站主色（藍綠）淡底＋虛線框＋小字「請新增歌詞」，填入歌詞後自動消失 */
     :root { --empty-bg: rgba(127, 214, 223, 0.16); --empty-border: #7fd6df; --empty-text: #007E8A; }
     .lyrics-section.sec-empty { background: var(--empty-bg); outline: 1.5px dashed var(--empty-border); outline-offset: 2px; }
-    .lyrics-section.sec-empty .lyrics-block:empty::before { content: '＋ 請新增歌詞'; display: inline-block; font-size: 0.42em; line-height: 2.98; font-weight: 600; letter-spacing: 0.08em; color: var(--empty-text); opacity: 0.8; }
+    .lyrics-section.sec-empty .lyrics-block:empty::before { content: '＋ 請新增歌詞'; display: inline-block; font-size: 0.42em; line-height: calc(var(--lh, 1.25) / 0.42); font-weight: 600; letter-spacing: 0.08em; color: var(--empty-text); opacity: 0.8; }
     @media (hover: none) { .lyrics-section.has-tools > .sec-tools { opacity: 1; pointer-events: auto; } }
+
+    /* ⓘ 說明：平常收起，滑過或點一下（手機）才顯示 */
+    .hint { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; border-radius: 999px;
+      border: 1px solid currentColor; font: 700 10px/1 system-ui, sans-serif; color: #94a3b8; cursor: help; vertical-align: middle; background: transparent; padding: 0; }
+    .hint:hover, .hint:focus { color: #007E8A; outline: none; }
+    .hint::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 60;
+      width: max-content; max-width: 240px; white-space: normal; text-align: left; padding: 8px 10px; border-radius: 10px;
+      background: #1e293b; color: #f8fafc; font: 500 11px/1.5 system-ui, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.25);
+      opacity: 0; pointer-events: none; transition: opacity .15s; }
+    .hint:hover::after, .hint:focus::after { opacity: 1; }
+    .hint.tip-left::after { left: auto; right: -6px; transform: none; }
 
     /* 可直接在畫面上點選編輯文字 */
     .editable-focus {
@@ -435,7 +446,7 @@
 <div id="layoutSettingsCard" class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-4">
         
         <div>
-          <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">版面規格選擇 (排版全部置中)</h3>
+          <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center">版面規格<button type="button" class="hint" aria-label="說明" data-tip="排版全部置中。A4 直向：便攜單張（預設 38pt）；A3 直向：小組大字（56pt）；A3 多拼：A3 橫向、不限張數（86pt）。三種紙張的段落、字級與行距各自保留。">i</button></h3>
           <!-- 3 種版面規格：A4 直向、A3 直向、A3 橫向多拼（沿用 A2 內部代碼） -->
           <div class="grid grid-cols-3 gap-2 text-xs">
             <button id="btnModeA4" onclick="setLayoutFormat('A4')" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#11131B] text-slate-700 dark:text-slate-300 font-bold flex flex-col items-center justify-center hover:border-[#007E8A] transition">
@@ -455,29 +466,36 @@
 
         <label class="flex items-start gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
           <input id="keepSectionTogether" type="checkbox" checked onchange="setKeepSectionsTogether(this.checked)" class="mt-0.5 accent-[#007E8A] shrink-0">
-          <span>段落盡量維持在同一頁 <span class="font-normal text-slate-500">（預設；段落過長仍會自動跨頁）</span></span>
+          <span class="flex items-center">段落盡量維持在同一頁<button type="button" class="hint" aria-label="說明" data-tip="預設勾選。整段放不下時會整段移到下一頁；段落本身超過一頁才會跨頁。取消勾選則從目前頁剩下的空間直接接著排。">i</button></span>
         </label>
 
         <!-- 管理員：把 A4 / A3 / A3 多拼目前的段落與字級存成這首歌的預設 -->
         <div id="layoutSaveBox" class="hidden space-y-1 rounded-xl border border-sky-300/40 bg-sky-500/5 p-2.5">
-          <button id="btnSaveLayout" type="button" onclick="saveLayoutDefault()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-bold text-xs">🔒 存為預設排版（A4／A3／A3多拼）</button>
-          <p id="layoutSaveStatus" class="text-[11px] text-slate-500 dark:text-slate-400">三種紙張的段落與字級各自保留，一次全部儲存。</p>
+          <div class="flex items-center gap-1">
+            <button id="btnSaveLayout" type="button" onclick="saveLayoutDefault()" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-bold text-xs">🔒 存為預設排版（A4／A3／A3多拼）</button>
+            <button type="button" class="hint tip-left" aria-label="說明" data-tip="把 A4、A3、A3 多拼三種紙張目前的段落、字級、行距一次存成這首歌的預設；之後所有人搜尋這首歌都會套用。">i</button>
+          </div>
+          <p id="layoutSaveStatus" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
         </div>
 
         <!-- 詩歌文字微調 -->
         <div class="space-y-3 pt-2 border-t border-slate-100 dark:border-white/5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-700 dark:text-slate-300">直接在下方白色紙張修改歌詞</span>
-            
-          </div>
-
           <!-- 字體大小手動調整 -->
           <div>
             <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
-              <span>歌詞字體大小 (版面已自動填滿)</span>
+              <span class="flex items-center">歌詞字體大小<button type="button" class="hint" aria-label="說明" data-tip="設定這張紙的最大字級；版面會自動縮放填滿紙張，字太大放不下時會自動換頁。">i</button></span>
               <span id="fontSizeDisplay">56 pt</span>
             </div>
             <input type="range" id="fontSizeSlider" min="20" max="100" value="56" oninput="adjustFontSize(this.value)" class="w-full accent-[#007E8A]">
+          </div>
+
+          <!-- 行距：三種紙張各自保留，存為預設排版時一起儲存 -->
+          <div>
+            <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
+              <span class="flex items-center">歌詞行距<button type="button" class="hint" aria-label="說明" data-tip="每行歌詞的上下間距（預設 1.25 倍）。三種紙張各自保留，存為預設排版時會一起儲存。">i</button></span>
+              <span id="lineHeightDisplay">1.25 倍</span>
+            </div>
+            <input type="range" id="lineHeightSlider" min="1" max="2" step="0.05" value="1.25" oninput="adjustLineHeight(this.value)" class="w-full accent-[#007E8A]">
           </div>
         </div>
 
@@ -500,8 +518,7 @@
 </div>
 <div id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden">
 <div id="pptControls" class="w-full lg:w-[410px] shrink-0 rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 p-4 space-y-4 no-print">
-        <h2 class="font-extrabold text-base">敬拜 PPT 製作｜16:9</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400">以目前選取的歌詞製作投影片；第一頁有彩色歌名，後續僅保留歌詞。一個段落優先一頁，全份字級一致。</p>
+        <h2 class="font-extrabold text-base flex items-center">敬拜 PPT 製作｜16:9<button type="button" class="hint" aria-label="說明" data-tip="以歌單上的歌製作投影片；每首第一頁有彩色歌名，後續只保留歌詞。一個段落優先一頁，全份字級一致。">i</button></h2>
         <fieldset class="space-y-2 text-sm">
           <legend class="font-bold text-xs mb-1">投影片背景</legend>
           <label class="flex gap-2 items-center"><input type="radio" name="pptTheme" value="dark" checked onchange="setPptTheme(this.value)" class="accent-[#007E8A]"> 黑底白字（預設）</label>
@@ -647,6 +664,9 @@
     let keepSectionsTogether = true; // 優先整段同頁；關閉時可從目前頁剩餘空間直接續排
     // A4 / A3 / A2（A3 多拼）各自保留一份段落與字級：切換紙張不會互相影響；搜尋新歌時才重設。
     const DEFAULT_FONT = { A4: 38, A3: 56, A2: 86 };
+    const DEFAULT_LINE_HEIGHT = 1.25;
+    const lineHeights = { A4: DEFAULT_LINE_HEIGHT, A3: DEFAULT_LINE_HEIGHT, A2: DEFAULT_LINE_HEIGHT };
+    const currentLineHeight = () => lineHeights[currentFormat] || DEFAULT_LINE_HEIGHT;
     const LAYOUT_FORMATS = ['A4', 'A3', 'A2'];
     const cloneSections = secs => (secs || []).map(sec => ({ label: sec.label, lines: sec.lines.slice() }));
     function ensureFormatCopies(song) {
@@ -658,6 +678,7 @@
     }
     function resetLayoutDefaults() {
       currentFontSizeA4 = DEFAULT_FONT.A4; currentFontSizeA3 = DEFAULT_FONT.A3; currentFontSizeA2 = DEFAULT_FONT.A2;
+      for (const f of LAYOUT_FORMATS) lineHeights[f] = DEFAULT_LINE_HEIGHT;
       keepSectionsTogether = true;
       syncLayoutControls();
     }
@@ -668,6 +689,7 @@
       if (display) display.innerText = `${v} pt`;
       const keep = document.getElementById('keepSectionTogether');
       if (keep) keep.checked = keepSectionsTogether;
+      syncLineHeightControl();
     }
     // 歌詞內容雜湊：預設排版存檔時記下，之後歌詞被改過就不套用舊段落（字級仍套用）。
     function lyricsBasis(text) {
@@ -1059,7 +1081,7 @@
       resetLayoutDefaults();
       resetPaperHistory();
       rememberInitialLayout(currentSong);
-      setLayoutSaveStatus('三種紙張的段落與字級各自保留，一次全部儲存。');
+      setLayoutSaveStatus('');
       syncSongBadge();
       renderSetlist();
     }
@@ -1549,7 +1571,8 @@
       const section=currentSong.sections[sectionIndex];
       const el=document.createElement('div');
       el.className='editable-focus lyrics-line lyrics-block';
-      el.style.fontSize=fontPt+'pt';el.style.lineHeight='1.25';
+      const lh=currentLineHeight();
+      el.style.fontSize=fontPt+'pt';el.style.lineHeight=String(lh);el.style.setProperty('--lh',String(lh));
       el.style.fontWeight='800';el.style.textAlign='center';
       el.style.whiteSpace='pre-wrap';el.style.overflowWrap='anywhere';
       el.style.wordBreak='break-word';el.style.marginBottom='4px';
@@ -1809,11 +1832,22 @@
 
       slider.value = currentVal;
       display.innerText = `${currentVal} pt`;
+      syncLineHeightControl();
 
       renderPreview();
       autoFitPreview();
     }
 
+    function syncLineHeightControl() {
+      const v = currentLineHeight(), sl = document.getElementById('lineHeightSlider'), d = document.getElementById('lineHeightDisplay');
+      if (sl) sl.value = v;
+      if (d) d.innerText = `${Number(v).toFixed(2)} 倍`;
+    }
+    function adjustLineHeight(val) {
+      lineHeights[currentFormat] = Math.max(1, Math.min(2, Number(val) || DEFAULT_LINE_HEIGHT));
+      syncLineHeightControl();
+      renderPreview();
+    }
     function adjustFontSize(val) {
       if (currentFormat === 'A4') currentFontSizeA4 = Number(val);
       else if (currentFormat === 'A3') currentFontSizeA3 = Number(val);
@@ -2362,6 +2396,7 @@
         if (Number(f.A4?.fontSize) >= 20) currentFontSizeA4 = Number(f.A4.fontSize);
         if (Number(f.A3?.fontSize) >= 20) currentFontSizeA3 = Number(f.A3.fontSize);
         if (Number(f.A2?.fontSize) >= 20) currentFontSizeA2 = Number(f.A2.fontSize);
+        for (const k of LAYOUT_FORMATS) { const lh = Number(f[k]?.lineHeight); if (lh >= 1 && lh <= 2) lineHeights[k] = lh; }
         if (typeof d.keepTogether === 'boolean') keepSectionsTogether = d.keepTogether;
         syncLayoutControls();
         rememberInitialLayout(song);
@@ -2391,13 +2426,13 @@
       if (!song._id) { setLayoutSaveStatus('只有從教會歌詞庫載入的歌曲可以存預設排版。', true); return; }
       if (isPaperEditorActive()) document.activeElement.blur();
       ensureFormatCopies(song);
-      if (!confirm(`將《${song.title}》目前的 A4、A3、A3 多拼三種排版（段落與字級）存為預設？\n之後所有人搜尋這首歌都會看到這個排版。`)) return;
+      if (!confirm(`將《${song.title}》目前的 A4、A3、A3 多拼三種排版（段落、字級與行距）存為預設？\n之後所有人搜尋這首歌都會看到這個排版。`)) return;
       const btn = document.getElementById('btnSaveLayout');
       btn.disabled = true; setLayoutSaveStatus('⏳ 儲存中…');
       try {
         const size = { A4: currentFontSizeA4, A3: currentFontSizeA3, A2: currentFontSizeA2 };
         const formats = {};
-        for (const k of LAYOUT_FORMATS) formats[k] = { fontSize: Number(size[k]), sections: cloneSections(song.byFormat[k]) };
+        for (const k of LAYOUT_FORMATS) formats[k] = { fontSize: Number(size[k]), lineHeight: Number(lineHeights[k]) || DEFAULT_LINE_HEIGHT, sections: cloneSections(song.byFormat[k]) };
         await window.db.collection('hymn_layouts').doc(song._id).set({
           title: String(song.title || '').slice(0, 120), formats, keepTogether: !!keepSectionsTogether, basis: song._basis || '',
           updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: window.auth.currentUser.email
