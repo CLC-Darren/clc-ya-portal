@@ -2061,7 +2061,7 @@
       printArea.style.margin = '0 auto';
       canvas.appendChild(printArea);
       const pages = [];
-      const titleFs = fs; // 歌名和歌詞同樣大小
+      const titleFs = Math.max(2, Math.round(fs * 1.15 / 2) * 2); // 歌名約為歌詞的 1.15 倍，取最接近的雙數
       const labelFs = Math.round(fs * (currentFormat === 'A4' ? 0.73 : currentFormat === 'A3' ? 0.71 : 0.70));
       const makePage = () => {
         const page = document.createElement('div');
