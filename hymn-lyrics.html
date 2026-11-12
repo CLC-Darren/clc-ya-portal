@@ -482,8 +482,8 @@
           <!-- 字體大小手動調整 -->
           <div>
             <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
-              <span class="flex items-center">歌詞字體大小<button type="button" class="hint" aria-label="說明" data-tip="設定這張紙的最大字級；版面會自動縮放填滿紙張，字太大放不下時會自動換頁。">i</button></span>
-              <span id="fontSizeDisplay">56 pt</span>
+              <span>歌詞字體大小</span>
+              <span class="flex items-center"><span id="fontSizeDisplay">56 pt</span><button type="button" class="hint tip-left" aria-label="說明" data-tip="設定這張紙的最大字級；版面會自動縮放填滿紙張，字太大放不下時會自動換頁。">i</button></span>
             </div>
             <input type="range" id="fontSizeSlider" min="20" max="100" value="56" oninput="adjustFontSize(this.value)" class="w-full accent-[#007E8A]">
           </div>
@@ -491,8 +491,8 @@
           <!-- 行距：三種紙張各自保留，存為預設排版時一起儲存 -->
           <div>
             <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
-              <span class="flex items-center">歌詞行距<button type="button" class="hint" aria-label="說明" data-tip="每行歌詞的上下間距（預設 1.25 倍）。三種紙張各自保留，存為預設排版時會一起儲存。">i</button></span>
-              <span id="lineHeightDisplay">1.25 倍</span>
+              <span>歌詞行距</span>
+              <span class="flex items-center"><span id="lineHeightDisplay">1.25 倍</span><button type="button" class="hint tip-left" aria-label="說明" data-tip="每行歌詞的上下間距（預設 1.25 倍）。三種紙張各自保留，存為預設排版時會一起儲存。">i</button></span>
             </div>
             <input type="range" id="lineHeightSlider" min="1" max="2" step="0.05" value="1.25" oninput="adjustLineHeight(this.value)" class="w-full accent-[#007E8A]">
           </div>
@@ -544,12 +544,10 @@
         </div>
         <div class="space-y-2 border-t border-slate-200 dark:border-white/10 pt-3">
           <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="pptAutoFont" checked onchange="togglePptFontAuto()" class="accent-[#007E8A]"> 依歌詞行寬自動放大（預設）</label>
-          <div class="flex items-center justify-between text-xs"><span>整份 PPT 統一字級</span><b id="pptFontLabel">自動計算</b></div>
+          <div class="flex items-center justify-between text-xs"><span>整份 PPT 統一字級</span><span class="flex items-center"><b id="pptFontLabel">自動計算</b><button type="button" class="hint tip-left" aria-label="說明" data-tip="手動拉動後全部投影片同步調整；過長段落會拆頁，不會單獨縮小一頁。">i</button></span></div>
           <input type="range" id="pptFontRange" class="w-full accent-[#007E8A]" min="30" max="80" step="1" value="52" oninput="setPptFont(this.value)" />
-          <p class="text-[11px] text-slate-500">手動拉動後全部投影片同步調整；過長段落會拆頁，不會單獨縮小一頁。</p>
-          <label class="flex items-center justify-between text-xs font-bold pt-2" for="pptLineSpacing">歌詞行距 <span id="pptLineSpacingLabel">1.15 倍</span></label>
+          <div class="flex items-center justify-between text-xs font-bold pt-2"><label for="pptLineSpacing">歌詞行距</label><span class="flex items-center"><span id="pptLineSpacingLabel">1.15 倍</span><button type="button" class="hint tip-left" aria-label="說明" data-tip="加大行距時自動重新分頁；所有投影片維持同一字級。">i</button></span></div>
           <input id="pptLineSpacing" type="range" class="w-full accent-[#007E8A]" min="0.9" max="2.2" step="0.05" value="1.15" oninput="setPptLineSpacing(this.value)" />
-          <p class="text-[11px] text-slate-500">加大行距時自動重新分頁；所有投影片維持同一字級。</p>
         </div>
         <div class="border-t border-slate-200 dark:border-white/10 pt-3 space-y-2">
           <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTextColor">歌詞文字顏色</label><input id="pptTextColor" type="color" value="#ffffff" onchange="setPptColor('text',this.value)" /></div>
@@ -1087,6 +1085,8 @@
 
     function showStatus(msg, type) {
       const el = document.getElementById('fetchStatus');
+      // 成功訊息只給管理員看；一般使用者只看到警告／錯誤。
+      if (type === 'emerald' && !(window.isAdmin && window.auth?.currentUser)) { el.classList.add('hidden'); return; }
       el.classList.remove('hidden');
       el.className = `text-xs rounded-xl p-2.5 border ${
         type === 'emerald' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' :
