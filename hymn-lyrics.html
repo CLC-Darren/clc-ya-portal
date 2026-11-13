@@ -136,6 +136,9 @@
       overflow: hidden;
     }
 
+    @media screen and (max-width: 1023px), screen and (hover: none) and (pointer: coarse) {
+      #previewZoomControls { display: none !important; }
+    }
     /* 螢幕預覽縮放 */
     @media screen {
       .preview-scaler {
@@ -621,7 +624,7 @@
           <button type="button" onclick="resetPaperToDefault()" title="回到剛載入時（或管理員存的預設排版）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">⟲ 回復預設值</button>
           <button type="button" id="btnToggleLabels" onclick="toggleSectionLabels()" aria-pressed="false" title="隱藏時，段落標籤變成半行高的空白（列印也一樣）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">🏷️ 隱藏標籤</button>
         </div>
-        <div class="hidden md:flex items-center space-x-2 text-xs shrink-0 ml-2">
+        <div id="previewZoomControls" class="hidden md:flex items-center space-x-2 text-xs shrink-0 ml-2">
           <span>縮放:</span>
           <select id="previewScaleSelect" onchange="changePreviewScale(this.value)" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1 font-bold">
             <option value="auto">適應寬度</option>
