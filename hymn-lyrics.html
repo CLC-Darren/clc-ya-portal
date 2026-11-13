@@ -2,7 +2,7 @@
 <html lang="zh-TW" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>CLC YA | 詩歌歌詞下載</title>
 
   <!-- PWA 與 Favicon 設定 (與 index 完全一致) -->
@@ -621,7 +621,7 @@
           <button type="button" onclick="resetPaperToDefault()" title="回到剛載入時（或管理員存的預設排版）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">⟲ 回復預設值</button>
           <button type="button" id="btnToggleLabels" onclick="toggleSectionLabels()" aria-pressed="false" title="隱藏時，段落標籤變成半行高的空白（列印也一樣）" class="h-8 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] font-bold px-3">🏷️ 隱藏標籤</button>
         </div>
-        <div class="flex items-center space-x-2 text-xs shrink-0 ml-2">
+        <div class="hidden md:flex items-center space-x-2 text-xs shrink-0 ml-2">
           <span>縮放:</span>
           <select id="previewScaleSelect" onchange="changePreviewScale(this.value)" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1 font-bold">
             <option value="auto">適應寬度</option>
