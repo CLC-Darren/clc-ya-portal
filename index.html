@@ -108,8 +108,8 @@
       </div>
 
       <!-- 核心功能區：圖示清單存在 Firestore system_config/home_apps（js/home-apps.js）。
-           Admin 長按進入編輯模式：可拖曳排序、「−」移除、「＋」新增、點圖示修改。 -->
-      <nav id="homeApps" data-site="ya" aria-label="功能選單" class="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full max-w-[300px] sm:max-w-[700px] mx-auto"></nav>
+           Superuser 長按進入編輯（晃動）：拖到空格或互換位置、「−」移除、「＋」新增、點圖示修改；最少 6 格。 -->
+      <nav id="homeApps" data-site="ya" aria-label="功能選單" class="pt-2 grid grid-cols-2 sm:grid-cols-6 gap-3 sm:gap-4 w-full max-w-[300px] sm:max-w-[760px] mx-auto"></nav>
 
       <div class="pt-3 flex items-center justify-center space-x-6 text-xs text-slate-500 dark:text-[#8A92A6]">
         <span>• 彼此關懷</span>
@@ -127,7 +127,7 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261115-guest"></script>
+  <script src="header.js?v=20261115-menu"></script>
   <script defer src="js/home-appearance.js?v=20261109-github-auto-upload"></script>
   <script>
     // 首頁圖示預設值（Firestore 尚未存過時使用）
@@ -140,8 +140,8 @@
       { id: 'hymns', name: '詩歌歌詞下載', icon: '🎵', url: 'hymn-lyrics.html' }
     ];
   </script>
-  <script src="js/reorder.js?v=20261115"></script>
-  <script src="js/home-apps.js?v=20261115"></script>
+  <script src="js/clc-slot-grid.js?v=20261115b"></script>
+  <script src="js/home-apps.js?v=20261115b"></script>
 
   <script>
     const pwaDisplayMode = window.matchMedia('(display-mode: standalone)');
