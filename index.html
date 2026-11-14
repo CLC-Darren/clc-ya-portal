@@ -107,50 +107,9 @@
         </p>
       </div>
 
-      <!-- 核心功能區：四個正方形圓角卡片（手機 2x2；電腦版 4 個一排，最右為虛線預留位置） -->
-      <div class="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full max-w-[300px] sm:max-w-[700px] mx-auto">
-        
-        <!-- 按鈕 1：週六小組場地 (正方形圓角) -->
-        <div class="relative w-full aspect-square">
-          <button id="venueMenuBtn" onclick="document.getElementById('venueDropdown').classList.toggle('hidden')" class="w-full h-full flex flex-col items-center justify-center p-3 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
-            <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">📅</span>
-            <span class="text-sm lg:text-base font-extrabold tracking-tight flex items-center whitespace-nowrap">
-              週六小組場地
-              <svg class="w-3.5 h-3.5 ml-1 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-              </svg>
-            </span>
-          </button>
-          
-          <!-- 下拉選單 -->
-          <div id="venueDropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl shadow-2xl z-50 overflow-hidden text-left">
-            <a href="signup.html" class="block px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition border-b border-slate-100 dark:border-white/5 flex items-center">
-              <span class="mr-2">📝</span><span>場地登記</span>
-            </a>
-            <a href="venue.html" class="block px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition flex items-center">
-              <span class="mr-2">🔍</span><span>查看場地</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- 按鈕 2：小組人數登記 (正方形圓角) -->
-        <a href="form_embed.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
-          <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">📝</span>
-          <span class="text-sm lg:text-base font-extrabold tracking-tight whitespace-nowrap">小組人數登記</span>
-        </a>
-
-        <!-- 按鈕 3：詩歌歌詞下載 (正方形圓角) -->
-        <a href="hymn-lyrics.html" class="w-full aspect-square flex flex-col items-center justify-center p-3 rounded-3xl bg-[#007E8A] hover:bg-[#006C77] text-white shadow-lg shadow-[#007E8A]/20 transition-all duration-300 active:scale-95 group">
-          <span class="text-3xl sm:text-4xl mb-2 sm:mb-3 transform group-hover:scale-110 transition">🎵</span>
-          <span class="text-sm lg:text-base font-extrabold tracking-tight whitespace-nowrap">詩歌歌詞下載</span>
-        </a>
-
-        <!-- 按鈕 4：虛線正方形圓角 + 號 (預留位置) -->
-        <div class="w-full aspect-square flex flex-col items-center justify-center p-3 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#007E8A] dark:hover:border-teal-500/50 bg-slate-50/50 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 hover:text-[#007E8A] dark:hover:text-teal-400 transition-all duration-300 cursor-default select-none">
-          <span class="text-4xl sm:text-5xl font-light leading-none">+</span>
-        </div>
-
-      </div>
+      <!-- 核心功能區：圖示清單存在 Firestore system_config/home_apps（js/home-apps.js）。
+           Admin 長按進入編輯模式：可拖曳排序、「−」移除、「＋」新增、點圖示修改。 -->
+      <nav id="homeApps" data-site="ya" aria-label="功能選單" class="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full max-w-[300px] sm:max-w-[700px] mx-auto"></nav>
 
       <div class="pt-3 flex items-center justify-center space-x-6 text-xs text-slate-500 dark:text-[#8A92A6]">
         <span>• 彼此關懷</span>
@@ -168,18 +127,23 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261112-fonts"></script>
+  <script src="header.js?v=20261115-guest"></script>
   <script defer src="js/home-appearance.js?v=20261109-github-auto-upload"></script>
+  <script>
+    // 首頁圖示預設值（Firestore 尚未存過時使用）
+    window.CLC_HOME_APPS_DEFAULT = [
+      { id: 'venue', name: '週六小組場地', icon: '📅', url: '', menu: [
+        { name: '場地登記', url: 'signup.html', icon: '📝' },
+        { name: '查看場地', url: 'venue.html', icon: '🔍' }
+      ] },
+      { id: 'headcount', name: '小組人數登記', icon: '📝', url: 'form_embed.html' },
+      { id: 'hymns', name: '詩歌歌詞下載', icon: '🎵', url: 'hymn-lyrics.html' }
+    ];
+  </script>
+  <script src="js/reorder.js?v=20261115"></script>
+  <script src="js/home-apps.js?v=20261115"></script>
 
   <script>
-    document.addEventListener('click', function(e) {
-      const btn = document.getElementById('venueMenuBtn');
-      const dropdown = document.getElementById('venueDropdown');
-      if (btn && dropdown && !btn.contains(e.target) && !dropdown.contains(e.target)) {
-        dropdown.classList.add('hidden');
-      }
-    });
-
     const pwaDisplayMode = window.matchMedia('(display-mode: standalone)');
     let deferredPrompt = null;
     let pwaInstalledInSession = false;
