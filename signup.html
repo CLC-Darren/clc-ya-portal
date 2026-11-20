@@ -124,12 +124,13 @@
         ⏳
       </div>
       <div class="space-y-1">
-        <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">目前非小組登記時間</h2>
+        <h2 id="lockedNoticeTitle" class="text-lg font-extrabold text-slate-900 dark:text-white">目前非小組登記時間</h2>
         <p id="lockedNoticeDesc" class="text-xs sm:text-sm text-slate-500 dark:text-brand-muted leading-relaxed max-w-md mx-auto">
           系統固定於<strong>每月 20 號至當月底</strong>開放填報下月份場地。<br>
           非登記期間小組未填報將自動依「官方常態預設」排入。
         </p>
       </div>
+      <a id="signupScheduleRefresh" href="" class="hidden inline-block font-bold text-teal-600 dark:text-teal-300">重新整理登記頁</a>
       <div class="pt-2">
         <button onclick="window.triggerAdminLogin && window.triggerAdminLogin()" class="px-5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-xs font-bold transition">
           🔐 管理員登入以強制解鎖填寫
@@ -240,11 +241,10 @@
   </footer>
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261120-standalone-links"></script>
+  <script src="header.js?v=20261120-schedule"></script>
 
   <script>
     let currentAdminEmail = "";
-    let configStartDay = 20;
 
     const DEFAULT_GUIDELINES_TEXT = `1. 廁所清潔
 請不要拖到最後才打掃。負責倒垃圾的小組，需等廁所垃圾清出後才能一併拿去倒，因此請負責清潔廁所的小組務必準時清潔打掃，切勿耽誤到其他小組的清運時間。另外，廁所垃圾桶請靠牆角擺好，垃圾袋塞妥入縫、切勿外露露出一大截。
@@ -315,22 +315,7 @@
       "佳翰小組": { time: "週六晚上 (20:00~22:00)", loc: "文化路副堂", venue: "會議室", slot: "night" }
     };
 
-    // 日期由臺北本機時間逐月產生，不再固定在 2026/11。
-    const todayForSignup = new Date();
-    const signupMonthDate = new Date(todayForSignup.getFullYear(),todayForSignup.getMonth() + (todayForSignup.getDate() >= 20 ? 1 : 0),1);
-    let targetMonth = `${signupMonthDate.getFullYear()}-${String(signupMonthDate.getMonth()+1).padStart(2,'0')}`;
-    function buildSaturdayWeeks(monthKey) {
-      const [year,month] = monthKey.split('-').map(Number);
-      const weeks=[];
-      for(let day=1; day<=new Date(year,month,0).getDate(); day++) {
-        if(new Date(year,month-1,day).getDay()===6) {
-          const date=`${String(month).padStart(2,'0')}/${String(day).padStart(2,'0')}`;
-          weeks.push({date,title:`${month}/${String(day).padStart(2,'0')}(六)`});
-        }
-      }
-      return weeks;
-    }
-    const MONTH_WEEKS_MAP = {[targetMonth]:buildSaturdayWeeks(targetMonth)};
+    let targetMonth = window.clcRegistration().targetMonth;
     function groupHasPreset(fullGroupId) {
       const short = String(fullGroupId).split('-').pop();
       const registered = (window.liveSignupRegistry || []).find(g=>g.fullName===fullGroupId || g.shortName===short);
@@ -432,25 +417,21 @@
 
 
     // 監聽全域登記日期變更
-    window.addEventListener('clc-config-changed', (e) => {
-      configStartDay = e.detail.startDay;
-      const desc = document.getElementById('lockedNoticeDesc');
-      if (desc) {
-        desc.innerHTML = `系統固定於<strong>每月 ${configStartDay} 號至當月底</strong>開放登記；20 日前登記當月，20 日起登記次月。<br>非登記期間小組未填報將自動依「官方常態預設」排入。`;
-      }
-      checkRegistrationTimeWindow();
-    });
+    window.addEventListener('clc-config-changed', checkRegistrationTimeWindow);
 
     function checkRegistrationTimeWindow() {
-      const now = new Date();
-      const day = now.getDate();
-      const isOpen = (day >= configStartDay);
+      const {start, end, isOpen, targetMonth: scheduledMonth} = window.clcRegistration();
+      const desc = document.getElementById('lockedNoticeDesc');
+      desc.textContent = `${window.clcDateLabel(start)} 至 ${window.clcDateLabel(end)} 開放登記。未填報的小組將依官方常態預設排入。`;
+      const needsRefresh = scheduledMonth !== targetMonth;
+      document.getElementById('signupScheduleRefresh').classList.toggle('hidden', !needsRefresh);
+      document.getElementById('lockedNoticeTitle').textContent = needsRefresh ? '登記月份已更新' : '目前非小組登記時間';
 
       const lockedCard = document.getElementById('lockedNoticeCard');
       const guidelinesCard = document.getElementById('guidelinesNoticeCard');
       const formCard = document.getElementById('bookingFormCard');
 
-      if (!isOpen && !isAdmin) {
+      if (needsRefresh || (!isOpen && !isAdmin)) {
         lockedCard.classList.remove('hidden');
         guidelinesCard.classList.add('hidden');
         formCard.classList.add('hidden');
@@ -574,7 +555,7 @@
     function renderBookingWeeks() {
       const container = document.getElementById('dynamicWeeksContainer');
       container.innerHTML = "";
-      const weeks = MONTH_WEEKS_MAP[targetMonth] || [];
+      const weeks = window.clcSaturdayWeeks(targetMonth);
 
       const onlyRequest = !!document.getElementById('groupSelect').value && !groupHasPreset(document.getElementById('groupSelect').value);
       weeks.forEach(w => {
@@ -660,7 +641,7 @@
 
       renderBookingWeeks(); // 切換小組時清除上一小組的週次與申請欄位
       if (needsVenueRequest) {
-        (MONTH_WEEKS_MAP[targetMonth] || []).forEach(w=>{
+        (window.clcSaturdayWeeks(targetMonth)).forEach(w=>{
           const el=document.getElementById(`status_${w.date.replace('/','')}`);
           if(el) el.value='申請調動';
         });
@@ -668,7 +649,7 @@
       window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
         if (doc.exists) {
           const data = doc.data();
-          const weeks = MONTH_WEEKS_MAP[targetMonth] || [];
+          const weeks = window.clcSaturdayWeeks(targetMonth);
           if (data.weeks) {
             weeks.forEach(w => {
               const key = w.date.replace('/', '');
@@ -707,6 +688,11 @@
     }
 
     async function submitBooking() {
+      const schedule = window.clcRegistration();
+      if (schedule.targetMonth !== targetMonth || (!schedule.isOpen && !isAdmin)) {
+        checkRegistrationTimeWindow();
+        return;
+      }
       const fullGroupId = document.getElementById('groupSelect').value;
       if (!fullGroupId) {
         alert("請先選擇您所屬的小組！");
@@ -718,7 +704,7 @@
       const weeksData = {};
       let hasChanges = false;
       let hasPendingReview = false;
-      const weeks = MONTH_WEEKS_MAP[targetMonth] || [];
+      const weeks = window.clcSaturdayWeeks(targetMonth);
 
       for (let i = 0; i < weeks.length; i++) {
         const w = weeks[i];
@@ -799,6 +785,9 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      await window.clcScheduleReady;
+      targetMonth = window.clcRegistration().targetMonth;
+      startSignupPendingBadge();
       initGroupsDropdown();
       await loadSignupGroupRegistry();
       document.getElementById('formMonthTitle').textContent = `${Number(targetMonth.split('-')[1])} 月份小組聚會登記`;

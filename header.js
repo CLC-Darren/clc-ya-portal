@@ -95,7 +95,69 @@ window.currentAdminRole = "";
 window.isSuperuser = false;
 window.isViewer = false;
 window.canViewAdmin = false;
-window.configStartDay = 20;
+let scheduleSettings = {};
+let resolveScheduleReady;
+window.clcScheduleReady = new Promise(resolve => { resolveScheduleReady = resolve; });
+
+window.clcToday = () => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei'}).format(new Date());
+window.clcShiftMonth = (month, offset) => {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 7);
+};
+window.clcDateLabel = date => {
+  const [year, month, day] = date.split('-').map(Number);
+  return window.clcWeekLabel(`${month}/${day}`, String(year));
+};
+
+window.clcSaturdayWeeks = function(monthKey) {
+  const [year, month] = monthKey.split('-').map(Number);
+  const weeks = [];
+  const lastDay = Number(clcEndOfMonth(monthKey).slice(-2));
+  for (let day = 1; day <= lastDay; day++) {
+    if (new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 6) {
+      const date = `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}`;
+      weeks.push({date, title: window.clcWeekLabel(date, monthKey)});
+    }
+  }
+  return weeks;
+};
+
+function registrationDates(month) {
+  const lastDay = Number(clcEndOfMonth(month).slice(-2));
+  const startDay = Number(scheduleSettings.startDay) || 20;
+  return scheduleSettings.registrationDates?.[month] || {
+    start: `${month}-${String(Math.min(startDay, lastDay)).padStart(2, '0')}`,
+    end: `${month}-${lastDay}`
+  };
+}
+
+window.clcRegistration = (today = window.clcToday()) => {
+  const month = today.slice(0, 7);
+  const current = registrationDates(month);
+  const activeMonth = Object.keys({...scheduleSettings.registrationDates, [month]: current})
+    .sort().reverse().find(key => {
+      const {start, end} = registrationDates(key);
+      return start <= today && today <= end;
+    });
+  return {
+    ...(activeMonth ? registrationDates(activeMonth) : current),
+    isOpen: Boolean(activeMonth),
+    targetMonth: activeMonth ? window.clcShiftMonth(activeMonth, 1)
+      : Number(today.slice(-2)) >= 20 ? window.clcShiftMonth(month, 1) : month
+  };
+};
+
+function venueOpenDate(month) {
+  return scheduleSettings.venueOpenDates?.[month] || `${month}-01`;
+}
+
+window.clcVenueMonth = (today = window.clcToday()) => {
+  const month = today.slice(0, 7);
+  const next = window.clcShiftMonth(month, 1);
+  if (today >= venueOpenDate(next)) return next;
+  if (today >= venueOpenDate(month)) return month;
+  return window.clcShiftMonth(month, -1);
+};
 
 // 在獨立 PWA 視窗內避免視窗標題顯示「網頁 title - App name」兩次。
 // 一般瀏覽器分頁仍使用原本的完整標題。
@@ -233,6 +295,10 @@ function renderHeaderComponent() {
       <!-- 右側動作群 -->
       <div class="flex items-center space-x-2 relative">
         
+        ${page === 'index' ? `<a id="clcRegistrationDot" href="signup.html" hidden
+          aria-label="小組登記開放中" title="小組登記開放中" class="p-2">
+          <span class="block w-2.5 h-2.5 rounded-full bg-amber-400 motion-safe:animate-pulse"></span>
+        </a>` : ''}
         <!-- 管理員按鈕 (含登入後皇冠下拉選單) -->
         <div class="relative">
           <button id="adminLoginBtn" onclick="toggleAdminDropdown()" title="管理員登入 / 狀態" class="w-10 h-10 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm transition relative active:scale-95">
@@ -285,13 +351,23 @@ function renderHeaderComponent() {
           </h3>
           <button onclick="closeGlobalSettings()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
         </div>
-        <p class="text-xs text-slate-500 dark:text-brand-muted leading-relaxed">
-          設定每個月允許同工登入填表的時間區間（預設為每月 20 號至當月底）。
-        </p>
-        <div class="flex items-center space-x-3 text-sm font-bold text-slate-800 dark:text-white">
-          <span>每月</span>
-          <input type="number" id="startDayInput" min="1" max="31" class="w-16 bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-1.5 text-center focus:outline-none font-bold">
-          <span>號，至月底開放。</span>
+        <p class="text-sm font-bold">今日 <span id="clcSettingsToday"></span></p>
+        <div class="space-y-2 text-sm">
+          ${[['registrationStart', '登記開放日'], ['registrationEnd', '登記截止日']].map(([id, label]) => `
+            <label class="flex flex-wrap items-center justify-between gap-1">
+              <span>${label}<span id="${id}Label" class="ml-2 text-xs text-slate-500 dark:text-slate-300"></span></span>
+              <input type="date" id="${id}" oninput="updateScheduleLabels()" class="rounded-lg border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#161924] px-2 py-1">
+            </label>
+          `).join('')}
+          <label class="flex items-center justify-between gap-2">
+            <span>場地總表月份</span>
+            <select id="venueSettingsMonth" onchange="updateVenueSettingsDate()" class="rounded-lg border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#161924] px-2 py-1"></select>
+          </label>
+          <label class="flex flex-wrap items-center justify-between gap-1">
+            <span>場地查閱換月日<span id="venueOpenLabel" class="ml-2 text-xs text-slate-500 dark:text-slate-300"></span></span>
+            <input type="date" id="venueOpen" oninput="updateScheduleLabels()" class="rounded-lg border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#161924] px-2 py-1">
+          </label>
+          <p class="text-xs text-slate-500 dark:text-slate-300">每月預設 1 日換月。</p>
         </div>
         <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
           <button onclick="closeGlobalSettings()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
@@ -582,54 +658,111 @@ document.addEventListener('click', function(e) {
 });
 
 
-function openGlobalSettings() {
-  const dropdown = document.getElementById('adminDropdown');
-  if (dropdown) dropdown.classList.add('hidden');
-  const input = document.getElementById('startDayInput');
-  if (input) input.value = window.configStartDay;
-  const modal = document.getElementById('globalSettingsModal');
-  if (modal) modal.classList.remove('hidden');
+let editingRegistrationMonth;
+let originalRegistrationDates;
+let originalVenueDate;
+
+function updateVenueSettingsDate() {
+  const month = document.getElementById('venueSettingsMonth').value;
+  const date = document.getElementById('venueOpen');
+  originalVenueDate = venueOpenDate(month);
+  date.value = originalVenueDate;
+  date.min = `${window.clcShiftMonth(month, -1)}-01`;
+  date.max = clcEndOfMonth(month);
+  updateScheduleLabels();
+}
+
+function updateScheduleLabels() {
+  for (const id of ['registrationStart', 'registrationEnd', 'venueOpen']) {
+    const date = document.getElementById(id).value;
+    document.getElementById(`${id}Label`).textContent = date ? window.clcDateLabel(date) : '';
+  }
+}
+
+async function openGlobalSettings() {
+  document.getElementById('adminDropdown')?.classList.add('hidden');
+  await window.clcScheduleReady;
+  if (!window.isAdmin) return;
+  const today = window.clcToday();
+  editingRegistrationMonth = today.slice(0, 7);
+  originalRegistrationDates = registrationDates(editingRegistrationMonth);
+  document.getElementById('clcSettingsToday').textContent = window.clcDateLabel(today);
+  document.getElementById('registrationStart').value = originalRegistrationDates.start;
+  document.getElementById('registrationEnd').value = originalRegistrationDates.end;
+  const nextMonth = window.clcShiftMonth(editingRegistrationMonth, 1);
+  const select = document.getElementById('venueSettingsMonth');
+  select.replaceChildren(...[editingRegistrationMonth, nextMonth].map(month => new Option(month, month)));
+  select.value = window.clcVenueMonth(today) < editingRegistrationMonth ? editingRegistrationMonth : nextMonth;
+  updateVenueSettingsDate();
+  document.getElementById('globalSettingsModal').classList.remove('hidden');
+}
+
+function clcEndOfMonth(month) {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
 }
 
 function closeGlobalSettings() {
-  const modal = document.getElementById('globalSettingsModal');
-  if (modal) modal.classList.add('hidden');
+  document.getElementById('globalSettingsModal')?.classList.add('hidden');
 }
 
 async function saveGlobalSettings() {
-  if (!window.isAdmin) { alert('唯讀權限無法修改設定。'); return; }
-  const input = document.getElementById('startDayInput');
-  const val = parseInt(input.value, 10);
-  if (isNaN(val) || val < 1 || val > 31) {
-    alert("請輸入有效的日期 (1~31)");
+  if (!window.isAdmin) return;
+  const start = document.getElementById('registrationStart').value;
+  const end = document.getElementById('registrationEnd').value;
+  const venueDate = document.getElementById('venueOpen');
+  if (!start || !end || start > end || !venueDate.value || !venueDate.checkValidity()) {
+    alert('請確認登記開放日早於或等於截止日，且場地換月日在有效範圍內。');
     return;
   }
 
+  const updates = {};
+  if (start !== originalRegistrationDates.start || end !== originalRegistrationDates.end) {
+    updates.registrationDates = {[editingRegistrationMonth]: {start, end}};
+  }
+  if (venueDate.value !== originalVenueDate) {
+    const month = document.getElementById('venueSettingsMonth').value;
+    updates.venueOpenDates = {[month]: venueDate.value};
+  }
   try {
-    await window.db.collection("system_config").doc("global_settings").set({
-      startDay: val,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-    
-    window.configStartDay = val;
+    if (Object.keys(updates).length) {
+      await window.db.collection('system_config').doc('global_settings').set({
+        ...updates,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, {merge: true});
+    }
     closeGlobalSettings();
-    alert(`設定成功！未來將於每月 ${val} 號開放登記。`);
-    window.dispatchEvent(new CustomEvent('clc-config-changed', { detail: { startDay: val } }));
   } catch (err) {
-    alert("儲存失敗，請檢查權限與連線。");
+    alert('儲存失敗，請檢查權限與連線。');
   }
 }
 
-async function fetchGlobalSettings() {
-  try {
-    const doc = await window.db.collection("system_config").doc("global_settings").get();
-    if (doc.exists && doc.data().startDay) {
-      window.configStartDay = parseInt(doc.data().startDay, 10);
-      window.dispatchEvent(new CustomEvent('clc-config-changed', { detail: { startDay: window.configStartDay } }));
-    }
-  } catch (e) {
-    console.warn("使用預設開放日期 20 號");
+function applyScheduleSettings() {
+  const dot = document.getElementById('clcRegistrationDot');
+  if (dot) dot.hidden = !window.clcRegistration().isOpen;
+  window.dispatchEvent(new Event('clc-config-changed'));
+}
+
+function fetchGlobalSettings() {
+  window.db.collection('system_config').doc('global_settings').onSnapshot(doc => {
+    scheduleSettings = doc.data() || {};
+    resolveScheduleReady();
+    applyScheduleSettings();
+  }, error => {
+    console.warn('讀取日期設定失敗，沿用目前設定。', error);
+    resolveScheduleReady();
+    applyScheduleSettings();
+  });
+
+  let previousDay = window.clcToday();
+  function refreshScheduleDay() {
+    const today = window.clcToday();
+    if (today === previousDay) return;
+    previousDay = today;
+    applyScheduleSettings();
   }
+  window.addEventListener('focus', refreshScheduleDay);
+  window.setInterval(refreshScheduleDay, 60_000);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -764,16 +897,11 @@ window.openGroupRegistrationStatusModal = async function(targetMonthOverride) {
     document.body.appendChild(modal);
   }
 
-  // 計算預設月份
-  const now = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  const curMonthStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-  const nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  const nextMonthStr = `${nextDate.getFullYear()}-${pad(nextDate.getMonth() + 1)}`;
-  
-  currentStatusMonth = targetMonthOverride || (now.getDate() >= 20 ? nextMonthStr : curMonthStr);
-
-  renderStatusMonthTabs(curMonthStr, nextMonthStr);
+  await window.clcScheduleReady;
+  const curMonthStr = window.clcToday().slice(0, 7);
+  const nextMonthStr = window.clcShiftMonth(curMonthStr, 1);
+  currentStatusMonth = targetMonthOverride || window.clcRegistration().targetMonth;
+  renderStatusMonthTabs(curMonthStr, nextMonthStr, currentStatusMonth);
   // 唯讀檢視者：隱藏核准相關操作
   ['selectAllLabel','batchApproveBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = window.isAdmin ? '' : 'none'; });
   modal.classList.remove('hidden');
@@ -785,13 +913,12 @@ window.closeGroupRegistrationStatusModal = function() {
   if (modal) modal.classList.add('hidden');
 };
 
-function renderStatusMonthTabs(curM, nextM) {
+function renderStatusMonthTabs(...months) {
   const container = document.getElementById('statusMonthTabs');
   if (!container) return;
   container.innerHTML = "";
 
-  const months = [curM, nextM];
-  months.forEach(mStr => {
+  [...new Set(months)].sort().forEach(mStr => {
     const [y, m] = mStr.split('-');
     const isActive = (mStr === currentStatusMonth);
     const btn = document.createElement('button');
@@ -801,7 +928,7 @@ function renderStatusMonthTabs(curM, nextM) {
     btn.innerText = `${parseInt(m, 10)}月名冊`;
     btn.onclick = () => {
       currentStatusMonth = mStr;
-      renderStatusMonthTabs(curM, nextM);
+      renderStatusMonthTabs(...months);
       loadStatusDataForMonth(currentStatusMonth);
     };
     container.appendChild(btn);
@@ -995,13 +1122,7 @@ window.openBookingWeekEditor = function(docId, groupId, card) {
   const record = cachedStatusData.registered.find(x => x.doc.id === docId);
   if (!record) { alert('找不到這筆登記，請重新開啟名冊。'); return; }
   const originalWeeks = record.doc.weeks || {};
-  const [yy, mm] = currentStatusMonth.split('-').map(Number);
-  const dates = [];
-  for (let d = 1; d <= new Date(yy, mm, 0).getDate(); d++) {
-    if (new Date(yy, mm - 1, d).getDay() === 6) {
-      dates.push(`${String(mm).padStart(2, '0')}/${String(d).padStart(2, '0')}`);
-    }
-  }
+  const dates = window.clcSaturdayWeeks(currentStatusMonth).map(week => week.date);
   for (const d of Object.keys(originalWeeks)) {
     if (!dates.includes(d)) dates.push(d);
   }

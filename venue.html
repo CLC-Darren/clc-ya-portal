@@ -127,6 +127,12 @@
     html:not(.dark) .matrix-table td.col-venue { background-color: #FFFFFF; }
     html:not(.dark) .matrix-table th.col-venue { background-color: #F8FAFC; }
 
+    .matrix-table .col-cleaning { display: none; }
+    @media (min-width: 1280px) {
+      .matrix-table .col-cleaning { display: table-cell; width: 24%; text-align: left; }
+      .matrix-table .cleaning-bubble-trigger { display: none; }
+    }
+
     .current-week-header {
       background-color: #007E8A !important;
       color: #FFFFFF !important;
@@ -240,14 +246,14 @@
   <header id="clc-header"></header>
 
   <!-- 核心主內容區 -->
-  <main class="max-w-5xl w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
+  <main class="max-w-5xl lg:max-w-none w-full mx-auto px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-3">
     <!-- 第一層：月份雙月切換 + 時段 + 空間 -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-brand-border/60 pb-3">
       
       <!-- 雙月份切換列 -->
       <div class="flex items-center space-x-2">
         <span class="text-xs md:text-sm font-bold text-slate-500 dark:text-slate-400 shrink-0">月份：</span>
-        <div id="monthSelectorContainer" class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
+        <div id="monthSelectorContainer" class="flex flex-wrap p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
         </div>
       </div>
 
@@ -472,7 +478,7 @@
   
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261120-standalone-links"></script>
+  <script src="header.js?v=20261120-schedule"></script>
 
   <script>
     const BROTHER_GROUPS = [
@@ -642,8 +648,10 @@
 
     let cloudGarbageDuty = {};
     let cloudWeeksOverride = null;
-    let activeMonth = "2026-11";
-    let availableMonths = ["2026-10", "2026-11"];
+    let activeMonth = window.clcVenueMonth();
+    let availableMonths = [];
+    let defaultVenueMonth = activeMonth;
+    let loadingMonth = false;
     let activeTimeSlot = 'night';
     let activeLocation = 'church';
     let currentVenuesList = [];
@@ -652,43 +660,26 @@
     let isAdmin = window.isAdmin || false;
 
     function calculateDynamicMonths() {
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth() + 1;
-      const currentDay = now.getDate();
-
-      const pad = n => String(n).padStart(2, '0');
-      const currentMonthStr = `${currentYear}-${pad(currentMonth)}`;
-
-      if (currentDay < 20) {
-        const prevDate = new Date(currentYear, currentMonth - 2, 1);
-        const prevMonthStr = `${prevDate.getFullYear()}-${pad(prevDate.getMonth() + 1)}`;
-        availableMonths = [prevMonthStr, currentMonthStr];
-        activeMonth = currentMonthStr;
-      } else {
-        const nextDate = new Date(currentYear, currentMonth, 1);
-        const nextMonthStr = `${nextDate.getFullYear()}-${pad(nextDate.getMonth() + 1)}`;
-        availableMonths = [currentMonthStr, nextMonthStr];
-
-        const weeks = getActiveMonthWeeks();
-        const lastSaturday = weeks[weeks.length - 1];
-        let isLastWeekFinished = false;
-
-        if (lastSaturday) {
-          const [m, d] = lastSaturday.date.split('/').map(Number);
-          const lastSatEnd = new Date(currentYear, m - 1, d, 23, 59, 59);
-          if (now > lastSatEnd) isLastWeekFinished = true;
+      const defaultMonth = window.clcVenueMonth();
+      const wasShowingDefault = activeMonth === defaultVenueMonth;
+      defaultVenueMonth = defaultMonth;
+      availableMonths = [-2, -1, 0].map(offset => window.clcShiftMonth(defaultMonth, offset));
+      if (isAdmin) {
+        const calendarMonth = window.clcToday().slice(0, 7);
+        for (const month of [calendarMonth, window.clcShiftMonth(calendarMonth, 1)]) {
+          if (month > defaultMonth) availableMonths.push(month);
         }
-
-        activeMonth = isLastWeekFinished ? nextMonthStr : currentMonthStr;
       }
+      if (wasShowingDefault || !availableMonths.includes(activeMonth)) activeMonth = defaultMonth;
     }
 
     function getActiveMonthWeeks() {
       if (cloudWeeksOverride && Array.isArray(cloudWeeksOverride) && cloudWeeksOverride.length > 0) {
         return cloudWeeksOverride;
       }
-      return MONTH_WEEKS_MAP[activeMonth] || [];
+      return MONTH_WEEKS_MAP[activeMonth] || window.clcSaturdayWeeks(activeMonth).map(week => ({
+        ...week, isPaused: false, reason: "正常聚會"
+      }));
     }
 
 
@@ -714,7 +705,8 @@
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
       if (headerBtn) headerBtn.classList.toggle('hidden', !isAdmin);
       renderVenueAnnouncement();
-      
+      refreshVenueMonths();
+
       // 已授權管理員從選單登記；一般使用者仍保留頁面右上角登記捷徑。
       document.getElementById('venueSignupShortcut')?.classList.toggle('hidden', (e.detail.canView ?? isAdmin));
       // ★ 同步右上角管理選單顯示狀態
@@ -786,11 +778,7 @@
         btn.onclick = async () => {
           activeMonth = mStr;
           renderMonthSelectors();
-          updatePageTitle();
-          await loadCloudWeeksConfig();
-          await loadCloudOverrides();
-          await loadCloudGarbageDuty();
-          fetchMatrixData();
+          await loadMonthData();
         };
         container.appendChild(btn);
       });
@@ -973,10 +961,7 @@
     }
 
     function getCurrentTargetWeekDate(weeks) {
-      const now = new Date();
-      const nowMonth = now.getMonth() + 1;
-      const nowDay = now.getDate();
-      const nowStr = `${String(nowMonth).padStart(2, '0')}/${String(nowDay).padStart(2, '0')}`;
+      const nowStr = window.clcToday().slice(5).replace("-", "/");
 
       for (let i = 0; i < weeks.length; i++) {
         if (weeks[i].date >= nowStr) return weeks[i].date;
@@ -1029,7 +1014,8 @@
     function renderContent() {
       const displayArea = document.getElementById('viewDisplayArea');
       const weeks = getActiveMonthWeeks();
-      const currentTargetWeek = getCurrentTargetWeekDate(weeks);
+      const current = activeMonth === window.clcToday().slice(0, 7);
+      const currentTargetWeek = current ? getCurrentTargetWeekDate(weeks) : "";
 
       renderGarbageDutyBar();
 
@@ -1053,14 +1039,15 @@
             <thead>
               <tr>
                 <th class="col-venue text-left">空間</th>
+                <th class="col-cleaning">打掃區域</th>
                 ${weeks.map(w => {
-                  const isCurrent = (w.date === currentTargetWeek && activeMonth === "2026-11");
+                  const isCurrent = w.date === currentTargetWeek;
                   return `
                     <th class="col-week ${isCurrent ? 'current-week-header' : ''} ${w.isPaused ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ''}" 
                         title="${isAdmin ? '管理員可點擊編輯週次休會狀態' : ''}"
                         ${isAdmin ? `style="cursor: pointer;" onclick="openWeeksHolidayModal()"` : ''}>
                       ${isCurrent ? '<span class="text-[9px] md:text-[11px] bg-white text-[#007E8A] px-1.5 md:px-2 py-0.2 rounded font-black block mx-auto w-fit mb-0.5 shadow-sm">當週</span>' : ''}
-                      <span class="text-xs md:text-base font-extrabold">${w.title}</span>
+                      <span class="text-xs md:text-base font-extrabold">${window.clcWeekLabel(w.date, activeMonth)}</span>
                       ${w.isPaused ? '<span class="text-[9px] md:text-xs block text-rose-500 dark:text-rose-400 font-normal">🛑 暫停</span>' : ''}
                     </th>
                   `;
@@ -1105,13 +1092,16 @@
                   <tr class="${rowClasses.join(' ')}">
                     <td class="col-venue text-left ${venueColBorder}">
                       <div class="font-extrabold text-slate-900 dark:text-white text-[13px] sm:text-[14px] md:text-base leading-tight md:whitespace-nowrap">${v.name.replace('(', '<br class="md:hidden">(')}</div>
-                      <button onclick="openCleaningBubble('${v.name}', \`${(v.clean || '').replace(/`/g, '\\`')}\`)" class="text-[10px] sm:text-[11px] md:text-sm text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-1 font-bold">
+                      <button type="button" data-venue="${window.clcEscapeHtml(v.name)}" data-clean="${window.clcEscapeHtml(v.clean || '')}"
+                        onclick="openCleaningBubble(this.dataset.venue, this.dataset.clean)"
+                        class="cleaning-bubble-trigger text-[10px] sm:text-[11px] md:text-sm text-[#007E8A] dark:text-[#2DD4BF] hover:underline flex items-center mt-1 font-bold">
                         <span>🧹 打掃</span>
                       </button>
                     </td>
+                    <td class="col-cleaning whitespace-pre-line break-words">${window.clcEscapeHtml(v.clean || '—')}</td>
 
                     ${weeks.map(w => {
-                      const isCurrent = (w.date === currentTargetWeek && activeMonth === "2026-11");
+                      const isCurrent = w.date === currentTargetWeek;
                       const currentCellClass = isCurrent ? 'current-week-cell' : '';
 
                       if (w.isPaused) {
@@ -1637,17 +1627,40 @@
       renderContent();
     }
 
-    window.addEventListener('DOMContentLoaded', async () => {
+    function refreshVenueMonths() {
+      if (!availableMonths.length || loadingMonth) return;
+      const previousMonth = activeMonth;
       calculateDynamicMonths();
       renderMonthSelectors();
-      updatePageTitle();
-      await loadCloudWeeksConfig();
-      holidayWeeksReady = true;
-      maybeOpenHolidayFromLink();
-      await loadCloudVenues();
-      await loadCloudOverrides();
-      await loadCloudGarbageDuty();
-      fetchMatrixData();
+      if (activeMonth !== previousMonth) return loadMonthData();
+    }
+
+    window.addEventListener('clc-config-changed', refreshVenueMonths);
+
+    async function loadMonthData(loadVenues = false) {
+      loadingMonth = true;
+      document.querySelectorAll('#monthSelectorContainer button').forEach(button => { button.disabled = true; });
+      try {
+        updatePageTitle();
+        await loadCloudWeeksConfig();
+        holidayWeeksReady = true;
+        maybeOpenHolidayFromLink();
+        if (loadVenues) await loadCloudVenues();
+        await loadCloudOverrides();
+        await loadCloudGarbageDuty();
+        await fetchMatrixData();
+      } finally {
+        loadingMonth = false;
+        await refreshVenueMonths();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await window.clcScheduleReady;
+      activeMonth = defaultVenueMonth = window.clcVenueMonth();
+      calculateDynamicMonths();
+      renderMonthSelectors();
+      await loadMonthData(true);
     });
   </script>
 </body>
