@@ -368,6 +368,7 @@
       if (badge) badge.classList.toggle('hidden', !isAdmin);
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
       checkRegistrationTimeWindow();
+      applyBookingWeekPauses();
       
       // ★ 同步右上角管理選單顯示狀態
       const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
@@ -557,6 +558,9 @@
 
     function applyBookingWeekPauses() {
       for (const card of document.querySelectorAll('#dynamicWeeksContainer [data-week-date]')) {
+        const editor = card.querySelector('[data-week-editor]');
+        editor.hidden = !window.isAdmin || !bookingWeeksReady;
+        if (editor.hidden) editor.open = false;
         const date = card.dataset.weekDate;
         const week = bookingWeekSettings.get(date);
         const isPaused = week?.isPaused === true;
@@ -582,8 +586,52 @@
         applyBookingWeekPauses();
       }, error => {
         bookingWeeksReady = false;
+        applyBookingWeekPauses();
         console.warn('無法讀取休會設定', error);
       });
+    }
+
+    function loadSignupWeekEditor(editor) {
+      if (!editor.open || !window.isAdmin) return;
+      const week = bookingWeekSettings.get(editor.closest('[data-week-date]').dataset.weekDate);
+      const form = editor.querySelector('form');
+      form.elements.paused.checked = week?.isPaused === true;
+      form.elements.reason.value = week?.reason === '正常聚會' ? '' : (week?.reason || '');
+    }
+
+    async function saveSignupWeekNotice(event, form) {
+      event.preventDefault();
+      if (!window.isAdmin || !bookingWeeksReady) return;
+      const weekDate = form.closest('[data-week-date]').dataset.weekDate;
+      const defaultWeek = window.clcSaturdayWeeks(targetMonth).find(week => week.date === weekDate);
+      if (!defaultWeek) return;
+      const isPaused = form.elements.paused.checked;
+      const reason = form.elements.reason.value.trim() || (isPaused ? '小組暫停' : '正常聚會');
+      const button = form.querySelector('button');
+      const ref = window.db.collection('system_config').doc(`weeks_${targetMonth}`);
+
+      button.disabled = true;
+      try {
+        await window.db.runTransaction(async transaction => {
+          const snapshot = await transaction.get(ref);
+          const existing = snapshot.data()?.weeks;
+          const weeks = Array.isArray(existing) && existing.length ? existing.slice() : window.clcSaturdayWeeks(targetMonth);
+          const index = weeks.findIndex(week => week.date === weekDate);
+          if (index === -1) {
+            weeks.push({...defaultWeek, isPaused, reason});
+            weeks.sort((a, b) => a.date.localeCompare(b.date));
+          } else {
+            weeks[index] = {...weeks[index], isPaused, reason};
+          }
+          transaction.set(ref, {weeks, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
+        });
+        form.closest('details').open = false;
+      } catch (error) {
+        console.warn('儲存本週說明失敗', error);
+        alert('儲存失敗，請確認管理員權限和網路連線。');
+      } finally {
+        button.disabled = false;
+      }
     }
 
     // ★ 需求 3：移除獨立的「聯合聚會」，統一作為申請調動/異動處理 ★
@@ -611,6 +659,18 @@
             </select>
           </div>
           <div data-week-notice hidden class="whitespace-pre-line text-xs font-bold"></div>
+          <details data-week-editor hidden ontoggle="loadSignupWeekEditor(this)" class="text-xs">
+            <summary class="w-fit cursor-pointer font-bold text-teal-700 dark:text-teal-300">修改本週說明</summary>
+            <form onsubmit="saveSignupWeekNotice(event, this)" class="mt-2 space-y-2">
+              <label class="block">本週說明
+                <textarea name="reason" rows="2" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 dark:border-brand-border dark:bg-[#11131B]"></textarea>
+              </label>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="flex items-center gap-1.5"><input name="paused" type="checkbox">此週小組暫停</label>
+                <button type="submit" class="rounded-lg bg-[#007E8A] px-3 py-1.5 font-bold text-white disabled:opacity-50">儲存本週說明</button>
+              </div>
+            </form>
+          </details>
           <!-- 需求 3：小組異動申請 底下格子提示與說明引導 -->
           <div data-week-controls id="customBox_${key}" class="hidden pt-2 space-y-1">
             <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center">
