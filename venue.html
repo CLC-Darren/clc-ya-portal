@@ -1348,8 +1348,9 @@
       currentWeeks.forEach((w, i) => {
         const isPaused = document.getElementById(`pauseWeekCheck_${i}`).checked;
         const reasonVal = document.getElementById(`pauseWeekReason_${i}`).value.trim();
+        w.reason = isPaused ? (reasonVal || "小組暫停")
+          : (!w.isPaused && w.reason ? w.reason : "正常聚會");
         w.isPaused = isPaused;
-        w.reason = isPaused ? (reasonVal || "小組暫停") : "正常聚會";
       });
 
       try {
