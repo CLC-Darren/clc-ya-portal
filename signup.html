@@ -809,7 +809,20 @@
       btnText.innerText = "儲存中...";
 
       try {
-        await window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).set(payload, { merge: true });
+        const bookingRef = window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`);
+        if (weeks.some(week => pausedBookingWeeks.has(week.date))) {
+          await window.db.runTransaction(async transaction => {
+            const existing = await transaction.get(bookingRef);
+            const savedWeeks = existing.data()?.weeks || {};
+            const retainedChange = Object.entries(savedWeeks).some(([date, value]) =>
+              !Object.prototype.hasOwnProperty.call(weeksData, date)
+              && !['正常聚會', '未申請', '小組休會'].includes(value));
+            transaction.set(bookingRef, retainedChange
+              ? {...payload, approved: false, hasChanges: true} : payload, {merge: true});
+          });
+        } else {
+          await bookingRef.set(payload, {merge: true});
+        }
         
         // 送出申請不等於核准場地；需等待管理員確認可使用空間
         if (isNewVenueRequest) {
