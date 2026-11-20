@@ -48,7 +48,9 @@
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
-  </style>
+    #dynamicWeeksContainer [data-paused] [data-week-controls] { display: none; }
+  #dynamicWeeksContainer [data-paused] [data-week-pause] { display: block; }
+</style>
   <script>
     // 優先使用曾經手動選擇的主題；第一次使用時跟隨系統設定。
     (function () {
@@ -551,6 +553,33 @@
         }
       } catch(e) { console.warn('使用內建小組名單',e); }
     }
+    let pausedBookingWeeks = new Map();
+    let bookingWeeksReady = false;
+
+    function applyBookingWeekPauses() {
+      for (const card of document.querySelectorAll('#dynamicWeeksContainer [data-week-date]')) {
+        const date = card.dataset.weekDate;
+        card.toggleAttribute('data-paused', pausedBookingWeeks.has(date));
+        const reason = pausedBookingWeeks.get(date);
+        card.querySelector('[data-week-pause]').textContent = reason && reason !== '小組暫停'
+          ? `小組暫停｜${reason}` : (reason || '');
+      }
+    }
+
+    function watchBookingWeekPauses() {
+      window.db.collection('system_config').doc(`weeks_${targetMonth}`).onSnapshot(snapshot => {
+        const weeks = snapshot.data()?.weeks;
+        pausedBookingWeeks = new Map((Array.isArray(weeks) ? weeks : [])
+          .filter(week => week?.isPaused === true)
+          .map(week => [week.date, week.reason || '小組暫停']));
+        bookingWeeksReady = true;
+        applyBookingWeekPauses();
+      }, error => {
+        bookingWeeksReady = false;
+        console.warn('無法讀取休會設定', error);
+      });
+    }
+
     // ★ 需求 3：移除獨立的「聯合聚會」，統一作為申請調動/異動處理 ★
     function renderBookingWeeks() {
       const container = document.getElementById('dynamicWeeksContainer');
@@ -561,12 +590,13 @@
       weeks.forEach(w => {
         const key = w.date.replace('/', '');
         const card = document.createElement('div');
+        card.dataset.weekDate = w.date;
         card.className = "p-3 rounded-xl bg-slate-50 dark:bg-[#161924] border border-slate-300 dark:border-brand-border space-y-1.5";
         card.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="font-extrabold text-xs text-slate-800 dark:text-white">${w.title}</span>
-            ${onlyRequest ? `<label class="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400"><input type="checkbox" id="request_${key}" onchange="toggleRequestWeek('${key}')" class="w-4 h-4 accent-teal-600">申請此週</label>` : ''}
-            <select id="status_${key}" onchange="toggleWeekCustomInput('${key}')" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
+            ${onlyRequest ? `<label data-week-controls class="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400"><input type="checkbox" id="request_${key}" onchange="toggleRequestWeek('${key}')" class="w-4 h-4 accent-teal-600">申請此週</label>` : ''}
+            <select data-week-controls id="status_${key}" onchange="toggleWeekCustomInput('${key}')" class="bg-white dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
               ${onlyRequest ? '<option value="申請調動">申請異動／申請場地</option>' : `
               <option value="正常聚會" selected>正常聚會 (依預設時段與場地)</option>
               <option value="不申請">本週不申請場地</option>
@@ -574,8 +604,9 @@
               <option value="申請調動">申請調動／申請場地（填寫週次與場地）</option>`}
             </select>
           </div>
+          <div data-week-pause class="hidden whitespace-pre-line text-xs font-bold text-rose-600 dark:text-rose-400"></div>
           <!-- 需求 3：小組異動申請 底下格子提示與說明引導 -->
-          <div id="customBox_${key}" class="hidden pt-2 space-y-1">
+          <div data-week-controls id="customBox_${key}" class="hidden pt-2 space-y-1">
             <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center">
               <span>⚠️ 請具體說明申請日期、場地、時段及用途：</span>
             </div>
@@ -584,6 +615,7 @@
         `;
         container.appendChild(card);
       });
+      applyBookingWeekPauses();
     }
 
     function toggleRequestWeek(key) {
@@ -699,6 +731,11 @@
         return;
       }
 
+      if (!bookingWeeksReady) {
+        alert('休會設定尚未載入，請稍候或重新整理後再送出。');
+        return;
+      }
+
       const isNewVenueRequest = !groupHasPreset(fullGroupId);
       const note = document.getElementById('bookingNote').value.trim();
       const weeksData = {};
@@ -708,6 +745,7 @@
 
       for (let i = 0; i < weeks.length; i++) {
         const w = weeks[i];
+        if (pausedBookingWeeks.has(w.date)) continue;
         const key = w.date.replace('/', '');
         const statusVal = document.getElementById(`status_${key}`).value;
         const requestCheckbox = document.getElementById(`request_${key}`);
@@ -735,6 +773,10 @@
         }
       }
 
+      if (Object.keys(weeksData).length === 0) {
+        alert('這個月的週次均已暫停，無需送出登記。');
+        return;
+      }
       if (isNewVenueRequest && !Object.values(weeksData).some(v=>v !== '未申請' && v !== '小組休會')) {
         alert('請至少選擇一個週次申請場地，並填寫希望借用的空間與時段。');
         return;
@@ -787,6 +829,7 @@
     window.addEventListener('DOMContentLoaded', async () => {
       await window.clcScheduleReady;
       targetMonth = window.clcRegistration().targetMonth;
+      watchBookingWeekPauses();
       startSignupPendingBadge();
       initGroupsDropdown();
       await loadSignupGroupRegistry();
