@@ -49,7 +49,6 @@
       transition: background-color 0.3s ease, color 0.3s ease;
     }
     #dynamicWeeksContainer [data-paused] [data-week-controls] { display: none; }
-  #dynamicWeeksContainer [data-paused] [data-week-pause] { display: block; }
 </style>
   <script>
     // 優先使用曾經手動選擇的主題；第一次使用時跟隨系統設定。
@@ -553,25 +552,32 @@
         }
       } catch(e) { console.warn('使用內建小組名單',e); }
     }
-    let pausedBookingWeeks = new Map();
+    let bookingWeekSettings = new Map();
     let bookingWeeksReady = false;
 
     function applyBookingWeekPauses() {
       for (const card of document.querySelectorAll('#dynamicWeeksContainer [data-week-date]')) {
         const date = card.dataset.weekDate;
-        card.toggleAttribute('data-paused', pausedBookingWeeks.has(date));
-        const reason = pausedBookingWeeks.get(date);
-        card.querySelector('[data-week-pause]').textContent = reason && reason !== '小組暫停'
-          ? `小組暫停｜${reason}` : (reason || '');
+        const week = bookingWeekSettings.get(date);
+        const isPaused = week?.isPaused === true;
+        card.toggleAttribute('data-paused', isPaused);
+        const reason = week?.reason?.trim();
+        const notice = card.querySelector('[data-week-notice]');
+        notice.textContent = isPaused
+          ? (reason && reason !== '小組暫停' ? `小組暫停｜${reason}` : '小組暫停')
+          : (reason && !['正常聚會', '小組暫停'].includes(reason) ? reason : '');
+        notice.hidden = !notice.textContent;
+        notice.classList.toggle('text-rose-600', isPaused);
+        notice.classList.toggle('dark:text-rose-400', isPaused);
       }
     }
 
     function watchBookingWeekPauses() {
       window.db.collection('system_config').doc(`weeks_${targetMonth}`).onSnapshot(snapshot => {
         const weeks = snapshot.data()?.weeks;
-        pausedBookingWeeks = new Map((Array.isArray(weeks) ? weeks : [])
-          .filter(week => week?.isPaused === true)
-          .map(week => [week.date, week.reason || '小組暫停']));
+        bookingWeekSettings = new Map((Array.isArray(weeks) ? weeks : [])
+          .filter(week => week?.date)
+          .map(week => [week.date, week]));
         bookingWeeksReady = true;
         applyBookingWeekPauses();
       }, error => {
@@ -604,7 +610,7 @@
               <option value="申請調動">申請調動／申請場地（填寫週次與場地）</option>`}
             </select>
           </div>
-          <div data-week-pause class="hidden whitespace-pre-line text-xs font-bold text-rose-600 dark:text-rose-400"></div>
+          <div data-week-notice hidden class="whitespace-pre-line text-xs font-bold"></div>
           <!-- 需求 3：小組異動申請 底下格子提示與說明引導 -->
           <div data-week-controls id="customBox_${key}" class="hidden pt-2 space-y-1">
             <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center">
@@ -745,7 +751,7 @@
 
       for (let i = 0; i < weeks.length; i++) {
         const w = weeks[i];
-        if (pausedBookingWeeks.has(w.date)) continue;
+        if (bookingWeekSettings.get(w.date)?.isPaused === true) continue;
         const key = w.date.replace('/', '');
         const statusVal = document.getElementById(`status_${key}`).value;
         const requestCheckbox = document.getElementById(`request_${key}`);
@@ -810,7 +816,7 @@
 
       try {
         const bookingRef = window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`);
-        if (weeks.some(week => pausedBookingWeeks.has(week.date))) {
+        if (weeks.some(week => bookingWeekSettings.get(week.date)?.isPaused === true)) {
           await window.db.runTransaction(async transaction => {
             const existing = await transaction.get(bookingRef);
             const savedWeeks = existing.data()?.weeks || {};

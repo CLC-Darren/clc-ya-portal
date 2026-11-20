@@ -1049,6 +1049,7 @@
                       ${isCurrent ? '<span class="text-[9px] md:text-[11px] bg-white text-[#007E8A] px-1.5 md:px-2 py-0.2 rounded font-black block mx-auto w-fit mb-0.5 shadow-sm">當週</span>' : ''}
                       <span class="text-xs md:text-base font-extrabold">${window.clcWeekLabel(w.date, activeMonth)}</span>
                       ${w.isPaused ? '<span class="text-[9px] md:text-xs block text-rose-500 dark:text-rose-400 font-normal">🛑 暫停</span>' : ''}
+                      ${!w.isPaused && w.reason && !['正常聚會', '小組暫停'].includes(w.reason) ? `<span class="block break-words text-[10px] font-normal">${window.clcEscapeHtml(w.reason)}</span>` : ''}
                     </th>
                   `;
                 }).join('')}
@@ -1229,13 +1230,14 @@
               <span id="webMatchedTag_${i}" class="text-[10px] text-slate-400"></span>
             </div>
             <label class="flex items-center space-x-1.5 cursor-pointer font-bold text-xs text-rose-600 dark:text-rose-400">
-              <input type="checkbox" id="pauseWeekCheck_${i}" ${w.isPaused ? 'checked' : ''} onchange="toggleWeekReasonBox(${i})" class="w-4 h-4 text-rose-600 rounded">
+              <input type="checkbox" id="pauseWeekCheck_${i}" ${w.isPaused ? 'checked' : ''} onchange="this.dataset.edited = 'true'" class="w-4 h-4 text-rose-600 rounded">
               <span>此週小組暫停</span>
             </label>
           </div>
-          <div id="pauseWeekReasonBox_${i}" class="${w.isPaused ? '' : 'hidden'}">
-            <input type="text" id="pauseWeekReason_${i}" value="${w.reason || '小組暫停'}" placeholder="請填寫暫停原因（如：雙十連假小組暫停、CLC特會）" class="w-full bg-white dark:bg-[#161924] border border-rose-500/50 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-white">
-          </div>
+          <label class="block space-y-1 text-xs font-semibold">
+            <span>本週說明</span>
+            <input type="text" id="pauseWeekReason_${i}" value="${w.reason === '正常聚會' ? '' : window.clcEscapeHtml(w.reason || '')}" placeholder="例如：選舉日，小組正常聚會" class="w-full bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-white">
+          </label>
         `;
         container.appendChild(row);
       });
@@ -1273,7 +1275,7 @@
           let match;
           while ((match = regex.exec(html)) !== null) {
             const rawContent = match[3].trim();
-            const isPaused = rawContent.includes('暫停') || rawContent.includes('休會') || rawContent.includes('連假');
+            const isPaused = /暫停|休會/.test(rawContent) && !/正常|照常|不暫停|不休會/.test(rawContent);
             fetchedList.push({
               start: match[1],
               end: match[2],
@@ -1296,7 +1298,6 @@
       weeks.forEach((w, i) => {
         const checkEl = document.getElementById(`pauseWeekCheck_${i}`);
         const reasonEl = document.getElementById(`pauseWeekReason_${i}`);
-        const reasonBox = document.getElementById(`pauseWeekReasonBox_${i}`);
         const tagEl = document.getElementById(`webMatchedTag_${i}`);
 
         const [wMonth, wDay] = w.date.split('/').map(Number);
@@ -1312,30 +1313,20 @@
           return false;
         });
 
+        if (!tagEl || !reasonEl || !checkEl) return;
         if (matched) {
-          if (matched.isPaused) {
+          const hasDescription = reasonEl.value.trim() !== '';
+          if (!hasDescription) reasonEl.value = matched.text;
+          if (matched.isPaused && !hasDescription && !checkEl.dataset.edited && !cloudWeeksOverride) {
             checkEl.checked = true;
-            reasonEl.value = matched.text;
-            reasonBox.classList.remove('hidden');
-            tagEl.innerHTML = `<span class="text-rose-500 font-bold">🛑 官網已公告：${window.clcEscapeHtml(matched.text)}</span>`;
-            pauseCount++;
-          } else {
-            checkEl.checked = false;
-            reasonBox.classList.add('hidden');
-            tagEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ 官網教材：${window.clcEscapeHtml(matched.text)}</span>`;
           }
-        } else {
-          tagEl.innerHTML = `<span class="text-slate-400 font-normal">正常聚會</span>`;
+          tagEl.textContent = `官網：${matched.text}`;
+          if (checkEl.checked) pauseCount++;
         }
       });
 
       spinner.classList.add('hidden');
-      statusText.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">比對完成！(${pauseCount > 0 ? `偵測到 ${pauseCount} 週暫停` : '全月小組均有進度'})</span>`;
-    }
-
-    function toggleWeekReasonBox(idx) {
-      const checked = document.getElementById(`pauseWeekCheck_${idx}`).checked;
-      document.getElementById(`pauseWeekReasonBox_${idx}`).classList.toggle('hidden', !checked);
+      statusText.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">比對完成！(${pauseCount > 0 ? `已勾選 ${pauseCount} 週暫停` : '請確認各週說明與暫停狀態'})</span>`;
     }
 
     function toggleWeeksHolidayModal(open) {
@@ -1349,7 +1340,7 @@
         const isPaused = document.getElementById(`pauseWeekCheck_${i}`).checked;
         const reasonVal = document.getElementById(`pauseWeekReason_${i}`).value.trim();
         w.isPaused = isPaused;
-        w.reason = isPaused ? (reasonVal || "小組暫停") : "正常聚會";
+        w.reason = reasonVal || (isPaused ? "小組暫停" : "正常聚會");
       });
 
       try {
