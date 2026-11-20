@@ -148,15 +148,22 @@ window.clcRegistration = (today = window.clcToday()) => {
 };
 
 function venueOpenDate(month) {
-  return scheduleSettings.venueOpenDates?.[month] || `${month}-01`;
+  return scheduleSettings.venueOpenDates?.[month]
+    || registrationDates(window.clcShiftMonth(month, -1)).start;
 }
 
 window.clcVenueMonth = (today = window.clcToday()) => {
-  const month = today.slice(0, 7);
+  let month = today.slice(0, 7);
   const next = window.clcShiftMonth(month, 1);
-  if (today >= venueOpenDate(next)) return next;
-  if (today >= venueOpenDate(month)) return month;
-  return window.clcShiftMonth(month, -1);
+  const upcoming = new Set([
+    next,
+    ...Object.keys(scheduleSettings.venueOpenDates || {}),
+    ...Object.keys(scheduleSettings.registrationDates || {}).map(key => window.clcShiftMonth(key, 1))
+  ]);
+  const opened = [...upcoming].sort().reverse().find(key => key > month && venueOpenDate(key) <= today);
+  if (opened) return opened;
+  while (venueOpenDate(month) > today) month = window.clcShiftMonth(month, -1);
+  return month;
 };
 
 // 在獨立 PWA 視窗內避免視窗標題顯示「網頁 title - App name」兩次。
@@ -367,7 +374,7 @@ function renderHeaderComponent() {
             <span>場地查閱換月日<span id="venueOpenLabel" class="ml-2 text-xs text-slate-500 dark:text-slate-300"></span></span>
             <input type="date" id="venueOpen" oninput="updateScheduleLabels()" class="rounded-lg border border-slate-300 dark:border-brand-border bg-slate-50 dark:bg-[#161924] px-2 py-1">
           </label>
-          <p class="text-xs text-slate-500 dark:text-slate-300">每月預設 1 日換月。</p>
+          <p class="text-xs text-slate-500 dark:text-slate-300">預設跟隨該月份的登記開放日，也可手動設定。</p>
         </div>
         <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
           <button onclick="closeGlobalSettings()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
@@ -711,7 +718,7 @@ async function saveGlobalSettings() {
   const start = document.getElementById('registrationStart').value;
   const end = document.getElementById('registrationEnd').value;
   const venueDate = document.getElementById('venueOpen');
-  if (!start || !end || start > end || !venueDate.value || !venueDate.checkValidity()) {
+  if (!start || !end || start > end || !venueDate.value || (venueDate.value !== originalVenueDate && !venueDate.checkValidity())) {
     alert('請確認登記開放日早於或等於截止日，且場地換月日在有效範圍內。');
     return;
   }
