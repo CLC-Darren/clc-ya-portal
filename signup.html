@@ -49,6 +49,16 @@
       transition: background-color 0.3s ease, color 0.3s ease;
     }
     #dynamicWeeksContainer [data-paused] [data-week-controls] { display: none; }
+    [data-week-notice][contenteditable="plaintext-only"] { cursor: text; }
+    [data-week-notice][contenteditable="plaintext-only"]:empty::before {
+      content: '新增本週說明';
+      color: #64748b;
+    }
+    #guidelinesNoticeCard .text-sm, #guidelinesNoticeCard #noticeDisplayArea,
+    #bookingFormCard .text-sm { font-size: 1rem; line-height: 1.5; }
+    #bookingFormCard .text-xs { font-size: .875rem; line-height: 1.5; }
+    #bookingFormCard select { max-width: 100%; }
+    #dynamicWeeksContainer [data-week-date] > div:first-child { flex-wrap: wrap; gap: .5rem; }
 </style>
   <script>
     // 優先使用曾經手動選擇的主題；第一次使用時跟隨系統設定。
@@ -80,7 +90,7 @@
   <header id="clc-header"></header>
 
   <!-- 主內容區 -->
-  <main class="max-w-2xl w-full mx-auto px-3 sm:px-6 py-5 lg:py-8 flex-1 space-y-4">
+  <main class="max-w-[46rem] w-full mx-auto px-3 sm:px-6 py-5 lg:py-8 flex-1 space-y-4">
     <!-- ★ C1. 新增右上角頁面操作區 ★ -->
     <div class="flex items-center justify-end space-x-2.5 mb-1 relative z-10">
       <a href="venue.html" title="查看場地" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-sm font-bold transition active:scale-95">
@@ -558,19 +568,20 @@
 
     function applyBookingWeekPauses() {
       for (const card of document.querySelectorAll('#dynamicWeeksContainer [data-week-date]')) {
-        const editor = card.querySelector('[data-week-editor]');
-        editor.hidden = !window.isAdmin || !bookingWeeksReady;
-        if (editor.hidden) editor.open = false;
-        const date = card.dataset.weekDate;
-        const week = bookingWeekSettings.get(date);
+        const week = bookingWeekSettings.get(card.dataset.weekDate);
         const isPaused = week?.isPaused === true;
         card.toggleAttribute('data-paused', isPaused);
-        const reason = week?.reason?.trim();
         const notice = card.querySelector('[data-week-notice]');
-        notice.textContent = isPaused
+        const editable = window.isAdmin && bookingWeeksReady;
+        notice.contentEditable = editable && !notice.dataset.saving ? 'plaintext-only' : 'false';
+        const reason = week?.reason?.trim();
+        const defaultText = isPaused
           ? (reason && reason !== '小組暫停' ? `小組暫停｜${reason}` : '小組暫停')
           : (reason && !['正常聚會', '小組暫停'].includes(reason) ? reason : '');
-        notice.hidden = !notice.textContent;
+        if (document.activeElement !== notice && !notice.dataset.saving) {
+          notice.textContent = week?.signupNotice ?? defaultText;
+        }
+        notice.hidden = !editable && !notice.textContent;
         notice.classList.toggle('text-rose-600', isPaused);
         notice.classList.toggle('dark:text-rose-400', isPaused);
       }
@@ -591,46 +602,45 @@
       });
     }
 
-    function loadSignupWeekEditor(editor) {
-      if (!editor.open || !window.isAdmin) return;
-      const week = bookingWeekSettings.get(editor.closest('[data-week-date]').dataset.weekDate);
-      const form = editor.querySelector('form');
-      form.elements.paused.checked = week?.isPaused === true;
-      form.elements.reason.value = week?.reason === '正常聚會' ? '' : (week?.reason || '');
+    function handleSignupWeekNoticeKey(event) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        event.currentTarget.blur();
+      }
     }
 
-    async function saveSignupWeekNotice(event, form) {
-      event.preventDefault();
-      if (!window.isAdmin || !bookingWeeksReady) return;
-      const weekDate = form.closest('[data-week-date]').dataset.weekDate;
-      const defaultWeek = window.clcSaturdayWeeks(targetMonth).find(week => week.date === weekDate);
+    async function saveSignupWeekNotice(notice) {
+      if (!window.isAdmin || !bookingWeeksReady || notice.dataset.saving) return;
+      const signupNotice = notice.innerText.trim();
+      if (signupNotice === notice.dataset.original?.trim()) return;
+      const weekDate = notice.closest('[data-week-date]').dataset.weekDate;
+      const defaults = window.clcSaturdayWeeks(targetMonth);
+      const defaultWeek = defaults.find(week => week.date === weekDate);
       if (!defaultWeek) return;
-      const isPaused = form.elements.paused.checked;
-      const reason = form.elements.reason.value.trim() || (isPaused ? '小組暫停' : '正常聚會');
-      const button = form.querySelector('button');
       const ref = window.db.collection('system_config').doc(`weeks_${targetMonth}`);
 
-      button.disabled = true;
+      notice.dataset.saving = 'true';
+      notice.contentEditable = 'false';
       try {
         await window.db.runTransaction(async transaction => {
           const snapshot = await transaction.get(ref);
           const existing = snapshot.data()?.weeks;
-          const weeks = Array.isArray(existing) && existing.length ? existing.slice() : window.clcSaturdayWeeks(targetMonth);
+          const weeks = Array.isArray(existing) && existing.length ? existing.slice() : defaults;
           const index = weeks.findIndex(week => week.date === weekDate);
           if (index === -1) {
-            weeks.push({...defaultWeek, isPaused, reason});
+            weeks.push({...defaultWeek, signupNotice});
             weeks.sort((a, b) => a.date.localeCompare(b.date));
           } else {
-            weeks[index] = {...weeks[index], isPaused, reason};
+            weeks[index] = {...weeks[index], signupNotice};
           }
           transaction.set(ref, {weeks, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
         });
-        form.closest('details').open = false;
       } catch (error) {
         console.warn('儲存本週說明失敗', error);
-        alert('儲存失敗，請確認管理員權限和網路連線。');
+        alert('本週說明未儲存，請確認網路連線後再試一次。');
       } finally {
-        button.disabled = false;
+        delete notice.dataset.saving;
+        applyBookingWeekPauses();
       }
     }
 
@@ -658,19 +668,9 @@
               <option value="申請調動">申請調動／申請場地（填寫週次與場地）</option>`}
             </select>
           </div>
-          <div data-week-notice hidden class="whitespace-pre-line text-xs font-bold"></div>
-          <details data-week-editor hidden ontoggle="loadSignupWeekEditor(this)" class="text-xs">
-            <summary class="w-fit cursor-pointer font-bold text-teal-700 dark:text-teal-300">修改本週說明</summary>
-            <form onsubmit="saveSignupWeekNotice(event, this)" class="mt-2 space-y-2">
-              <label class="block">本週說明
-                <textarea name="reason" rows="2" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 dark:border-brand-border dark:bg-[#11131B]"></textarea>
-              </label>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <label class="flex items-center gap-1.5"><input name="paused" type="checkbox">此週小組暫停</label>
-                <button type="submit" class="rounded-lg bg-[#007E8A] px-3 py-1.5 font-bold text-white disabled:opacity-50">儲存本週說明</button>
-              </div>
-            </form>
-          </details>
+          <div data-week-notice hidden aria-label="本週說明" class="whitespace-pre-wrap break-words text-xs font-bold rounded focus:outline-none focus:ring-1 focus:ring-teal-500"
+            onfocus="this.dataset.original = this.innerText" onblur="saveSignupWeekNotice(this)"
+            onkeydown="handleSignupWeekNoticeKey(event)"></div>
           <!-- 需求 3：小組異動申請 底下格子提示與說明引導 -->
           <div data-week-controls id="customBox_${key}" class="hidden pt-2 space-y-1">
             <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center">
