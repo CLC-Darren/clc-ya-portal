@@ -153,7 +153,7 @@
     .cell-na { color: #64748B; font-style: italic; }
     .cell-changed { background-color: rgba(34, 197, 94, 0.16); color: #16A34A; font-weight: 800; border-radius: 0.375rem; border: 1.5px solid rgba(34, 197, 94, 0.4); }
     .dark .cell-changed { color: #4ADE80; }
-    .cell-paused { color: #DC2626; font-weight: 900; letter-spacing: 0.15rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.3; font-size: 13px; }
+    .cell-paused { color: #DC2626; font-weight: 900; letter-spacing: 0.15rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.3; font-size: 10pt; }
     .dark .cell-paused { color: #F87171; }
     
     .cell-garbage {
@@ -214,6 +214,8 @@
         padding-right: 0.25rem !important;
       }
     }
+    /* 場地登記站台：最小文字 10pt */
+    .text-xs, .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[13px\] { font-size: 10pt !important; line-height: 1.35 !important; }
   </style>
 
   <script>
@@ -428,7 +430,7 @@
         <button type="button" id="noticeTabConfirm" onclick="window.switchNoticeTab('confirm')" class="flex-1 py-1.5 rounded font-bold">確認通知</button>
       </div>
       <textarea id="noticeText" aria-label="通知內容" rows="14" class="block w-full rounded-xl p-3 text-sm bg-slate-50 dark:bg-[#11131B] border border-slate-200 dark:border-white/10 outline-none focus:ring-2 focus:ring-sky-500/60 resize-y"></textarea>
-      <button type="button" id="noticeCopyBtn" onclick="window.copyNoticeText()" class="w-full py-2.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-sm font-bold active:scale-95">複製，貼到 LINE</button>
+      <button type="button" id="noticeCopyBtn" onclick="window.copyNoticeText()" class="w-full py-2.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-sm font-bold active:scale-95">複製</button>
     </div>
   </dialog>
 
@@ -1750,14 +1752,19 @@
     let noticeTab = 'signup';
     let noticeGenerated = '';
 
+    // 通知一律發「登記目標月」（開放登記後即為下個月），公告也抓該月份。
+    let noticeMonth = '';
+    let noticeNews = '';
+
     function buildNotice(tab) {
-      const [year, month] = activeMonth.split('-');
+      const [year, month] = noticeMonth.split('-');
       const m = Number(month);
-      const news = venueAnnouncementValue.trim() || '（本月無特別異動）';
+      const news = noticeNews.trim() || '（本月無特別異動）';
       if (tab === 'signup') {
-        const {end} = window.clcRegistrationDates(window.clcShiftMonth(activeMonth, -1));
+        const {end} = window.clcRegistrationDates(window.clcShiftMonth(noticeMonth, -1));
+        const starred = news.split('\n').map(line => !line.trim() || line.startsWith('⭐️') ? line : '⭐️' + line).join('\n');
         return `【${year}.${m}月 社青江翠小組場地登記】
-${news}
+${starred}
 
 小組長們平安！
 📋場地登記：${window.clcDateLabel(end)} 前完成。
@@ -1766,7 +1773,7 @@ ${NOTICE_SITE}/signup
 📇場地查詢：
 ${NOTICE_SITE}/venue
 
-登記如果有問題請直接跟 Darren 聯繫。新版登記原則：若沿用原場地、每週小組皆無異動，可不用填寫！`;
+***登記如果有問題請直接跟 Darren 聯繫。新版登記原則：若沿用原場地、每週小組皆無異動，可不用填寫！`;
       }
       return `【${year}.${m}月 週六社青教會小組場地分配】
 ⭐️${m}月小組異動如下：
@@ -1809,7 +1816,18 @@ ${news}
 
     window.openNoticeDialog = async function() {
       if (!isAdmin) return;
-      if (venueAnnouncementMonth !== activeMonth) await loadVenueAnnouncement();
+      noticeMonth = window.clcRegistration().targetMonth;
+      if (noticeMonth === activeMonth && venueAnnouncementMonth === activeMonth) {
+        noticeNews = venueAnnouncementValue;
+      } else {
+        try {
+          const snap = await window.db.collection('system_config').doc(`announcement_${noticeMonth}`).get();
+          noticeNews = snap.exists ? (snap.data().text || '') : '';
+        } catch (error) {
+          console.error('公告讀取失敗', error);
+          noticeNews = '';
+        }
+      }
       window.switchNoticeTab(noticeTab, true);
       document.getElementById('noticeDialog').showModal();
     };
@@ -1834,7 +1852,7 @@ ${news}
         document.execCommand('copy');
       }
       btn.textContent = '已複製 ✓';
-      setTimeout(() => { btn.textContent = '複製，貼到 LINE'; }, 1500);
+      setTimeout(() => { btn.textContent = '複製'; }, 1500);
     };
   </script>
 </body>
