@@ -1357,6 +1357,8 @@ window.clcWeekLabel = function(date, monthStr) {
   const LONG_PRESS = 550;
   const st = document.createElement('style');
   st.textContent = `
+    html { -webkit-touch-callout:none; }
+    input, textarea, [contenteditable="true"] { -webkit-touch-callout:default; }
     #clc-header { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
     .clc-hmenu { position:fixed; z-index:2147483600; width:280px; max-width:calc(100vw - 16px); padding:4px; border-radius:8px; background:#fff; color:#1a1a1a; border:1px solid rgba(0,0,0,.12); box-shadow:0 8px 24px rgba(0,0,0,.18); font:14px/20px "Segoe UI",Arial,sans-serif; }
     html.dark .clc-hmenu { background:#2c2c2c; color:#fff; border-color:rgba(255,255,255,.1); box-shadow:0 8px 24px rgba(0,0,0,.5); }
@@ -1460,11 +1462,12 @@ window.clcWeekLabel = function(date, monthStr) {
   }
   const inHeader = t => t && t.closest && t.closest('#clc-header') && !t.closest(EXCLUDE);
 
-  // 電腦：右鍵
+  // 電腦：右鍵。全站不出現瀏覽器原本的選單：header 空白處顯示 Copy link 選單，輸入框保留系統選單（方便貼上），其他地方不出現任何選單。
   document.addEventListener('contextmenu', e => {
-    if (!inHeader(e.target)) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
     e.preventDefault();
-    showMenu(e.clientX, e.clientY);
+    if (inHeader(t)) showMenu(e.clientX, e.clientY);
   });
   // 手機：長按
   let press = null, suppressClickUntil = 0;

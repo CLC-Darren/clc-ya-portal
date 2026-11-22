@@ -508,7 +508,7 @@
   
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261122-venuemonth"></script>
+  <script src="header.js?v=20261122-ctxmenu"></script>
 
   <script>
     const BROTHER_GROUPS = [
@@ -917,42 +917,68 @@
 
     // 管理員釋出指定週次的單一場地；保留小組名冊及 venue_bookings 正式登記。
     // 使用明確的 n/a 覆寫，重新整理後不會回復為常態預設。
-    // 釋出場地：電腦按右鍵、手機長按格子（✕ 按鈕已隱藏，只當資料來源）。
-    let lastLongPress = 0;
-    let pressTimer;
+    // 釋出場地：電腦按右鍵、手機長按格子，跳出與 header 相同樣式的小選單（✕ 按鈕已隱藏，只當資料來源）。
+    let venueMenu = null, venueSuppressClickUntil = 0;
     function cellReleaseButton(target) {
       return isAdmin ? target.closest?.('td')?.querySelector('button[data-venue][data-week]') : null;
     }
+    function closeVenueMenu() { if (venueMenu) { venueMenu.remove(); venueMenu = null; } }
+    function showVenueMenu(x, y, btn) {
+      closeVenueMenu();
+      venueMenu = document.createElement('div');
+      venueMenu.className = 'clc-hmenu'; venueMenu.setAttribute('role', 'menu');
+      venueMenu.style.width = 'auto'; venueMenu.style.minWidth = '120px';
+      venueMenu.innerHTML = '<button type="button" role="menuitem">刪除</button>';
+      venueMenu.addEventListener('click', (e) => {
+        closeVenueMenu();
+        releaseVenueCell(e, btn);
+      });
+      document.body.appendChild(venueMenu);
+      const r = venueMenu.getBoundingClientRect();
+      venueMenu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+      venueMenu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+      venueMenu.querySelector('button').focus({ preventScroll: true });
+      if (navigator.vibrate) navigator.vibrate(10);
+    }
+    // 電腦：右鍵
     document.addEventListener('contextmenu', (e) => {
       const btn = cellReleaseButton(e.target);
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
-      clearTimeout(pressTimer);
-      if (Date.now() - lastLongPress < 1000) return;
-      lastLongPress = Date.now();
-      releaseVenueCell(e, btn);
+      if (Date.now() < venueSuppressClickUntil) return; // 手機長按已開過選單
+      showVenueMenu(e.clientX, e.clientY, btn);
     }, true);
+    // 手機：長按約 550ms
     (() => {
-      let startX, startY;
-      const cancel = () => clearTimeout(pressTimer);
+      let press = null;
+      const cancel = () => { if (press) { clearTimeout(press.timer); press = null; } };
       document.addEventListener('touchstart', (e) => {
         const btn = cellReleaseButton(e.target);
         if (!btn || e.touches.length !== 1) return;
-        startX = e.touches[0].clientX; startY = e.touches[0].clientY;
-        clearTimeout(pressTimer);
-        pressTimer = setTimeout(() => {
-          if (Date.now() - lastLongPress < 1000) return;
-          lastLongPress = Date.now();
-          releaseVenueCell(new Event('longpress'), btn);
-        }, 550);
-      }, {passive: true});
+        const t = e.touches[0];
+        cancel();
+        press = { x: t.clientX, y: t.clientY, timer: setTimeout(() => {
+          if (!press) return;
+          venueSuppressClickUntil = Date.now() + 700;
+          showVenueMenu(press.x, press.y + 12, btn);
+          press = null;
+        }, 550) };
+      }, { passive: true });
       document.addEventListener('touchmove', (e) => {
-        if (Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 10) cancel();
-      }, {passive: true});
+        if (press && Math.hypot(e.touches[0].clientX - press.x, e.touches[0].clientY - press.y) > 10) cancel();
+      }, { passive: true });
       document.addEventListener('touchend', cancel);
       document.addEventListener('touchcancel', cancel);
     })();
+    document.addEventListener('click', (e) => {
+      if (Date.now() < venueSuppressClickUntil && !(venueMenu && venueMenu.contains(e.target))) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    // 關閉：點旁邊、Esc、捲動、縮放視窗
+    document.addEventListener('pointerdown', (e) => { if (venueMenu && !venueMenu.contains(e.target)) closeVenueMenu(); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeVenueMenu(); });
+    window.addEventListener('scroll', closeVenueMenu, { passive: true });
+    window.addEventListener('resize', closeVenueMenu);
 
     async function releaseVenueCell(e, button) {
       e.preventDefault();
@@ -961,7 +987,6 @@
       const venueName = button.dataset.venue;
       const weekDate = button.dataset.week;
       if (!venueName || !weekDate) return;
-      if (!confirm(`確定要釋出【${venueName}】${weekDate} 的場地嗎？\n此格將顯示 n/a；不會刪除小組或正式登記。`)) return;
       const key = `${activeTimeSlot}_${activeLocation}_${weekDate}_${venueName}`;
       const previous = Object.prototype.hasOwnProperty.call(cellOverrides, key)
         ? cellOverrides[key] : undefined;
