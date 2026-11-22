@@ -917,6 +917,43 @@
 
     // 管理員釋出指定週次的單一場地；保留小組名冊及 venue_bookings 正式登記。
     // 使用明確的 n/a 覆寫，重新整理後不會回復為常態預設。
+    // 釋出場地：電腦按右鍵、手機長按格子（✕ 按鈕已隱藏，只當資料來源）。
+    let lastLongPress = 0;
+    let pressTimer;
+    function cellReleaseButton(target) {
+      return isAdmin ? target.closest?.('td')?.querySelector('button[data-venue][data-week]') : null;
+    }
+    document.addEventListener('contextmenu', (e) => {
+      const btn = cellReleaseButton(e.target);
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearTimeout(pressTimer);
+      if (Date.now() - lastLongPress < 1000) return;
+      lastLongPress = Date.now();
+      releaseVenueCell(e, btn);
+    }, true);
+    (() => {
+      let startX, startY;
+      const cancel = () => clearTimeout(pressTimer);
+      document.addEventListener('touchstart', (e) => {
+        const btn = cellReleaseButton(e.target);
+        if (!btn || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => {
+          if (Date.now() - lastLongPress < 1000) return;
+          lastLongPress = Date.now();
+          releaseVenueCell(new Event('longpress'), btn);
+        }, 550);
+      }, {passive: true});
+      document.addEventListener('touchmove', (e) => {
+        if (Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 10) cancel();
+      }, {passive: true});
+      document.addEventListener('touchend', cancel);
+      document.addEventListener('touchcancel', cancel);
+    })();
+
     async function releaseVenueCell(e, button) {
       e.preventDefault();
       e.stopPropagation();
@@ -1196,7 +1233,7 @@
                               onmousedown="event.preventDefault()" onclick="releaseVenueCell(event,this)"
                               aria-label="釋出${window.clcEscapeHtml(v.name)} ${window.clcEscapeHtml(w.date)} 場地為 n/a"
                               title="釋出此週場地為 n/a（不刪除登記）"
-                              class="mt-1 inline-flex items-center justify-center rounded w-[18px] h-[18px] min-w-[18px] text-[11px] leading-none font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 focus-visible:ring-2 focus-visible:ring-rose-500"
+                              class="hidden"
                               contenteditable="false">✕</button>` : ''}
                           </div>
                         </td>
