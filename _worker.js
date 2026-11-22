@@ -861,6 +861,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // 場地查詢短網址：/pm 週六下午、/night 週六晚上。
+    if (url.pathname === '/pm' || url.pathname === '/night') {
+      return Response.redirect(new URL(`/venue?t=${url.pathname === '/pm' ? 'afternoon' : 'night'}`, url).href, 302);
+    }
+
     if (isBlockedPath(url.pathname)) {
       return new Response('Not found', { status: 404 });
     }

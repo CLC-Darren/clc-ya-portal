@@ -290,6 +290,9 @@
                 🔍 查看場地
               </button>
               <a href="signup.html" class="block px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">✏️ 登記場地</a>
+              <button id="publishNoticeMenuBtn" onclick="window.openNoticeDialog(); closePageAdminMenu();" class="hidden w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+                📣 發布通知
+              </button>
               <button onclick="window.openWeeksHolidayModal(); closePageAdminMenu();" class="w-full text-left px-4 py-2.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
                 📅 休會設定
               </button>
@@ -413,6 +416,22 @@
     </div>
   </div>
 
+  <!-- 管理員發布通知（登記通知／確認通知）：自動帶入後可整篇修改，複製貼到 LINE -->
+  <dialog id="noticeDialog" class="w-[calc(100%-2rem)] max-w-lg rounded-2xl p-0 bg-white dark:bg-brand-surface text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-brand-border shadow-2xl backdrop:bg-black/70">
+    <div class="p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <strong>📣 發布通知</strong>
+        <button type="button" onclick="window.closeNoticeDialog()" aria-label="關閉" class="w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5">✕</button>
+      </div>
+      <div class="flex gap-1 p-1 rounded-lg bg-slate-100 dark:bg-white/5 text-sm">
+        <button type="button" id="noticeTabSignup" onclick="window.switchNoticeTab('signup')" class="flex-1 py-1.5 rounded font-bold">登記通知</button>
+        <button type="button" id="noticeTabConfirm" onclick="window.switchNoticeTab('confirm')" class="flex-1 py-1.5 rounded font-bold">確認通知</button>
+      </div>
+      <textarea id="noticeText" aria-label="通知內容" rows="14" class="block w-full rounded-xl p-3 text-sm bg-slate-50 dark:bg-[#11131B] border border-slate-200 dark:border-white/10 outline-none focus:ring-2 focus:ring-sky-500/60 resize-y"></textarea>
+      <button type="button" id="noticeCopyBtn" onclick="window.copyNoticeText()" class="w-full py-2.5 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-sm font-bold active:scale-95">複製，貼到 LINE</button>
+    </div>
+  </dialog>
+
   <!-- 管理員編輯當月週次休會/活動狀態彈窗 -->
   <div id="weeksHolidayModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
@@ -485,7 +504,7 @@
   
 
   <!-- 引入獨立共用 Header 腳本 -->
-  <script src="header.js?v=20261120-venue-opening"></script>
+  <script src="header.js?v=20261122-notice"></script>
 
   <script>
     const BROTHER_GROUPS = [
@@ -711,6 +730,7 @@
       
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
       if (headerBtn) headerBtn.classList.toggle('hidden', !isAdmin);
+      document.getElementById('publishNoticeMenuBtn')?.classList.toggle('hidden', !isAdmin);
       renderVenueAnnouncement();
       refreshVenueMonths();
 
@@ -1721,7 +1741,101 @@
       calculateDynamicMonths();
       renderMonthSelectors();
       await loadMonthData(true);
+      // 短網址 /pm 會帶 ?t=afternoon，直接切到週六下午。
+      if (new URLSearchParams(location.search).get('t') === 'afternoon') switchTimeSlot('afternoon');
     });
+
+    // ===== 發布通知（登記通知／確認通知）=====
+    const NOTICE_SITE = 'https://clc-ya-portal.pages.dev';
+    let noticeTab = 'signup';
+    let noticeGenerated = '';
+
+    function buildNotice(tab) {
+      const [year, month] = activeMonth.split('-');
+      const m = Number(month);
+      const news = venueAnnouncementValue.trim() || '（本月無特別異動）';
+      if (tab === 'signup') {
+        const {end} = window.clcRegistrationDates(window.clcShiftMonth(activeMonth, -1));
+        return `【${year}.${m}月 社青江翠小組場地登記】
+${news}
+
+小組長們平安！
+📋場地登記：${window.clcDateLabel(end)} 前完成。
+${NOTICE_SITE}/signup
+
+📇場地查詢：
+${NOTICE_SITE}/venue
+
+登記如果有問題請直接跟 Darren 聯繫。新版登記原則：若沿用原場地、每週小組皆無異動，可不用填寫！`;
+      }
+      return `【${year}.${m}月 週六社青教會小組場地分配】
+⭐️${m}月小組異動如下：
+${news}
+
+週六下午　${NOTICE_SITE}/pm
+週六晚上　${NOTICE_SITE}/night
+
+❗提醒大家如果有當週一次性換場地的時候，請記得協調打掃區域，原則上就是維持原本分配的掃區，如果是因為不在教會就要麻煩牧區其他小組代理，謝謝！
+
+🗑️ 弟兄小組標黃色週次負責倒垃圾到B5，請將垃圾集中，22:00 從車庫對面的電梯下B5，垃圾倒完後請小組不要再丟食物垃圾到垃圾桶！
+
+🙏 主會堂小組會一起敬拜，敬拜輪值小組請事先預備歌詞。
+
+*請各小組確實進行環境清潔，如有問題請私 LINE Darren，謝謝大家! 打掃注意事項: https://bit.ly/2Zs7p3J
+
+**特別提醒
+「文化路副堂」小組，務必提醒組員：垃圾一定要帶走，不可以留在辦公室垃圾桶喔!!!!
+
+文化路副堂公約：https://bit.ly/3QIDb3C
+
+`;
+    }
+
+    function noticeEdited() {
+      return document.getElementById('noticeText').value !== noticeGenerated;
+    }
+
+    window.switchNoticeTab = function(tab, force) {
+      if (!force && tab === noticeTab) return;
+      if (!force && noticeEdited() && !confirm('切換分頁會放棄目前的修改，確定嗎？')) return;
+      noticeTab = tab;
+      noticeGenerated = buildNotice(tab);
+      document.getElementById('noticeText').value = noticeGenerated;
+      for (const [id, key] of [['noticeTabSignup', 'signup'], ['noticeTabConfirm', 'confirm']]) {
+        const on = key === tab;
+        document.getElementById(id).className = `flex-1 py-1.5 rounded font-bold ${on ? 'bg-[#007E8A] text-white shadow' : 'text-slate-500 dark:text-brand-muted'}`;
+      }
+    };
+
+    window.openNoticeDialog = async function() {
+      if (!isAdmin) return;
+      if (venueAnnouncementMonth !== activeMonth) await loadVenueAnnouncement();
+      window.switchNoticeTab(noticeTab, true);
+      document.getElementById('noticeDialog').showModal();
+    };
+
+    window.closeNoticeDialog = function() {
+      if (noticeEdited() && !confirm('放棄目前的修改？')) return;
+      document.getElementById('noticeDialog').close();
+    };
+
+    document.getElementById('noticeDialog').addEventListener('cancel', (e) => {
+      e.preventDefault();
+      window.closeNoticeDialog();
+    });
+
+    window.copyNoticeText = async function() {
+      const input = document.getElementById('noticeText');
+      const btn = document.getElementById('noticeCopyBtn');
+      try {
+        await navigator.clipboard.writeText(input.value);
+      } catch {
+        input.select();
+        document.execCommand('copy');
+      }
+      btn.textContent = '已複製 ✓';
+      setTimeout(() => { btn.textContent = '複製，貼到 LINE'; }, 1500);
+    };
   </script>
 </body>
 </html>

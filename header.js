@@ -125,11 +125,18 @@ window.clcSaturdayWeeks = function(monthKey) {
 function registrationDates(month) {
   const lastDay = Number(clcEndOfMonth(month).slice(-2));
   const startDay = Number(scheduleSettings.startDay) || 20;
+  // 預設截止：下個月第一次小組（第一個週六）前三天，但不超過本月月底。
+  const next = window.clcShiftMonth(month, 1);
+  const [nextYear, nextMonth] = next.split('-').map(Number);
+  const firstSat = Number(window.clcSaturdayWeeks(next)[0].date.slice(-2));
+  const beforeGroup = new Date(Date.UTC(nextYear, nextMonth - 1, firstSat - 3)).toISOString().slice(0, 10);
+  const monthEnd = `${month}-${lastDay}`;
   return scheduleSettings.registrationDates?.[month] || {
     start: `${month}-${String(Math.min(startDay, lastDay)).padStart(2, '0')}`,
-    end: `${month}-${lastDay}`
+    end: beforeGroup < monthEnd ? beforeGroup : monthEnd
   };
 }
+window.clcRegistrationDates = registrationDates;
 
 window.clcRegistration = (today = window.clcToday()) => {
   const month = today.slice(0, 7);
