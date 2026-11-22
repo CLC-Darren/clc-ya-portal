@@ -155,8 +155,12 @@ window.clcRegistration = (today = window.clcToday()) => {
 };
 
 function venueOpenDate(month) {
+  // 預設：上個月最後一個週六（最後一週小組，休會也算）的隔天才切到這個月的總表。
+  const prev = window.clcShiftMonth(month, -1);
+  const [prevYear, prevMonth] = prev.split('-').map(Number);
+  const lastSat = Number(window.clcSaturdayWeeks(prev).at(-1).date.slice(-2));
   return scheduleSettings.venueOpenDates?.[month]
-    || registrationDates(window.clcShiftMonth(month, -1)).start;
+    || new Date(Date.UTC(prevYear, prevMonth - 1, lastSat + 1)).toISOString().slice(0, 10);
 }
 
 window.clcVenueMonth = (today = window.clcToday()) => {
