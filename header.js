@@ -330,14 +330,14 @@ function renderHeaderComponent() {
               管理員已登入
             </div>
 
-            <!-- 5. 權限管理 (移至頂部) -->
+            <button type="button" onclick="clcEnterGuestView()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
+              👁️ 檢視模式
+            </button>
+            <!-- 權限管理：放在登出上方（中間隔線） -->
             <a href="admin-users.html" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
               👤 權限管理
             </a>
             
-            <button type="button" onclick="clcEnterGuestView()" class="w-full text-left px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-              👁️ 檢視模式
-            </button>
 
             <div class="border-t border-slate-100 dark:border-white/5 my-1.5"></div>
 
