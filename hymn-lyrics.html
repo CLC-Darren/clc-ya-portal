@@ -2278,14 +2278,19 @@
         if (prevFormat !== 'A3') setLayoutFormat(prevFormat); else renderPreview();
         const opt = {
           margin: 0,
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
           jsPDF: { unit: 'mm', format: [297, 420], orientation: 'portrait' },
           pagebreak: { mode: [] }
         };
         const name = currentSong.title.replace(/[【】\/:*?"<>|]/g, '').trim() || '歌詞';
         // 多頁時由上到下接成一張圖，只下載一個檔案。
+        // 頁面往下捲時截圖會整張往下偏、底部被切掉 → 截圖期間先捲回頂端，截完再捲回原位。
         const canvases = [];
-        for (const page of pages) canvases.push(await html2pdf().set(opt).from(page).toCanvas().get('canvas'));
+        const sx = window.scrollX, sy = window.scrollY;
+        window.scrollTo(0, 0);
+        try {
+          for (const page of pages) canvases.push(await html2pdf().set(opt).from(page).toCanvas().get('canvas'));
+        } finally { window.scrollTo(sx, sy); }
         const out = document.createElement('canvas');
         out.width = Math.max(...canvases.map(c => c.width));
         out.height = canvases.reduce((h, c) => h + c.height, 0);
