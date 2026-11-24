@@ -251,6 +251,9 @@
       #printArea > .sheet-page { margin: 0 !important; }
     }
 
+    /* 搜尋框底部淡黃漸層：提示可在這裡輸入 */
+    .search-glow { background-image: linear-gradient(to bottom, transparent 45%, rgba(242,215,92,.30)); }
+    .dark .search-glow { background-image: linear-gradient(to bottom, transparent 45%, rgba(242,215,92,.14)); }
     /* 一鍵列印樣式（快捷鍵 Ctrl+P 容錯保護） */
     @media print {
       body {
@@ -407,7 +410,7 @@
         <!-- 搜尋框（類似 Google）：✕ 清除｜🎤 語音輸入（瀏覽器支援才顯示）｜🔍 搜尋 -->
         <div class="pt-1">
           <div class="relative">
-            <div class="flex items-center gap-0.5 bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-full pl-4 pr-1.5 py-1 focus-within:ring-2 focus-within:ring-[#007E8A]">
+            <div class="search-glow flex items-center gap-0.5 bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-full pl-4 pr-1.5 py-1 focus-within:ring-2 focus-within:ring-[#007E8A]">
               <input type="text" id="hymnSearchInput" autocomplete="off" placeholder="輸入歌名（可打錯字／同音字，例：神本偉大）"
                      class="flex-1 min-w-0 bg-transparent py-1 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none">
               <button type="button" id="hymnSearchClear" onclick="clearHymnSearch()" aria-label="清除" title="清除" class="hidden shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-500/10 hover:text-[#007E8A] dark:hover:text-teal-300 transition disabled:opacity-40">
@@ -565,6 +568,9 @@
 <div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-2">
           <button onclick="triggerPrint()" class="w-full py-3 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-95 flex items-center justify-center space-x-2">
             <span>🖨️ 一鍵列印 (可選另存 PDF)</span>
+          </button>
+          <button onclick="exportToJpgFile()" id="btnDownloadJpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
+            <span>🖼️ 下載 JPG（A3 直向）</span>
           </button>
           <button onclick="exportToPdfFile()" id="btnDownloadPdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
             <span>📥 直接下載 PDF</span>
@@ -2232,6 +2238,61 @@
       } catch (err) {
         console.error('PDF 匯出錯誤：', err);
         alert('匯出失敗，請點選「一鍵列印」並於印表機選單選擇「另存為 PDF」。');
+      } finally {
+        btn.innerText = originalText;
+        btn.disabled = false;
+      }
+    }
+
+    // 下載 JPG：一律用 A3 直向排版輸出（每頁一張），完成後切回原本的紙張。
+    async function exportToJpgFile() {
+      if (isPaperEditorActive()) document.activeElement.blur();
+      askRemoveEmptySections();
+      submitSongForReview();
+      submitEditSuggestion();
+      clearTimeout(redrawAfterBlur);
+      if (typeof html2pdf !== 'function') {
+        alert('圖片套件尚未載入，請稍後再試或改用「一鍵列印」。');
+        return;
+      }
+      const btn = document.getElementById('btnDownloadJpg');
+      const originalText = btn.innerText;
+      btn.innerText = '⏳ 正在產生 JPG...';
+      btn.disabled = true;
+      const prevFormat = currentFormat;
+      try {
+        try { await document.fonts?.ready; } catch (_) {}
+        if (prevFormat !== 'A3') setLayoutFormat('A3');
+        exportingPaper = true;
+        try { renderPreview(); } finally { exportingPaper = false; }
+        const pages = Array.from(document.querySelectorAll('#printArea .sheet-page')).map(original => {
+          const clone = original.cloneNode(true);
+          clone.removeAttribute('id');
+          clone.style.margin = '0';
+          clone.style.boxShadow = 'none';
+          clone.querySelectorAll('.no-print').forEach(el => el.remove());
+          return clone;
+        });
+        if (prevFormat !== 'A3') setLayoutFormat(prevFormat); else renderPreview();
+        const opt = {
+          margin: 0,
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: [297, 420], orientation: 'portrait' },
+          pagebreak: { mode: [] }
+        };
+        const name = currentSong.title.replace(/[【】\/:*?"<>|]/g, '').trim() || '歌詞';
+        for (let i = 0; i < pages.length; i++) {
+          const canvas = await html2pdf().set(opt).from(pages[i]).toCanvas().get('canvas');
+          const a = document.createElement('a');
+          a.href = canvas.toDataURL('image/jpeg', 0.95);
+          a.download = `${name}_A3${pages.length > 1 ? '_' + (i + 1) : ''}.jpg`;
+          document.body.appendChild(a); a.click(); a.remove();
+          if (i < pages.length - 1) await new Promise(r => setTimeout(r, 400));
+        }
+      } catch (err) {
+        console.error('JPG 匯出錯誤：', err);
+        alert('JPG 匯出失敗，請稍後再試。');
+        if (currentFormat !== prevFormat) setLayoutFormat(prevFormat);
       } finally {
         btn.innerText = originalText;
         btn.disabled = false;
