@@ -251,9 +251,11 @@
       #printArea > .sheet-page { margin: 0 !important; }
     }
 
-    /* 搜尋框底部淡黃漸層：提示可在這裡輸入 */
-    .search-glow { background-image: linear-gradient(to bottom, transparent 45%, rgba(242,215,92,.30)); }
-    .dark .search-glow { background-image: linear-gradient(to bottom, transparent 45%, rgba(242,215,92,.14)); }
+    /* 搜尋框：黃色外框＋淡淡光暈，提示可在這裡輸入（點進去輸入時改回原本的藍綠色框） */
+    .search-glow { border-color: #E2BE3A !important; }
+    .search-glow:not(:focus-within) { box-shadow: 0 0 0 3px rgba(242,215,92,.22), 0 0 12px rgba(242,215,92,.35); }
+    .dark .search-glow { border-color: rgba(242,215,92,.55) !important; }
+    .dark .search-glow:not(:focus-within) { box-shadow: 0 0 0 3px rgba(242,215,92,.10), 0 0 12px rgba(242,215,92,.18); }
     /* 一鍵列印樣式（快捷鍵 Ctrl+P 容錯保護） */
     @media print {
       body {
