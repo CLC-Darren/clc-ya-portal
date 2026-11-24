@@ -565,14 +565,14 @@
           <button id="userSubmitBtn" type="button" onclick="submitSongByUser()" class="w-full py-3 rounded-2xl border-2 border-[#007E8A] text-[#007E8A] dark:text-teal-300 hover:bg-teal-500/10 font-extrabold text-sm transition active:scale-[0.99]">📨 提交歌詞</button>
           <p id="userSubmitStatus" class="hidden text-xs"></p>
         </div>
-<div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-2">
-          <button onclick="triggerPrint()" class="w-full py-3 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-95 flex items-center justify-center space-x-2">
+<div id="downloadActions" class="no-print rounded-2xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border p-4 shadow-sm space-y-3 sm:space-y-2">
+          <button onclick="triggerPrint()" class="w-full py-4 sm:py-3 rounded-2xl bg-[#007E8A] hover:bg-[#006C77] text-white font-extrabold text-sm shadow-lg shadow-[#007E8A]/25 transition active:scale-95 flex items-center justify-center space-x-2">
             <span>🖨️ 一鍵列印 (可選另存 PDF)</span>
           </button>
-          <button onclick="exportToJpgFile()" id="btnDownloadJpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
+          <button onclick="exportToJpgFile()" id="btnDownloadJpg" class="w-full py-4 sm:py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
             <span>🖼️ 下載 JPG（A3 直向）</span>
           </button>
-          <button onclick="exportToPdfFile()" id="btnDownloadPdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
+          <button onclick="exportToPdfFile()" id="btnDownloadPdf" class="w-full py-4 sm:py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
             <span>📥 直接下載 PDF</span>
           </button>
         </div>
@@ -2244,7 +2244,7 @@
       }
     }
 
-    // 下載 JPG：一律用 A3 直向排版輸出（每頁一張），完成後切回原本的紙張。
+    // 下載 JPG：一律用 A3 直向排版輸出（多頁接成一張），完成後切回原本的紙張。
     async function exportToJpgFile() {
       if (isPaperEditorActive()) document.activeElement.blur();
       askRemoveEmptySections();
@@ -2281,14 +2281,21 @@
           pagebreak: { mode: [] }
         };
         const name = currentSong.title.replace(/[【】\/:*?"<>|]/g, '').trim() || '歌詞';
-        for (let i = 0; i < pages.length; i++) {
-          const canvas = await html2pdf().set(opt).from(pages[i]).toCanvas().get('canvas');
-          const a = document.createElement('a');
-          a.href = canvas.toDataURL('image/jpeg', 0.95);
-          a.download = `${name}_A3${pages.length > 1 ? '_' + (i + 1) : ''}.jpg`;
-          document.body.appendChild(a); a.click(); a.remove();
-          if (i < pages.length - 1) await new Promise(r => setTimeout(r, 400));
-        }
+        // 多頁時由上到下接成一張圖，只下載一個檔案。
+        const canvases = [];
+        for (const page of pages) canvases.push(await html2pdf().set(opt).from(page).toCanvas().get('canvas'));
+        const out = document.createElement('canvas');
+        out.width = Math.max(...canvases.map(c => c.width));
+        out.height = canvases.reduce((h, c) => h + c.height, 0);
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        let y = 0;
+        for (const c of canvases) { ctx.drawImage(c, 0, y); y += c.height; }
+        const a = document.createElement('a');
+        a.href = out.toDataURL('image/jpeg', 0.95);
+        a.download = `${name}_A3.jpg`;
+        document.body.appendChild(a); a.click(); a.remove();
       } catch (err) {
         console.error('JPG 匯出錯誤：', err);
         alert('JPG 匯出失敗，請稍後再試。');
