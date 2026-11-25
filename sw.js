@@ -1,10 +1,3 @@
-const CACHE_NAME = 'clc-ya-portal-v1';
-self.addEventListener('install', (e) => {
-  self.skipWaiting();
-});
-self.addEventListener('activate', (e) => {
-  e.waitUntil(clients.claim());
-});
-self.addEventListener('fetch', (e) => {
-  // Let network handle requests directly
-});
+importScripts('./offline-navigation.v1.js');
+
+installOfflineNavigation({ title: 'CLC YA', version: '1' });
