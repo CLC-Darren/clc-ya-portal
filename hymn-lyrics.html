@@ -840,7 +840,109 @@
       });
     }
 
-    async function loadLibrarySong(item) {
+    const pendingUsage = new Set();
+    let usageSession;
+    async function recordHymnUsage(song, action) {
+      if (!song?.title || !window.db) return;
+      try {
+        const songId = await song.id;
+        if (!songId) return;
+        if (!usageSession) {
+          usageSession = sessionStorage.getItem('hymn-usage-session') || crypto.randomUUID();
+          sessionStorage.setItem('hymn-usage-session', usageSession);
+        }
+        const kind = action === 'search' ? 'search' : 'download';
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([usageSession, songId, kind])));
+        const key = 'hymn-usage-' + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+        if (pendingUsage.has(key) || sessionStorage.getItem(key)) return;
+        pendingUsage.add(key);
+        try {
+          await window.db.collection('hymn_usage').doc(key.slice(11)).set({
+            songId, title: song.title, kind, action,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          sessionStorage.setItem(key, '1');
+        } finally {
+          pendingUsage.delete(key);
+        }
+      } catch (err) {
+        if (err?.code !== 'permission-denied') console.warn('使用紀錄寫入失敗：', err);
+      }
+    }
+
+    async function finishFetchedHymn(raw) {
+      const song = currentSong;
+      const title = song.title.replace(/^【|】$/g, '').trim().slice(0, 120);
+      const id = song._id || Promise.resolve().then(async () => {
+        const identity = JSON.stringify([title.normalize('NFKC').toLowerCase(), raw.normalize('NFKC').replace(/\s+/g, '')]);
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+        return 'external-' + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+      }).catch(() => '');
+      const usage = { id, title };
+      song._usage = usage;
+      recordHymnUsage(usage, 'search');
+      const preset = await applySavedLayout(song);
+      if (preset === 'missing') offerHymnLayout(song, usage, raw).catch(err => console.warn('AI 排版檢查失敗：', err));
+    }
+
+    const layoutOffered = new Set();
+    async function offerHymnLayout(song, usage, raw) {
+      if (isPptTab() || song !== currentSong || song._usage !== usage) return;
+      if (song.sections.length !== 1 || song.sections[0].label !== 'Verse') return;
+      const lines = song.sections[0].lines.slice();
+      if (lines.length < 8 || lines.length > 40 || lines.join('').length > 1600) return;
+      const source = raw.replace(/\r\n?/g, '\n').split('\n').map(line => line.trim());
+      const start = source.findIndex(line => line === lines[0]);
+      if (start < 0 || JSON.stringify(source.slice(start).filter(Boolean)) !== JSON.stringify(lines)) return;
+      const cuts = [];
+      let count = 0;
+      for (const line of source.slice(start)) {
+        if (line) count++;
+        else if (count >= 2 && count <= lines.length - 2 && cuts.at(-1) !== count) cuts.push(count);
+      }
+      if (!cuts.length || cuts.length > 12) return;
+      const id = await usage.id;
+      if (!id || song !== currentSong || song._usage !== usage || isPptTab()) return;
+      const offerKey = id + '|' + song._basis + '|' + cuts.join(',');
+      const dialog = document.getElementById('hymnAiLayoutDialog');
+      if (dialog.open || layoutOffered.has(offerKey)) return;
+      const before = JSON.stringify(snapshotPaper());
+      const stillCurrent = () => song === currentSong && song._usage === usage && !isPptTab() && before === JSON.stringify(snapshotPaper());
+      const available = await apiJson('api/hymn-layout-check', 4000).catch(() => null);
+      if (!available?.enabled || !stillCurrent() || dialog.open || layoutOffered.has(offerKey)) return;
+      layoutOffered.add(offerKey);
+      dialog.returnValue = '';
+      dialog.showModal();
+      await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+      if (dialog.returnValue !== 'apply' || !stillCurrent()) return;
+      try {
+        const res = await fetch('api/hymn-layout-check', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lines, cuts }), signal: AbortSignal.timeout(12000)
+        });
+        if (!res.ok) throw new Error('AI 排版暫時無法使用');
+        const { breaks } = await res.json();
+        syncActiveBlock();
+        if (!stillCurrent()) return;
+        if (!Array.isArray(breaks) || breaks.some((n, i) => !cuts.includes(n) || n - (breaks[i - 1] || 0) < 2)) return;
+        if (!breaks.length) { showStatus('AI 沒有建議調整這首歌的排版。', 'amber'); return; }
+        const sections = [...breaks, lines.length].map((end, i) => ({
+          label: i === 0 ? song.sections[0].label : '',
+          lines: lines.slice(i === 0 ? 0 : breaks[i - 1], end)
+        }));
+        pushHistory();
+        leaveEditor();
+        typingOpen = false;
+        for (const format of LAYOUT_FORMATS) song.byFormat[format] = cloneSections(sections);
+        song.sections = song.byFormat[currentFormat];
+        renderPreview();
+        showStatus('已套用 AI 分段。可以按「復原」回到原本的排版。', 'amber');
+      } catch (err) {
+        if (stillCurrent()) showStatus('AI 排版暫時無法使用，請稍後再試。', 'amber');
+      }
+    }
+
+    async function loadLibrarySong(item, track = true) {
       if (setlistFull()) { warnSetlistFull(); return; }
       const input = document.getElementById('hymnSearchInput');
       showProgress(`⏳ 正在載入：${item.title}${item.note ? '（' + item.note + '）' : ''}...`);
@@ -853,7 +955,7 @@
         currentSong._id = data.id || item.id;
         renderAll();
         showStatus(`✅ 已載入【${item.title}】${item.note ? '（' + item.note + '）' : ''}，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
-        const layoutDone = applySavedLayout(currentSong);
+        const layoutDone = track ? finishFetchedHymn(data.lyrics) : applySavedLayout(currentSong);
         loadPptLayout(currentSong);
         input.value = ''; syncHymnSearchClear();
         return layoutDone;
@@ -955,7 +1057,7 @@
             currentSong._id = own.id || null;
             renderAll();
             showStatus(`✅ 成功抓取！來源：${own.source}。請確認歌詞與段落。`, 'emerald');
-            applySavedLayout(currentSong);
+            finishFetchedHymn(own.lyrics);
             loadPptLayout(currentSong);
             input.value = ''; syncHymnSearchClear();
             return;
@@ -977,6 +1079,7 @@
               parseRawLyricsIntoSong(songTitle, data.lyrics);
               renderAll();
               showStatus(`✅ 成功抓取！來源：${data.source}。請確認歌詞版本與使用授權。`, 'emerald');
+            finishFetchedHymn(data.lyrics);
               input.value = ''; syncHymnSearchClear();
               return;
             }
@@ -1192,6 +1295,7 @@
       currentSong.byFormat = null;
       currentSong._id = null;
       currentSong._basis = lyricsBasis(text);
+      currentSong._usage = null;
       ensureFormatCopies(currentSong);
       resetLayoutDefaults();
       resetPaperHistory();
@@ -2047,7 +2151,9 @@
       try { renderPreview(); } finally { exportingPaper = false; }
 
       const printArea = document.getElementById('printArea');
+      const usage = currentSong._usage;
       if (!printArea) {
+        recordHymnUsage(usage, 'print');
         window.print();
         return;
       }
@@ -2171,6 +2277,7 @@
         new Promise(ok => setTimeout(ok, 4000))
       ]).catch(() => {});
       fontsReady.then(() => setTimeout(() => {
+        recordHymnUsage(usage, 'print');
         iframe.contentWindow.print();
         setTimeout(() => {
           if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
@@ -2198,6 +2305,7 @@
       const originalText = btn.innerText;
       btn.innerText = '⏳ 正在產生 PDF...';
       btn.disabled = true;
+      const usage = currentSong._usage;
       const pageEls = Array.from(element.querySelectorAll('.sheet-page'));
       const size = currentFormat === 'A4' ? [210, 297] : currentFormat === 'A3' ? [297, 420] : [420, 297];
       const orientation = currentFormat === 'A2' ? 'landscape' : 'portrait';
@@ -2237,6 +2345,7 @@
           }
         }
         pdf.save(`${currentSong.title.replace(/[【】\/:*?"<>|]/g, '').trim() || '歌詞'}_${currentFormat === 'A2' ? 'A3多拚' : currentFormat}.pdf`);
+        recordHymnUsage(usage, 'pdf');
       } catch (err) {
         console.error('PDF 匯出錯誤：', err);
         alert('匯出失敗，請點選「一鍵列印」並於印表機選單選擇「另存為 PDF」。');
@@ -2282,6 +2391,7 @@
           jsPDF: { unit: 'mm', format: [297, 420], orientation: 'portrait' },
           pagebreak: { mode: [] }
         };
+        const usage = currentSong._usage;
         const name = currentSong.title.replace(/[【】\/:*?"<>|]/g, '').trim() || '歌詞';
         // 多頁時由上到下接成一張圖，只下載一個檔案。
         // 頁面往下捲時截圖會整張往下偏、底部被切掉 → 截圖期間先捲回頂端，截完再捲回原位。
@@ -2303,6 +2413,7 @@
         a.href = out.toDataURL('image/jpeg', 0.95);
         a.download = `${name}_A3.jpg`;
         document.body.appendChild(a); a.click(); a.remove();
+        recordHymnUsage(usage, 'jpg');
       } catch (err) {
         console.error('JPG 匯出錯誤：', err);
         alert('JPG 匯出失敗，請稍後再試。');
@@ -2817,10 +2928,13 @@
     }
     async function applySavedLayout(song) {
       updateLayoutSaveUi();
-      if (!song?._id || !window.db) return;
+      if (!song?._id) return 'missing';
+      if (!window.db) return 'unknown';
+      const { _id: id, _basis: basis, _usage: usage } = song;
       try {
-        const snap = await window.db.collection('hymn_layouts').doc(song._id).get();
-        if (!snap.exists || song !== currentSong) return;
+        const snap = await window.db.collection('hymn_layouts').doc(id).get();
+        if (song !== currentSong || song._id !== id || song._basis !== basis || song._usage !== usage) return 'unknown';
+        if (!snap.exists) return 'missing';
         const d = snap.data() || {}, f = d.formats || {};
         const sameLyrics = d.basis === song._basis;
         // 三種紙張的分段一律以 A3 為準（A3 沒存時用任一種有存的），只有字級、行距各自保留
@@ -2836,7 +2950,8 @@
         rememberInitialLayout(song);
         renderAll();
         setLayoutSaveStatus(sameLyrics ? '已套用管理員儲存的預設排版。' : '歌詞已在後台修改過，只套用預設字級；段落請重新排好再存一次。');
-      } catch (err) { console.warn('預設排版讀取失敗：', err); }
+        return sameLyrics && master ? 'saved' : 'missing';
+      } catch (err) { console.warn('預設排版讀取失敗：', err); return 'unknown'; }
     }
     // =========================================================================
     // 使用者修改建議（後台「📥 待審核」可開關）：一般使用者改過歌詞庫歌曲的排版並列印／下載 PDF 時，
@@ -2880,7 +2995,7 @@
         if (!snap.exists) throw new Error('找不到這筆修改建議（可能已經處理過）');
         const x = snap.data();
         if (document.getElementById('pptWorkspace') && !document.getElementById('pptWorkspace').classList.contains('hidden')) switchLyricsTab('print');
-        await loadLibrarySong({ id: x.songId, title: String(x.title || '').replace(/^【|】$/g, '') });
+        await loadLibrarySong({ id: x.songId, title: String(x.title || '').replace(/^【|】$/g, '') }, false);
         if (!isValidSections(x.sections)) throw new Error('修改建議的內容不完整');
         ensureFormatCopies(currentSong);
         for (const f of LAYOUT_FORMATS) currentSong.byFormat[f] = cloneSections(x.sections);
@@ -3322,5 +3437,14 @@
     function closeUploadModal(id){ const m=document.getElementById(id); if(!m) return; m.classList.add('hidden'); m.classList.remove('flex'); }
     document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.upl-modal.flex').forEach(m=>closeUploadModal(m.id)); });
   </script>
+  <dialog id="hymnAiLayoutDialog" class="m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-2xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/40 dark:bg-slate-800 dark:text-white" aria-labelledby="hymnAiLayoutTitle">
+    <form method="dialog" class="space-y-4">
+      <h2 id="hymnAiLayoutTitle" class="font-bold">要不要試試 AI 推薦排版？</h2>
+      <div class="flex justify-end gap-3">
+        <button value="cancel" autofocus class="rounded-lg px-3 py-2">先不用</button>
+        <button value="apply" class="rounded-lg bg-teal-700 px-3 py-2 font-bold text-white">試試看</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

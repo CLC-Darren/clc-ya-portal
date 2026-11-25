@@ -36,11 +36,20 @@
   function onAdminState() {
     if (!window.canViewAdmin) {
       S.entered = false;
+      if (S.canEdit) { S.canEdit = false; showTab('songs'); }
+      usage.rows = null;
+      $('usageRows').replaceChildren();
       $('panel').classList.add('hidden'); $('viewerNote').classList.add('hidden');
       gate('請先使用已授權的 Google 管理員帳號登入後才能管理歌詞。<button class="btn btn-primary ml-2" onclick="triggerAdminLogin()">管理員登入</button>');
       return;
     }
     S.canEdit = !!window.isAdmin;
+    $('tabBtnUsage').classList.toggle('hidden', !S.canEdit);
+    if (!S.canEdit && !$('tabUsage').classList.contains('hidden')) {
+      showTab('songs');
+      usage.rows = null;
+      $('usageRows').replaceChildren();
+    }
     gate('', false);
     $('viewerNote').classList.toggle('hidden', S.canEdit);
     $('panel').classList.remove('hidden');
@@ -1118,7 +1127,84 @@
     finally { S.busy = false; $('btnSaveSources').disabled = !S.canEdit; }
   }
 
+  const usage = { rows: null, request: 0 };
+  function setUsageDates() {
+    const parts = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Taipei', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+    const date = Object.fromEntries(parts.map(p => [p.type, Number(p.value)]));
+    const today = new Date(Date.UTC(date.year, date.month - 1, date.day));
+    const priorMonthDays = new Date(Date.UTC(date.year, date.month - 1, 0)).getUTCDate();
+    const from = new Date(Date.UTC(date.year, date.month - 2, Math.min(date.day, priorMonthDays)));
+    $('usageFrom').value = from.toISOString().slice(0, 10);
+    $('usageTo').value = today.toISOString().slice(0, 10);
+  }
+
+  function renderUsage() {
+    if (!usage.rows) return;
+    const q = $('usageSearch').value.trim().normalize('NFKC').toLowerCase();
+    const rows = usage.rows.filter(x => x.title.normalize('NFKC').toLowerCase().includes(q));
+    $('usageSearchTotal').textContent = rows.reduce((sum, x) => sum + x.search, 0).toLocaleString('zh-TW');
+    $('usageDownloadTotal').textContent = rows.reduce((sum, x) => sum + x.download, 0).toLocaleString('zh-TW');
+    $('usageRows').innerHTML = rows.map(x => `<tr class="border-t border-slate-200 dark:border-brand-border">
+      <td class="p-2">${esc(x.title)}${x.note ? ` <small>(${esc(x.note)})</small>` : ''}</td>
+      <td class="p-2 text-right">${x.search}</td><td class="p-2 text-right">${x.download}</td></tr>`).join('');
+    $('usageStatus').textContent = rows.some(row => row.search || row.download) ? '' : '這個範圍沒有符合的歌曲使用紀錄。';
+    $('usageTotals').hidden = false;
+    $('usageTable').hidden = !rows.length;
+  }
+
+  async function loadUsage() {
+    const request = ++usage.request;
+    usage.rows = null;
+    $('usageTotals').hidden = true;
+    $('usageTable').hidden = true;
+    const from = new Date($('usageFrom').value + 'T00:00:00+08:00');
+    const to = new Date($('usageTo').value + 'T00:00:00+08:00');
+    if (!Number.isFinite(+from) || !Number.isFinite(+to) || from > to) {
+      $('usageStatus').textContent = '請選擇有效的起始和結束日期。';
+      return;
+    }
+    $('usageStatus').textContent = '讀取中…';
+    try {
+      const end = new Date(+to + 86400000);
+      const query = window.db.collection('hymn_usage').where('createdAt', '>=', from).where('createdAt', '<', end).orderBy('createdAt').limit(500);
+      const counts = new Map();
+      let last = null;
+      while (request === usage.request && S.canEdit) {
+        const snap = await (last ? query.startAfter(last) : query).get();
+        for (const doc of snap.docs) {
+          const { songId, title, kind } = doc.data();
+          if (!songId || !title || !['search', 'download'].includes(kind)) continue;
+          if (!counts.has(songId)) counts.set(songId, { title, search: 0, download: 0 });
+          const row = counts.get(songId);
+          row.title = title;
+          row[kind]++;
+        }
+        if (snap.size < 500) break;
+        last = snap.docs.at(-1);
+      }
+      if (request !== usage.request || !S.canEdit) return;
+      for (const [id, song] of S.fs) {
+        const row = counts.get(id) || { search: 0, download: 0 };
+        row.title = song.title || row.title;
+        row.note = song.note;
+        if (row.title) counts.set(id, row);
+      }
+      usage.rows = [...counts.values()].sort((a, b) => b.download - a.download || b.search - a.search || a.title.localeCompare(b.title, 'zh-TW'));
+      renderUsage();
+    } catch (err) {
+      if (request === usage.request) $('usageStatus').textContent = err?.code === 'permission-denied'
+        ? '目前無法讀取使用紀錄，請確認線上 Firestore 規則已開啟此功能。'
+        : '讀取使用紀錄失敗：' + friendly(err);
+    }
+  }
+
   function showTab(t) {
+    if (t === 'usage' && !S.canEdit) return;
+    $('tabUsage').classList.toggle('hidden', t !== 'usage');
+    $('tabBtnUsage').className = 'btn ' + (t === 'usage' ? 'tab-on' : 'btn-ghost');
+    $('tabBtnUsage').classList.toggle('hidden', !S.canEdit);
+    if (t === 'usage') loadUsage();
+    else ++usage.request;
     $('tabSongs').classList.toggle('hidden', t !== 'songs'); $('tabSources')?.classList.toggle('hidden', t !== 'sources');
     $('tabSubs').classList.toggle('hidden', t !== 'subs');
     $('tabTrash')?.classList.toggle('hidden', t !== 'trash');
@@ -1298,6 +1384,10 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initializeBulk();
+    setUsageDates();
+    $('usageSearch').addEventListener('input', renderUsage);
+    $('usageFrom').addEventListener('change', loadUsage);
+    $('usageTo').addEventListener('change', loadUsage);
     $('fSearch').addEventListener('input', () => { S.f.page = 0; renderList(); });
     $('fCategory').addEventListener('change', e => { S.f.cat = e.target.value; S.f.page = 0; renderList(); });
     $('fStatus').addEventListener('change', e => { S.f.status = e.target.value; S.f.page = 0; renderList(); });

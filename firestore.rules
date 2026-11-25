@@ -206,6 +206,22 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.token.email;
     }
 
+    // 每分頁 session、歌曲、事件類別各一筆。訪客可新增，僅管理員可查詢。
+    match /hymn_usage/{eventId} {
+      function validUsage(data) {
+        return data.keys().hasAll(['songId', 'title', 'kind', 'action', 'createdAt'])
+          && data.keys().hasOnly(['songId', 'title', 'kind', 'action', 'createdAt'])
+          && data.songId is string
+          && data.songId.matches('^([a-f0-9]{24}|external-[a-f0-9]{64})$')
+          && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+          && ((data.kind == 'search' && data.action == 'search') ||
+              (data.kind == 'download' && data.action in ['print', 'jpg', 'pdf']))
+          && data.createdAt == request.time;
+      }
+      allow create: if eventId.matches('^[a-f0-9]{64}$') && validUsage(request.resource.data);
+      allow read: if isAdmin();
+    }
+
     // ---------- 使用者修改建議（每週二寄信給管理員審核）----------
     match /hymn_edit_suggestions/{sugId} {
       // 使用者修改建議：一般使用者只能「新增」（不能讀或改）；管理員可讀、改狀態、刪除。
