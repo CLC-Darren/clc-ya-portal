@@ -7,7 +7,6 @@
   const baseAdmins = (window.ADMIN_WHITELIST || []).map(x => String(x).trim().toLowerCase());
   let busy = false;
   let canEdit = false; // 只有 admin 可編輯；viewer 為唯讀
-  let reviewLinkOpened = false;
 
   // 寄信改由 Firestore queue + Google Apps Script 處理。
   // 不直接從瀏覽器呼叫 GAS Web App，避免跨域、權限及公開寄信端點問題。
@@ -41,20 +40,6 @@
       if (unsubscribe) unsubscribe();
     });
     return ref.id;
-  }
-
-  async function maybeOpenReviewLink() {
-    const month = new URLSearchParams(window.location.search).get('reviewMonth');
-    if (reviewLinkOpened || !month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
-    if (!await allowed() || typeof window.openGroupRegistrationStatusModal !== 'function') return;
-    reviewLinkOpened = true;
-    try {
-      await window.openGroupRegistrationStatusModal(month);
-      if (typeof window.filterStatusDisplay === 'function') window.filterStatusDisplay('pending');
-    } catch (e) {
-      reviewLinkOpened = false;
-      console.warn('無法直接開啟審核列表：', e);
-    }
   }
 
   function baseRows(records, loaded) {
@@ -190,10 +175,6 @@
     }));
   }
 
-  async function allowed() {
-    return !!(window.auth && window.auth.currentUser && await window.clcIsAuthorizedAdmin(window.auth.currentUser));
-  }
-
   async function render() {
     const roleNow = (window.auth && window.auth.currentUser) ? await window.clcGetAdminRole(window.auth.currentUser) : null;
     canEdit = roleNow === 'admin';
@@ -219,7 +200,6 @@
       }));
       showRows(records,true);
       $('usersListStatus').textContent='勾選或取消勾選後會立即儲存；新管理員使用相同 Google Email 登入。';
-      await maybeOpenReviewLink();
     }catch(e){
       showRows(null,false);
       $('usersListStatus').innerHTML='<span class="text-amber-400 font-semibold">Firestore 權限尚未設定：</span>原本兩位管理員仍可登入，但無法讀取其他管理員或儲存通知設定。請合併並發布更新包中的 Firestore Rules。錯誤：'+esc(e.message);
