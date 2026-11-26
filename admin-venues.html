@@ -197,7 +197,7 @@
       </div>
 
       <!-- 標題與動作列 -->
-      <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2 rounded-xl shadow-sm">
+      <div class="sticky top-[47px] z-20 flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2 rounded-xl shadow-sm">
         <div class="min-w-0">
           <h2 id="currentLocationTitle" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white truncate">
             教會本堂常態空間 (週六晚上)
@@ -205,6 +205,7 @@
           <p class="text-[11px] text-slate-400 dark:text-brand-muted truncate">
             點擊文字可直接編輯；按住 ⠿ 拖曳排序後按「儲存空間設定」；預設小組留空即為空空間 (n/a)
           </p>
+          <span id="venueUnsavedStatus" role="status" class="block text-[11px] font-bold text-amber-700 dark:text-amber-300"></span>
         </div>
 
         <div class="flex items-center space-x-1.5 shrink-0">
@@ -225,7 +226,7 @@
     <!-- ========================================================================= -->
     <div id="sectionGroupsManagement" class="hidden space-y-3">
       
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
+      <div class="sticky top-[47px] z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
         <div>
           <h2 class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
             <span>👥 社青小組名冊與常態預設管理</span>
@@ -233,6 +234,7 @@
           <p class="text-[11px] text-slate-400 dark:text-brand-muted mt-0.5">
             在此新增或調整小組，<strong>登記頁面（signup.html）與後台統計將即時同步連動</strong>。
           </p>
+          <span id="groupUnsavedStatus" role="status" class="block text-[11px] font-bold text-amber-700 dark:text-amber-300"></span>
         </div>
 
         <div class="flex items-center space-x-2 shrink-0">
@@ -263,6 +265,15 @@
   <footer class="border-t border-slate-200 dark:border-white/10 py-3.5 text-center text-[10px] md:text-xs text-slate-500 dark:text-brand-muted">
     <p>© 2026 CLC Young Adults Ministry. Powered by Cloudflare & GitHub.</p>
   </footer>
+
+  <dialog id="unsavedChangesDialog" aria-labelledby="unsavedChangesTitle" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/60 dark:border-brand-border dark:bg-[#161924] dark:text-white">
+    <h2 id="unsavedChangesTitle" class="text-base font-extrabold">有未儲存的修改</h2>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">離開後會捨棄這次修改。你可以繼續編輯，並在原頁面儲存。</p>
+    <form method="dialog" class="mt-5 flex flex-wrap justify-end gap-2">
+      <button value="continue" autofocus class="rounded-lg bg-[#007E8A] px-3 py-2 text-sm font-bold text-white">繼續編輯</button>
+      <button value="discard" class="rounded-lg border border-rose-500/50 px-3 py-2 text-sm font-bold text-rose-700 dark:text-rose-300">放棄修改並離開</button>
+    </form>
+  </dialog>
 
   <!-- 新增/編輯小組 Modal -->
   <div id="groupEditModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
@@ -455,6 +466,62 @@
     let activeTimeSlot = 'night';
     let activeLocation = 'church';
     let currentList = [];
+    let savedVenues = '[]';
+    let savedGroups = '[]';
+    let venueLoadId = 0;
+    let groupLoadId = 0;
+    let activeAdminTab = 'venues';
+
+    function hasVenueChanges() {
+      return JSON.stringify(currentList) !== savedVenues;
+    }
+
+    function hasGroupChanges() {
+      return JSON.stringify(currentGroupsList) !== savedGroups;
+    }
+
+    function warnBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+
+    function updateUnsavedStatus() {
+      const venuesChanged = hasVenueChanges();
+      const groupsChanged = hasGroupChanges();
+      document.getElementById('venueUnsavedStatus').textContent = venuesChanged ? '有未儲存的修改' : '';
+      document.getElementById('groupUnsavedStatus').textContent = groupsChanged ? '有未儲存的修改' : '';
+      if (venuesChanged || groupsChanged) {
+        window.addEventListener('beforeunload', warnBeforeUnload);
+      } else {
+        window.removeEventListener('beforeunload', warnBeforeUnload);
+      }
+    }
+
+    function confirmDiscardChanges(onDiscard) {
+      const dialog = document.getElementById('unsavedChangesDialog');
+      if (dialog.open) return;
+      dialog.returnValue = '';
+      dialog.addEventListener('close', () => {
+        if (dialog.returnValue === 'discard') onDiscard();
+      }, { once: true });
+      dialog.showModal();
+    }
+
+    document.addEventListener('click', event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download') ||
+          event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+          (!hasVenueChanges() && !hasGroupChanges())) return;
+      const destination = new URL(link.href);
+      if (!['http:', 'https:'].includes(destination.protocol)) return;
+      if (destination.hash && destination.href.split('#')[0] === location.href.split('#')[0]) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      confirmDiscardChanges(() => {
+        window.removeEventListener('beforeunload', warnBeforeUnload);
+        window.location.assign(destination.href);
+      });
+    }, true);
 
     // 頁面右上角管理選單沿用 Header 既有管理員驗證結果。
     function closePresetAdminMenu() {
@@ -505,12 +572,33 @@
         alert("此頁面僅限系統管理員存取！即將跳轉回總表。");
         window.location.href = "venue.html";
       } else {
-        loadCurrentConfig();
-        loadGroupsRegistry();
+        applyReadOnlyView(document.getElementById('tableDisplayArea'));
+        applyReadOnlyView(document.getElementById('groupsTableArea'));
+        if (!hasVenueChanges()) loadCurrentConfig();
+        if (!hasGroupChanges()) loadGroupsRegistry();
       }
     });
 
     function switchAdminMainTab(mode) {
+      if (mode === activeAdminTab) return;
+      const leavingVenues = activeAdminTab === 'venues';
+      const saveButton = document.getElementById(leavingVenues ? 'saveBtn' : 'saveGroupsBtn');
+      if (saveButton.getAttribute('aria-busy') === 'true') return;
+      if (leavingVenues ? hasVenueChanges() : hasGroupChanges()) {
+        confirmDiscardChanges(() => {
+          if (leavingVenues) {
+            currentList = JSON.parse(savedVenues);
+            renderVenuesTable();
+          } else {
+            currentGroupsList = JSON.parse(savedGroups);
+            updateGroupZoneFilterOptions();
+            renderGroupsTable();
+          }
+          switchAdminMainTab(mode);
+        });
+        return;
+      }
+      activeAdminTab = mode;
       const isVenues = (mode === 'venues');
       document.getElementById('sectionVenuesManagement').classList.toggle('hidden', !isVenues);
       document.getElementById('sectionGroupsManagement').classList.toggle('hidden', isVenues);
@@ -533,6 +621,15 @@
     function getDocKey() { return `venues_${activeLocation}_${activeTimeSlot}`; }
 
     function switchTimeSlot(slot) {
+      if (activeTimeSlot === slot || document.getElementById('saveBtn').getAttribute('aria-busy') === 'true') return;
+      if (hasVenueChanges()) {
+        confirmDiscardChanges(() => {
+          currentList = JSON.parse(savedVenues);
+          updateUnsavedStatus();
+          switchTimeSlot(slot);
+        });
+        return;
+      }
       activeTimeSlot = slot;
       document.getElementById('btnTimeNight').className = slot === 'night' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
       document.getElementById('btnTimeAfternoon').className = slot === 'afternoon' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
@@ -541,6 +638,15 @@
     }
 
     function switchLocation(loc) {
+      if (activeLocation === loc || document.getElementById('saveBtn').getAttribute('aria-busy') === 'true') return;
+      if (hasVenueChanges()) {
+        confirmDiscardChanges(() => {
+          currentList = JSON.parse(savedVenues);
+          updateUnsavedStatus();
+          switchLocation(loc);
+        });
+        return;
+      }
       activeLocation = loc;
       document.getElementById('btnLocChurch').className = loc === 'church' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
       document.getElementById('btnLocAnnex').className = loc === 'annex' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
@@ -555,17 +661,30 @@
     }
 
     async function loadCurrentConfig() {
+      const loadId = ++venueLoadId;
       const docKey = getDocKey();
+      const container = document.getElementById('tableDisplayArea');
+      container.inert = true;
+      document.getElementById('saveBtn').disabled = true;
+      let list;
       try {
         const doc = await window.db.collection("system_config").doc(docKey).get();
-        if (doc.exists && doc.data().list && doc.data().list.length > 0) {
-          currentList = doc.data().list.map(v => { const item = normalizeVenueItem(v); item.defaultGroup = shortGroupName(item.defaultGroup); return item; });
-        } else {
-          currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => { const item = normalizeVenueItem(v); item.defaultGroup = shortGroupName(item.defaultGroup); return item; });
-        }
-      } catch (e) {
-        currentList = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey])).map(v => { const item = normalizeVenueItem(v); item.defaultGroup = shortGroupName(item.defaultGroup); return item; });
+        if (doc.exists) list = doc.data().list;
+      } catch (error) {
+        console.warn('無法讀取空間設定', error);
       }
+      if (loadId !== venueLoadId) return;
+      if (!hasVenueChanges()) {
+        if (!list?.length) list = JSON.parse(JSON.stringify(OFFICIAL_SHEET_DEFAULTS[docKey]));
+        currentList = list.map(v => {
+          const item = normalizeVenueItem(v);
+          item.defaultGroup = shortGroupName(item.defaultGroup);
+          return item;
+        });
+        savedVenues = JSON.stringify(currentList);
+      }
+      container.inert = false;
+      document.getElementById('saveBtn').disabled = false;
       renderVenuesTable();
     }
 
@@ -615,15 +734,15 @@
                     <td class="col-venue font-extrabold text-slate-900 dark:text-white">
                       <div class="flex items-start gap-1">
                         <span class="venue-drag-handle inline-block shrink-0 text-lg text-slate-400 dark:text-slate-500" title="按住拖曳調整空間順序" aria-label="按住拖曳調整空間順序">⠿</span>
-                        <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'name', this.innerText)" class="wysiwyg-cell leading-tight min-w-0 flex-1 ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
+                        <div contenteditable="true" spellcheck="false" oninput="updateRowField(${idx}, 'name', this.innerText)" class="wysiwyg-cell leading-tight min-w-0 flex-1 ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
                       </div>
                     </td>
                     <td class="col-group">
                       <select onchange="chooseRowGroup(${idx}, this.value)" class="w-full bg-white dark:bg-[#161924] border border-slate-300 dark:border-white/10 rounded p-1 text-xs text-slate-800 dark:text-white">${presetGroupOptions(v.defaultGroup)}</select>
-                      <input id="customVenueGroup_${idx}" value="${escapeAttr(v.defaultGroup || '')}" onblur="if(this.value.trim()) updateRowGroup(${idx},this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" placeholder="輸入特例小組名稱" class="hidden mt-1 w-full rounded p-1 border border-amber-400 bg-white dark:bg-[#161924] text-xs text-slate-800 dark:text-white">
+                      <input id="customVenueGroup_${idx}" value="${escapeAttr(v.defaultGroup || '')}" oninput="updateRowGroup(${idx}, this.value.trim() || this.defaultValue)" onkeydown="if(event.key==='Enter'){this.blur()}" placeholder="輸入特例小組名稱" class="hidden mt-1 w-full rounded p-1 border border-amber-400 bg-white dark:bg-[#161924] text-xs text-slate-800 dark:text-white">
                     </td>
                     <td class="col-clean text-slate-600 dark:text-slate-300 whitespace-pre-line leading-tight text-xs">
-                      <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'clean', this.innerText)" class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
+                      <div contenteditable="true" spellcheck="false" oninput="updateRowField(${idx}, 'clean', this.innerText)" class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
                     </td>
                     <td class="col-action">
                       <div class="flex flex-col space-y-1 items-center justify-center">
@@ -646,6 +765,7 @@
       `;
       applyReadOnlyView(container);
       if (window.isAdmin) setupVenueDrag();
+      updateUnsavedStatus();
     }
 
     // 延用現有 SortableJS；空間排序只調整 currentList 的陣列順序，按原本儲存鍵寫入 Firebase。
@@ -680,10 +800,12 @@
     }
     function updateRowField(idx, field, value) {
       if (currentList[idx]) currentList[idx][field] = value.trim();
+      updateUnsavedStatus();
     }
     function updateRowGroup(idx, value) {
       if (!currentList[idx]) return;
       currentList[idx].defaultGroup = value.replace('n/a', '').trim();
+      updateUnsavedStatus();
       renderVenuesTable();
     }
     function moveVenueRow(idx, dir) {
@@ -694,6 +816,7 @@
       renderVenuesTable();
     }
     function addNewVenueRow() {
+      if (document.getElementById('saveBtn').disabled) return;
       currentList.push({ name: "新空間", defaultGroup: "", clean: "桌椅復原，帶走垃圾。" });
       renderVenuesTable();
     }
@@ -707,19 +830,26 @@
       if (!window.isAdmin) { alert('唯讀權限無法儲存。'); return; }
       const docKey = getDocKey();
       const btn = document.getElementById('saveBtn');
+      if (btn.disabled) return;
+      const submitted = JSON.stringify(currentList);
+      const loadId = venueLoadId;
+      btn.setAttribute('aria-busy', 'true');
       btn.innerText = "儲存中...";
       btn.disabled = true;
       try {
         await window.db.collection("system_config").doc(docKey).set({
-          list: currentList,
+          list: JSON.parse(submitted),
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        if (loadId === venueLoadId) savedVenues = submitted;
+        updateUnsavedStatus();
         alert(`已成功儲存空間設定！總表已同步更新。`);
       } catch (e) {
         alert("儲存失敗，請檢查權限與連線。");
       } finally {
+        btn.removeAttribute('aria-busy');
         btn.innerText = "儲存空間設定";
-        btn.disabled = false;
+        if (loadId === venueLoadId) btn.disabled = false;
       }
     }
 
@@ -727,19 +857,24 @@
     // 小組管理 Table 與連動邏輯
     // =========================================================================
     async function loadGroupsRegistry() {
+      const loadId = ++groupLoadId;
+      const btn = document.getElementById('saveGroupsBtn');
+      btn.disabled = true;
+      let list;
       try {
         const doc = await window.db.collection("system_config").doc("groups_registry").get();
-        if (doc.exists && doc.data().list && Array.isArray(doc.data().list) && doc.data().list.length > 0) {
-          currentGroupsList = doc.data().list;
-        } else {
-          currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
-        }
-      } catch (e) {
-        currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
+        if (doc.exists) list = doc.data().list;
+      } catch (error) {
+        console.warn('無法讀取小組名冊', error);
       }
+      if (loadId !== groupLoadId) return;
+      btn.disabled = false;
+      if (hasGroupChanges()) return;
+      currentGroupsList = Array.isArray(list) && list.length ? list : JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
+      savedGroups = JSON.stringify(currentGroupsList);
       updateGroupZoneFilterOptions();
       renderGroupsTable();
-      renderVenuesTable();
+      if (!hasVenueChanges() && !document.getElementById('tableDisplayArea').inert) renderVenuesTable();
     }
 
     function updateGroupZoneFilterOptions() {
@@ -800,14 +935,14 @@
               <div class="flex items-start gap-2">
                 <span class="group-drag-handle text-xl leading-8 text-slate-400 dark:text-slate-500 shrink-0 px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span>
                 <div class="min-w-0 flex-1">
-                  <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="wysiwyg-cell font-bold text-sm text-slate-900 dark:text-white leading-snug">${escapeHtml(g.fullName)}</div>
+                  <div contenteditable="true" spellcheck="false" oninput="updateGroupField(${i}, 'fullName', this.innerText)" class="wysiwyg-cell font-bold text-sm text-slate-900 dark:text-white leading-snug">${escapeHtml(g.fullName)}</div>
                 </div>
                 ${slotSelect(g,i)}
                 <button onclick="removeGroupItem(${i})" title="刪除此小組" class="shrink-0 text-rose-500 w-7 h-7 rounded hover:bg-rose-500/10 font-bold text-sm">✕</button>
               </div>
               <div class="pl-9 pr-1 mt-1 flex items-start gap-2">
                 <span class="text-slate-400 text-sm shrink-0">⌖</span>
-                <div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="wysiwyg-cell text-sm text-slate-600 dark:text-slate-300 leading-relaxed flex-1 min-w-0">${escapeHtml(venueText(g))}</div>
+                <div contenteditable="true" spellcheck="false" onfocus="rememberGroupVenue(${i}, this)" oninput="updateGroupVenue(${i}, this)" class="wysiwyg-cell text-sm text-slate-600 dark:text-slate-300 leading-relaxed flex-1 min-w-0">${escapeHtml(venueText(g))}</div>
               </div>
               
             </div>`).join('')}</div>
@@ -817,9 +952,9 @@
             <thead><tr><th class="w-12 text-center">排序</th><th class="w-36">小組全名</th><th class="w-32">聚會時段</th><th>固定預設場地</th><th class="w-24 text-center">操作</th></tr></thead>
             <tbody id="groupDesktopList">${rows.map(({g,i}) => `<tr class="group-sort-item" data-index="${i}">
               <td class="text-center"><span class="group-drag-handle inline-block text-xl text-slate-400 dark:text-slate-500 px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span><span class="text-[10px] block text-slate-400">${i+1}</span></td>
-              <td class="font-bold text-slate-900 dark:text-white"><div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="wysiwyg-cell leading-tight">${escapeHtml(g.fullName)}</div></td>
+              <td class="font-bold text-slate-900 dark:text-white"><div contenteditable="true" spellcheck="false" oninput="updateGroupField(${i}, 'fullName', this.innerText)" class="wysiwyg-cell leading-tight">${escapeHtml(g.fullName)}</div></td>
               <td>${slotSelect(g,i)}</td>
-              <td><div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="wysiwyg-cell text-xs text-slate-600 dark:text-slate-300">${escapeHtml(venueText(g))}</div></td>
+              <td><div contenteditable="true" spellcheck="false" onfocus="rememberGroupVenue(${i}, this)" oninput="updateGroupVenue(${i}, this)" class="wysiwyg-cell text-xs text-slate-600 dark:text-slate-300">${escapeHtml(venueText(g))}</div></td>
               <td><div class="flex items-center justify-center gap-1">${controls(i)}<button onclick="removeGroupItem(${i})" title="刪除此小組" class="w-7 h-7 rounded text-rose-500 hover:bg-rose-500/10 font-bold">✕</button></div></td>
             </tr>`).join('')}</tbody>
           </table>
@@ -827,34 +962,44 @@
       applyReadOnlyView(container);
       if (window.isAdmin) setupGroupDrag('groupMobileList', visibleIndices);
       if (window.isAdmin) setupGroupDrag('groupDesktopList', visibleIndices);
+      updateUnsavedStatus();
     }
 
     function updateGroupField(idx, field, val) {
       if (currentGroupsList[idx]) {
         currentGroupsList[idx][field] = val.trim();
-        updateGroupZoneFilterOptions();
+        updateUnsavedStatus();
       }
     }
     function updateGroupSlot(idx, slot) {
       if (currentGroupsList[idx]) {
         currentGroupsList[idx].slot = slot;
         currentGroupsList[idx].time = slot === 'afternoon' ? '週六下午 (16:00~18:00)' : '週六晚上 (20:00~22:00)';
+        updateUnsavedStatus();
       }
     }
-    function updateGroupVenue(idx, text) {
-      if (currentGroupsList[idx]) {
-        if (['n/a', 'na', '常態空間', '未設定', ''].includes(text.trim().toLowerCase())) {
-          currentGroupsList[idx].venue = '常態空間';
-          return;
-        }
-        const parts = text.split('·').map(s => s.trim());
-        if (parts.length >= 2) {
-          currentGroupsList[idx].loc = parts[0];
-          currentGroupsList[idx].venue = parts.slice(1).join('·');
-        } else {
-          currentGroupsList[idx].venue = text.trim();
-        }
+    function rememberGroupVenue(idx, field) {
+      const { loc, venue } = currentGroupsList[idx];
+      field.dataset.originalVenue = JSON.stringify({ loc, venue, text: field.innerText.trim() });
+    }
+
+    function updateGroupVenue(idx, field) {
+      const group = currentGroupsList[idx];
+      const original = JSON.parse(field.dataset.originalVenue);
+      const text = field.innerText.trim();
+      const parts = text.split('·').map(part => part.trim());
+      group.loc = original.loc;
+      if (text === original.text) {
+        group.venue = original.venue;
+      } else if (['n/a', 'na', '常態空間', '未設定', ''].includes(text.toLowerCase())) {
+        group.venue = '常態空間';
+      } else if (parts.length >= 2) {
+        group.loc = parts[0];
+        group.venue = parts.slice(1).join('·');
+      } else {
+        group.venue = text;
       }
+      updateUnsavedStatus();
     }
     function moveGroupItem(idx, dir) {
       const newIdx = idx + dir;
@@ -873,6 +1018,7 @@
     }
 
     function openGroupEditModal() {
+      if (document.getElementById('saveGroupsBtn').disabled) return;
       document.getElementById('inputModalZone').value = "";
       document.getElementById('inputModalCode').value = "";
       document.getElementById('inputModalName').value = "";
@@ -920,19 +1066,26 @@
     async function saveGroupsRegistry() {
       if (!window.isAdmin) { alert('唯讀權限無法儲存。'); return; }
       const btn = document.getElementById('saveGroupsBtn');
+      if (btn.disabled) return;
+      const submitted = JSON.stringify(currentGroupsList);
+      const list = JSON.parse(submitted);
+      btn.setAttribute('aria-busy', 'true');
       btn.innerText = "儲存中...";
       btn.disabled = true;
 
       try {
         await window.db.collection("system_config").doc("groups_registry").set({
-          list: currentGroupsList,
+          list,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        alert(`✅ 成功儲存！共 ${currentGroupsList.length} 個社青小組。\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！`);
+        savedGroups = submitted;
+        updateUnsavedStatus();
+        alert(`✅ 成功儲存！共 ${list.length} 個社青小組。\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！`);
       } catch (e) {
         console.error(e);
         alert("儲存失敗，請確認管理員權限與網路連線。");
       } finally {
+        btn.removeAttribute('aria-busy');
         btn.innerText = "💾 儲存小組名冊";
         btn.disabled = false;
       }
