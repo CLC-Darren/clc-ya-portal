@@ -324,6 +324,10 @@
     /* PPT 縮圖列：隱藏橫向捲軸，保留觸控／滑鼠滑動，短歌單依舊置中。 */
     #pptThumbs { position:relative; min-width:0; scrollbar-width:none; -ms-overflow-style:none; touch-action:pan-x; overscroll-behavior-x:contain; cursor:grab; user-select:none; }
     #pptThumbs::-webkit-scrollbar { display:none; }
+    /* 滑軌略過點擊，保留原生把手拖動與鍵盤操作。 */
+    .hymn-thumb-only { pointer-events: none; }
+    .hymn-thumb-only::-webkit-slider-thumb { pointer-events: auto; cursor: grab; }
+    .hymn-thumb-only::-moz-range-thumb { pointer-events: auto; cursor: grab; }
     #pptPresetStrip { touch-action:pan-x; overscroll-behavior-x:contain; cursor:grab; user-select:none; }
     #pptPresetStrip::-webkit-scrollbar { display:none; }
     #pptPresetStrip.dragging { cursor:grabbing; }
@@ -538,19 +542,19 @@
           <!-- 字體大小手動調整 -->
           <div>
             <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
-              <span>歌詞字體大小</span>
+              <label for="fontSizeSlider">歌詞字體大小</label>
               <span class="flex items-center"><span id="fontSizeDisplay">56 pt</span><button type="button" class="hint tip-left" aria-label="說明" data-tip="設定這張紙的最大字級；版面會自動縮放填滿紙張，字太大放不下時會自動換頁。">i</button></span>
             </div>
-            <input type="range" id="fontSizeSlider" min="20" max="100" value="56" oninput="adjustFontSize(this.value)" class="w-full accent-[#007E8A]">
+            <input type="range" id="fontSizeSlider" min="20" max="100" value="56" oninput="adjustFontSize(this.value)" class="hymn-thumb-only w-full accent-[#007E8A]">
           </div>
 
           <!-- 行距：三種紙張各自保留，存為預設排版時一起儲存 -->
           <div>
             <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
-              <span>歌詞行距</span>
+              <label for="lineHeightSlider">歌詞行距</label>
               <span class="flex items-center"><span id="lineHeightDisplay">1.25 倍</span><button type="button" class="hint tip-left" aria-label="說明" data-tip="每行歌詞的上下間距（預設 1.25 倍）。三種紙張各自保留，存為預設排版時會一起儲存。">i</button></span>
             </div>
-            <input type="range" id="lineHeightSlider" min="1" max="2" step="0.05" value="1.25" oninput="adjustLineHeight(this.value)" class="w-full accent-[#007E8A]">
+            <input type="range" id="lineHeightSlider" min="1" max="2" step="0.05" value="1.25" oninput="adjustLineHeight(this.value)" class="hymn-thumb-only w-full accent-[#007E8A]">
           </div>
         </div>
 
@@ -600,10 +604,10 @@
         </div>
         <div class="space-y-2 border-t border-slate-200 dark:border-white/10 pt-3">
           <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="pptAutoFont" checked onchange="togglePptFontAuto()" class="accent-[#007E8A]"> 依歌詞行寬自動放大（預設）</label>
-          <div class="flex items-center justify-between text-xs"><span>整份 PPT 統一字級</span><span class="flex items-center"><b id="pptFontLabel">自動計算</b><button type="button" class="hint tip-left" aria-label="說明" data-tip="手動拉動後全部投影片同步調整；過長段落會拆頁，不會單獨縮小一頁。">i</button></span></div>
-          <input type="range" id="pptFontRange" class="w-full accent-[#007E8A]" min="30" max="80" step="1" value="52" oninput="setPptFont(this.value)" />
+          <div class="flex items-center justify-between text-xs"><label for="pptFontRange">整份 PPT 統一字級</label><span class="flex items-center"><b id="pptFontLabel">自動計算</b><button type="button" class="hint tip-left" aria-label="說明" data-tip="手動拉動後全部投影片同步調整；過長段落會拆頁，不會單獨縮小一頁。">i</button></span></div>
+          <input type="range" id="pptFontRange" class="hymn-thumb-only w-full accent-[#007E8A]" min="30" max="80" step="1" value="52" oninput="setPptFont(this.value)" />
           <div class="flex items-center justify-between text-xs font-bold pt-2"><label for="pptLineSpacing">歌詞行距</label><span class="flex items-center"><span id="pptLineSpacingLabel">1.15 倍</span><button type="button" class="hint tip-left" aria-label="說明" data-tip="加大行距時自動重新分頁；所有投影片維持同一字級。">i</button></span></div>
-          <input id="pptLineSpacing" type="range" class="w-full accent-[#007E8A]" min="0.9" max="2.2" step="0.05" value="1.15" oninput="setPptLineSpacing(this.value)" />
+          <input id="pptLineSpacing" type="range" class="hymn-thumb-only w-full accent-[#007E8A]" min="0.9" max="2.2" step="0.05" value="1.15" oninput="setPptLineSpacing(this.value)" />
         </div>
         <div class="border-t border-slate-200 dark:border-white/10 pt-3 space-y-2">
           <div class="flex gap-2 items-center justify-between"><label class="text-xs font-bold" for="pptTextColor">歌詞文字顏色</label><input id="pptTextColor" type="color" value="#111111" onchange="setPptColor('text',this.value)" /></div>
@@ -1377,10 +1381,23 @@
     // ====== 復原／重做／回復預設值 ======
     // 記錄「目前紙張格式」的歌名與段落；打字時每一段連續輸入算一步。
     let paperHistory = [], paperFuture = [], typingOpen = false, typingTimer = null;
-    const snapshotPaper = () => ({ format: currentFormat, title: currentSong.title, sections: cloneSections(currentSong.sections),
+    const snapshotLayoutControls = () => ({
+      fonts: { A4: currentFontSizeA4, A3: currentFontSizeA3, A2: currentFontSizeA2 },
+      lineHeights: { ...lineHeights }, keepTogether: keepSectionsTogether
+    });
+    function applyLayoutControls({ fonts, lineHeights: heights, keepTogether }) {
+      currentFontSizeA4 = fonts.A4;
+      currentFontSizeA3 = fonts.A3;
+      currentFontSizeA2 = fonts.A2;
+      Object.assign(lineHeights, heights);
+      keepSectionsTogether = keepTogether;
+      syncLayoutControls();
+    }
+    const snapshotPaper = (includeLayout = false) => ({
+      layout: includeLayout ? snapshotLayoutControls() : null, format: currentFormat, title: currentSong.title, sections: cloneSections(currentSong.sections),
       all: currentSong.byFormat ? Object.fromEntries(LAYOUT_FORMATS.map(f => [f, cloneSections(currentSong.byFormat[f])])) : null });
-    function pushHistory() {
-      paperHistory.push(snapshotPaper());
+    function pushHistory(includeLayout = false) {
+      paperHistory.push(snapshotPaper(includeLayout));
       if (paperHistory.length > 100) paperHistory.shift();
       paperFuture = [];
       updateHistoryButtons();
@@ -1401,6 +1418,7 @@
       currentSong.byFormat[snap.format] = cloneSections(snap.sections);
       if (snap.all) for (const f of LAYOUT_FORMATS) if (f !== snap.format && snap.all[f]) currentSong.byFormat[f] = cloneSections(snap.all[f]);
       currentSong.title = snap.title;
+      if (snap.layout) applyLayoutControls(snap.layout);
       if (snap.format !== currentFormat) { setLayoutFormat(snap.format); }
       currentSong.sections = currentSong.byFormat[currentFormat];
       syncSongBadge(); renderPreview();
@@ -1409,37 +1427,36 @@
       syncActiveBlock();
       if (!paperHistory.length) return;
       leaveEditor(); typingOpen = false;
-      paperFuture.push(snapshotPaper());
-      applySnapshot(paperHistory.pop());
+      const snap = paperHistory.pop();
+      paperFuture.push(snapshotPaper(!!snap.layout));
+      applySnapshot(snap);
       updateHistoryButtons();
     }
     function redoPaper() {
       syncActiveBlock();
       if (!paperFuture.length) return;
       leaveEditor(); typingOpen = false;
-      paperHistory.push(snapshotPaper());
-      applySnapshot(paperFuture.pop());
+      const snap = paperFuture.pop();
+      paperHistory.push(snapshotPaper(!!snap.layout));
+      applySnapshot(snap);
       updateHistoryButtons();
     }
     // 載入歌曲（或套用管理員預設排版）時記下初始狀態，「回復預設值」回到這裡
     function rememberInitialLayout(song) {
       ensureFormatCopies(song);
       song._initial = { title: song.title, byFormat: Object.fromEntries(LAYOUT_FORMATS.map(f => [f, cloneSections(song.byFormat[f])])),
-        fonts: { A4: currentFontSizeA4, A3: currentFontSizeA3, A2: currentFontSizeA2 }, lineHeights: { ...lineHeights }, keepTogether: keepSectionsTogether };
+        ...snapshotLayoutControls() };
     }
     function resetPaperToDefault() {
       syncActiveBlock();
       const init = currentSong._initial;
       if (!init) return;
       if (!confirm('回復成剛載入時的排版？目前在白紙上的修改會被取代（可按 ↶ 復原）。')) return;
-      pushHistory(); leaveEditor();
+      pushHistory(true); leaveEditor(); typingOpen = false;
       currentSong.title = init.title;
       for (const f of LAYOUT_FORMATS) currentSong.byFormat[f] = cloneSections(init.byFormat[f]);
       currentSong.sections = currentSong.byFormat[currentFormat];
-      if (init.fonts) { currentFontSizeA4 = init.fonts.A4; currentFontSizeA3 = init.fonts.A3; currentFontSizeA2 = init.fonts.A2; }
-      if (init.lineHeights) Object.assign(lineHeights, init.lineHeights);
-      if (typeof init.keepTogether === 'boolean') keepSectionsTogether = init.keepTogether;
-      syncLayoutControls();
+      applyLayoutControls(init);
       syncSongBadge(); renderPreview();
     }
     document.addEventListener('keydown', e => {
@@ -3164,9 +3181,9 @@
       if(isPaperEditorActive()) document.activeElement.blur();
       hideSuggestions();
       currentSong={ title:'', sections:[{ label:'Verse', lines:[''] }], _loaded:true };
-      resetPaperHistory(); rememberInitialLayout(currentSong);
       setlistActive=-1;
       resetLayoutDefaults();
+      resetPaperHistory(); rememberInitialLayout(currentSong);
       for(const id of ['quickSongTitle','quickSongNote','quickSongAliases']) document.getElementById(id).value='';
       document.getElementById('quickSongCategory').value='慢歌';
       document.getElementById('allowSubmitSong').checked=true;
@@ -3391,6 +3408,7 @@
 
     window.addEventListener('resize', () => { if (!isPaperEditorActive()) autoFitPreview(); if (!document.getElementById('pptWorkspace').classList.contains('hidden')) paintPptPage(); });
     document.addEventListener('DOMContentLoaded', () => {
+      rememberInitialLayout(currentSong);
       document.getElementById('quickSongTitle')?.addEventListener('input',e=>{
         e.target.dataset.manual='1';
         if(!addSongMode) return;
