@@ -373,6 +373,21 @@
         });
     }
 
+    const reviewMonth = new URLSearchParams(window.location.search).get('reviewMonth');
+    let reviewLinkOpened = false;
+
+    async function maybeOpenReviewLink() {
+      if (reviewLinkOpened || !reviewMonth || !/^\d{4}-(0[1-9]|1[0-2])$/.test(reviewMonth)) return;
+      reviewLinkOpened = true;
+      try {
+        await window.openGroupRegistrationStatusModal(reviewMonth);
+        window.filterStatusDisplay('pending');
+      } catch (error) {
+        reviewLinkOpened = false;
+        console.warn('無法直接開啟審核列表：', error);
+      }
+    }
+
     // 監聽來自共用 Header 的全域管理員狀態
     window.addEventListener('clc-admin-changed', (e) => {
       isAdmin = e.detail.isAdmin;
@@ -390,8 +405,12 @@
         pageAdminMenuContainer.classList.toggle('hidden', !(e.detail.canView ?? isAdmin));
         if (!(e.detail.canView ?? isAdmin)) closePageAdminMenu();
       }
-      if (e.detail.canView ?? isAdmin) startSignupPendingBadge();
-      else stopSignupPendingBadge();
+      if (e.detail.canView ?? isAdmin) {
+        startSignupPendingBadge();
+        maybeOpenReviewLink();
+      } else {
+        stopSignupPendingBadge();
+      }
     });
 
     // ★ 新增右上角管理選單開關邏輯
