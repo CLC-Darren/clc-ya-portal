@@ -866,6 +866,13 @@
       document.getElementById('cleaningBubbleModal').classList.add('hidden');
     }
 
+    function handleWysiwygFocus(el) {
+      el.dataset.initialValue = el.innerText.trim();
+      if (window.isSuperuser && /^n\s*\/?\s*a$/i.test(el.dataset.initialValue)) {
+        window.getSelection().selectAllChildren(el);
+      }
+    }
+
     function handleWysiwygKeyDown(e, el) {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -1247,7 +1254,7 @@
                         <td class="col-week ${currentCellClass}" ondblclick="handleCellDoubleClick('${v.name}', '${w.date}', '${v.defaultGroup}')" title="${isAdmin && cellOverrides[overrideKey] ? '提示：雙擊滑鼠可一鍵還原預設' : ''}">
                           <div class="relative group inline-flex flex-col items-center px-1 md:px-2 py-1 rounded ${style}">
                             <div class="min-w-0">
-                              <div ${isAdmin ? `contenteditable="true" spellcheck="false" onfocus="this.dataset.initialValue=this.innerText.trim()" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
+                              <div ${isAdmin ? `contenteditable="true" spellcheck="false" onfocus="handleWysiwygFocus(this)" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
                                    class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
                                 ${formatGroupName(cellText)}
                               </div>
