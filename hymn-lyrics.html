@@ -15,10 +15,19 @@
   <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-  <!-- 中性分享模式：同一份歌詞頁，由 ?neutral=1 啟用；保留原站功能與 Firebase 初始化。 -->
+  <!-- 中性模式（預設）：直接打開網址＝沒有 YA Header；從 YA 網站內點進來（同網域來源、?app=ya）才顯示 Header。
+       同一分頁之後重新整理或站內切換仍保留 Header；?neutral=1 一律中性。保留原站功能與 Firebase 初始化。 -->
   <script>
     (function () {
-      if (new URLSearchParams(window.location.search).get('neutral') !== '1') return;
+      const q = new URLSearchParams(window.location.search);
+      let inYa = false;
+      try {
+        const ref = document.referrer ? new URL(document.referrer) : null;
+        inYa = q.get('app') === 'ya' || sessionStorage.getItem('hymnInYa') === '1' ||
+          !!(ref && ref.origin === location.origin && !/hymn-lyrics/.test(ref.pathname));
+      } catch (_) {}
+      if (q.get('neutral') === '1') inYa = false;
+      if (inYa) { try { sessionStorage.setItem('hymnInYa', '1'); } catch (_) {} return; }
       document.documentElement.classList.add('neutral-lyrics');
       document.title = '詩歌歌詞工具';
       const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
