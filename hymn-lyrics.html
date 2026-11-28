@@ -818,6 +818,8 @@
       const words = (v.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, ' ').match(/[A-Za-z0-9]+(?:[,.'’][A-Za-z0-9]+)*/g) || []).length;
       return cjk + words;
     }
+    const isDesktopSearch = () => window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches;
+
     function renderSuggestions(items) {
       const box = document.getElementById('hymnSuggest');
       suggestItems = items;
@@ -834,6 +836,7 @@
           ${it.category ? `<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escapeSongText(it.category)}</span>` : ''}
         </button>`).join('');
       box.classList.remove('hidden');
+      if (isDesktopSearch() && items.length) setSuggestActive(0);
     }
 
     function setSuggestActive(index) {
@@ -1140,13 +1143,36 @@
         } , 200);
       });
 
-      input.addEventListener('keydown', e => {
+      input.addEventListener('keydown', async e => {
+        if (e.isComposing || e.keyCode === 229) return;
         const n = suggestItems.length;
         if (e.key === 'ArrowDown' && n) { e.preventDefault(); setSuggestActive((suggestActive + 1) % n); }
         else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setSuggestActive((suggestActive - 1 + n) % n); }
         else if (e.key === 'Enter') {
           e.preventDefault();
-          if (suggestActive >= 0) pickSuggestion(suggestActive); else fetchAllSongs();
+          if (suggestActive >= 0) {
+            pickSuggestion(suggestActive);
+          } else if (isDesktopSearch()) {
+            if (n > 0) {
+              pickSuggestion(0);
+            } else {
+              const q = input.value.trim();
+              if (!q) { fetchAllSongs(); return; }
+              clearTimeout(suggestTimer);
+              const seq = ++suggestSeq;
+              try {
+                const items = await fetchSuggestions(q);
+                if (seq === suggestSeq && items.length) {
+                  suggestItems = items;
+                  await pickSuggestion(0);
+                  return;
+                }
+              } catch (_) {}
+              fetchAllSongs();
+            }
+          } else {
+            fetchAllSongs();
+          }
         }
         else if (e.key === 'Escape') hideSuggestions();
       });
