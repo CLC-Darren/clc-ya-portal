@@ -60,43 +60,9 @@
     :is(main, .modal-bg) :is(.text-xs, .text-sm, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\], .btn, .chip, .field):not([class*="sm:text-"]) { font-size: 10pt !important; }
     @media (max-width: 639px) { :is(main, .modal-bg) :is(.text-xs, .text-sm, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\])[class*="sm:text-"] { font-size: 10pt !important; } }
     @media (min-width: 640px) { :is(main, .modal-bg) [class*="sm:text-sm"] { font-size: 10pt !important; } }
-    /* 7-1 後台外框：電腦左側分類＋右邊滿版；手機 iPhone 設定式分組清單 */
-    .ha-shell { display:flex; gap:20px; align-items:flex-start; }
-    .ha-side { width:220px; flex-shrink:0; position:sticky; top:12px; }
-    .ha-main { flex:1; min-width:0; }
-    .ha-group { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
-    .dark .ha-group { background:#161924; border-color:rgba(255,255,255,.08); }
-    .ha-group-title { font-size:12px; color:#8A92A6; margin:14px 12px 6px; font-weight:700; }
-    .ha-nav { display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:11px 14px; font-size:14px; font-weight:700; border-top:1px solid rgba(148,163,184,.18); }
-    .ha-group .ha-nav:first-child { border-top:0; }
-    .ha-nav:hover { background:rgba(148,163,184,.08); }
-    .ha-nav.on { background:rgba(0,126,138,.16); color:#007E8A; box-shadow:inset 3px 0 0 #007E8A; }
-    .dark .ha-nav.on { color:#5fd3dc; }
-    .ha-nav.hidden { display:none; }
-    .ha-nav-label { flex:1; }
-    .ha-badge { border-radius:999px; background:#f43f5e; color:#fff; font-size:11px; padding:0 6px; }
-    .ha-chev, .ha-back, .ha-page-title { display:none; }
-    @media (max-width:767px) {
-      .ha-shell { display:block; }
-      .ha-side { width:auto; position:static; }
-      .ha-shell[data-view=menu] .ha-main { display:none; }
-      .ha-shell[data-view=page] .ha-side { display:none; }
-      .ha-chev { display:inline; color:#8A92A6; font-size:18px; line-height:1; }
-      .ha-nav.on { background:none; color:inherit; box-shadow:none; }
-      .dark .ha-nav.on { color:inherit; }
-      .ha-back { display:inline-block; color:#007E8A; font-weight:700; font-size:15px; padding:4px 0; }
-      .dark .ha-back { color:#5fd3dc; }
-      .ha-page-title { display:block; font-size:17px; font-weight:800; }
-    }
-    /* 編輯器：電腦右側滑出面板、手機全螢幕；底部按鈕固定不被切掉 */
     #editorModal { overflow:hidden; }
-    .ha-sheet { position:absolute; top:0; right:0; bottom:0; width:min(960px, 94vw); overflow-y:auto; padding-bottom:0 !important; animation:haSlide .22s ease-out; }
-    @keyframes haSlide { from { transform:translateX(48px); opacity:.3; } to { transform:none; opacity:1; } }
-    @media (max-width:767px) { .ha-sheet { width:100%; border-left:0; } }
-    .ha-sheet-head { position:sticky; top:-20px; z-index:2; background:inherit; padding:8px 0; margin-top:-8px; }
-    .ha-sheet-foot { position:sticky; bottom:0; z-index:2; background:#fff; padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
-    .dark .ha-sheet-foot { background:#11131B; }
   </style>
+  <link rel="stylesheet" href="js/admin-shell.css?v=1">
   <script>
     (function () {
       const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
