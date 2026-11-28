@@ -60,6 +60,42 @@
     :is(main, .modal-bg) :is(.text-xs, .text-sm, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\], .btn, .chip, .field):not([class*="sm:text-"]) { font-size: 10pt !important; }
     @media (max-width: 639px) { :is(main, .modal-bg) :is(.text-xs, .text-sm, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\])[class*="sm:text-"] { font-size: 10pt !important; } }
     @media (min-width: 640px) { :is(main, .modal-bg) [class*="sm:text-sm"] { font-size: 10pt !important; } }
+    /* 7-1 後台外框：電腦左側分類＋右邊滿版；手機 iPhone 設定式分組清單 */
+    .ha-shell { display:flex; gap:20px; align-items:flex-start; }
+    .ha-side { width:220px; flex-shrink:0; position:sticky; top:12px; }
+    .ha-main { flex:1; min-width:0; }
+    .ha-group { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
+    .dark .ha-group { background:#161924; border-color:rgba(255,255,255,.08); }
+    .ha-group-title { font-size:12px; color:#8A92A6; margin:14px 12px 6px; font-weight:700; }
+    .ha-nav { display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:11px 14px; font-size:14px; font-weight:700; border-top:1px solid rgba(148,163,184,.18); }
+    .ha-group .ha-nav:first-child { border-top:0; }
+    .ha-nav:hover { background:rgba(148,163,184,.08); }
+    .ha-nav.on { background:rgba(0,126,138,.16); color:#007E8A; box-shadow:inset 3px 0 0 #007E8A; }
+    .dark .ha-nav.on { color:#5fd3dc; }
+    .ha-nav.hidden { display:none; }
+    .ha-nav-label { flex:1; }
+    .ha-badge { border-radius:999px; background:#f43f5e; color:#fff; font-size:11px; padding:0 6px; }
+    .ha-chev, .ha-back, .ha-page-title { display:none; }
+    @media (max-width:767px) {
+      .ha-shell { display:block; }
+      .ha-side { width:auto; position:static; }
+      .ha-shell[data-view=menu] .ha-main { display:none; }
+      .ha-shell[data-view=page] .ha-side { display:none; }
+      .ha-chev { display:inline; color:#8A92A6; font-size:18px; line-height:1; }
+      .ha-nav.on { background:none; color:inherit; box-shadow:none; }
+      .dark .ha-nav.on { color:inherit; }
+      .ha-back { display:inline-block; color:#007E8A; font-weight:700; font-size:15px; padding:4px 0; }
+      .dark .ha-back { color:#5fd3dc; }
+      .ha-page-title { display:block; font-size:17px; font-weight:800; }
+    }
+    /* 編輯器：電腦右側滑出面板、手機全螢幕；底部按鈕固定不被切掉 */
+    #editorModal { overflow:hidden; }
+    .ha-sheet { position:absolute; top:0; right:0; bottom:0; width:min(960px, 94vw); overflow-y:auto; padding-bottom:0 !important; animation:haSlide .22s ease-out; }
+    @keyframes haSlide { from { transform:translateX(48px); opacity:.3; } to { transform:none; opacity:1; } }
+    @media (max-width:767px) { .ha-sheet { width:100%; border-left:0; } }
+    .ha-sheet-head { position:sticky; top:-20px; z-index:2; background:inherit; padding:8px 0; margin-top:-8px; }
+    .ha-sheet-foot { position:sticky; bottom:0; z-index:2; background:#fff; padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+    .dark .ha-sheet-foot { background:#11131B; }
   </style>
   <script>
     (function () {
@@ -76,7 +112,7 @@
 <body class="bg-slate-100 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col">
   <header id="clc-header"></header>
 
-  <main class="max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 flex-1 space-y-4">
+  <main class="w-full px-3 sm:px-6 py-5 flex-1 space-y-4">
     <div class="flex items-center justify-between gap-3">
       <h1 class="text-lg sm:text-xl font-extrabold">📒 歌詞管理</h1>
       <div class="relative shrink-0">
@@ -89,12 +125,22 @@
     <div id="viewerNote" class="hidden rounded-xl p-3 border border-sky-500/30 bg-sky-500/10 text-sm text-sky-600 dark:text-sky-300">👁️ 目前為唯讀檢視權限：可查看歌詞與設定，無法新增、修改、停用或刪除。</div>
 
     <section id="panel" class="hidden space-y-4">
-      <div class="flex flex-wrap gap-2 text-sm font-bold">
-        <button id="tabBtnSongs" class="btn tab-on" onclick="HymnAdmin.showTab('songs')">🎼 歌詞清單</button>
-        <button id="tabBtnSubs" class="btn btn-ghost" onclick="HymnAdmin.showTab('subs')">📥 待審核 <span id="subsCount" class="hidden ml-1 rounded-full bg-rose-500 text-white text-[10px] px-1.5"></span></button>
-        <button id="tabBtnUsage" class="hidden btn btn-ghost" onclick="HymnAdmin.showTab('usage')">使用紀錄</button>
-        <button id="tabBtnTrash" class="btn btn-ghost" onclick="HymnAdmin.showTab('trash')">🗑️ 回收桶</button>
-      </div>
+      <div id="haShell" class="ha-shell" data-view="menu">
+        <nav class="ha-side" aria-label="歌詞後台分類">
+          <div class="ha-group">
+            <button type="button" data-nav="songs" class="ha-nav on" onclick="HymnAdmin.navTo('songs')"><span class="ha-nav-label">🎼 歌詞清單</span><span class="ha-chev">›</span></button>
+            <button type="button" data-nav="subs" class="ha-nav" onclick="HymnAdmin.navTo('subs')"><span class="ha-nav-label">📥 待審核</span><span id="subsCount" class="hidden ha-badge"></span><span class="ha-chev">›</span></button>
+            <button type="button" id="tabBtnUsage" data-nav="usage" class="ha-nav hidden" onclick="HymnAdmin.navTo('usage')"><span class="ha-nav-label">📊 使用紀錄</span><span class="ha-chev">›</span></button>
+            <button type="button" data-nav="trash" class="ha-nav" onclick="HymnAdmin.navTo('trash')"><span class="ha-nav-label">🗑️ 回收桶</span><span class="ha-chev">›</span></button>
+          </div>
+          <div class="ha-group-title">設定</div>
+          <div class="ha-group">
+            <button type="button" data-nav="suggest" class="ha-nav" onclick="HymnAdmin.navTo('suggest')"><span class="ha-nav-label">📝 排版建議設定</span><span class="ha-chev">›</span></button>
+          </div>
+        </nav>
+        <div class="ha-main space-y-3">
+          <button type="button" class="ha-back" onclick="HymnAdmin.navBack()">‹ 返回</button>
+          <h2 id="haPageTitle" class="ha-page-title">🎼 歌詞清單</h2>
 
       <!-- ===== 歌詞清單 ===== -->
       <div id="tabSongs" class="space-y-3">
@@ -205,6 +251,8 @@
         <div id="subsStatus" class="text-xs text-slate-500"></div>
         <div id="subsList" class="space-y-2"></div>
 
+      </div>
+      <div id="tabSuggest" class="hidden space-y-3">
         <!-- 使用者修改建議：使用者改過排版並列印時暫存，每週二 09:00 寄信給管理員 -->
         <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
           <label class="flex items-center gap-2 font-bold text-sm text-slate-800 dark:text-slate-100">
@@ -217,13 +265,15 @@
       </div>
 
       <!-- 搜尋來源設定已移除（2026-11-12）：不再上網搜尋外部歌詞網站，好的歌詞來源改為一次匯入歌詞庫。 -->
+        </div>
+      </div>
     </section>
   </main>
 
   <!-- ===== 歌詞編輯器 ===== -->
-  <div id="editorModal" class="hidden fixed inset-0 z-50 modal-bg overflow-y-auto p-3 sm:p-6">
-    <div class="max-w-4xl mx-auto bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-4 sm:p-5 space-y-3 shadow-2xl">
-      <div class="flex items-center justify-between">
+  <div id="editorModal" class="hidden fixed inset-0 z-50 modal-bg">
+    <div class="ha-sheet bg-white dark:bg-brand-surface border-l border-slate-200 dark:border-brand-border p-4 sm:p-5 space-y-3 shadow-2xl">
+      <div class="ha-sheet-head flex items-center justify-between">
         <h2 id="edTitle" class="font-extrabold text-base">新增歌詞</h2>
         <button class="text-xl text-slate-400 hover:text-slate-600" onclick="HymnAdmin.closeEditor()" aria-label="關閉">✕</button>
       </div>
@@ -255,7 +305,8 @@
       </div>
       <div id="edIssues" class="space-y-1 text-xs" role="status" aria-live="polite"></div>
       <label class="flex items-center gap-2 text-xs font-bold"><input id="edActive" type="checkbox" checked class="accent-[#007E8A]">啟用（取消勾選＝前台搜尋不到）</label>
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
+      <div id="edError" role="alert" class="hidden text-xs rounded-xl p-2.5 border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2 ha-sheet-foot pt-2 border-t border-slate-200 dark:border-white/10">
         <div class="flex gap-2">
           <button class="btn btn-ghost" onclick="HymnAdmin.tidy()">整理格式</button>
           <button class="btn btn-ghost" onclick="HymnAdmin.dedupe()">移除重複段落</button>
@@ -266,7 +317,6 @@
           <button id="edSave" class="btn btn-primary" onclick="HymnAdmin.save()">💾 儲存</button>
         </div>
       </div>
-      <div id="edError" role="alert" class="hidden text-xs rounded-xl p-2.5 border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"></div>
     </div>
   </div>
 
@@ -281,6 +331,11 @@
   <script src="header.js?v=20261129-z50"></script>
   <script src="js/hymn-core.js?v=20261112-title"></script>
   <script src="js/hymn-autolabel.js?v=20261111"></script>
-  <script src="js/hymn-admin.js?v=20261125-usage"></script>
+  <script src="js/hymn-admin-core.js?v=20261129-shell"></script>
+  <script src="js/hymn-admin-list.js?v=20261129-shell"></script>
+  <script src="js/hymn-admin-editor.js?v=20261129-shell"></script>
+  <script src="js/hymn-admin-bulk.js?v=20261129-shell"></script>
+  <script src="js/hymn-admin-tools.js?v=20261129-shell"></script>
+  <script src="js/hymn-admin-tabs.js?v=20261129-shell"></script>
 </body>
 </html>
