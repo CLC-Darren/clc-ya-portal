@@ -44,49 +44,13 @@
       transition: background-color 0.3s ease, color 0.3s ease;
     }
 
-    .matrix-table-container {
-      overflow-x: auto;
-      border-radius: 0.75rem;
-    }
-    .matrix-table {
-      width: 100%;
-      table-layout: fixed;
-      border-collapse: separate;
-      border-spacing: 0;
-      text-align: left;
-    }
-    .matrix-table th, .matrix-table td {
-      border-right: 1px solid rgba(148, 163, 184, 0.15);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
-      padding: 0.5rem 0.35rem;
-    }
-    .matrix-table th {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      font-weight: 800;
-    }
-
-    .col-venue { width: 95px; max-width: 110px; word-break: break-all; }
-    .col-group { width: 95px; max-width: 110px; word-break: break-all; }
+    /* 表格外觀用共用 .lfa-table；這裡只留欄寬 */
+    .matrix-table { table-layout: fixed; }
+    .col-venue { width: 130px; word-break: break-all; }
+    .col-group { width: 150px; word-break: break-all; }
     .col-clean { width: auto; }
-    .col-action { width: 92px; text-align: center; padding: 0.35rem 0.2rem !important; }
-
-    .dark .matrix-table th { background-color: #161924; color: #F1F5F9; }
-    .dark .matrix-table td { background-color: #11131B; }
-    html:not(.dark) .matrix-table th { background-color: #F8FAFC; color: #0F172A; }
-    html:not(.dark) .matrix-table td { background-color: #FFFFFF; }
-
-    .wysiwyg-cell {
-      outline: none;
-      border-radius: 0.25rem;
-      padding: 0.2rem 0.25rem;
-      transition: all 0.2s ease;
-    }
-    .wysiwyg-cell:focus {
-      background-color: rgba(245, 158, 11, 0.12);
-      box-shadow: 0 0 0 1.5px #F59E0B;
-    }
+    .col-action { width: 104px; text-align: center; }
+    .venue-hidden td { opacity: .5; }
 
     /* 小組管理：手機雙列卡片、桌面拖曳把手 */
     .venue-drag-handle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -99,7 +63,8 @@
     .group-mobile-card:last-child { border-bottom: none; }
     .group-mobile-card [contenteditable] { min-width: 0; overflow-wrap: anywhere; }
   </style>
-  <link rel="stylesheet" href="js/admin-shell.css?v=1">
+  <link rel="stylesheet" href="https://clc-dx04.pages.dev/lf/shared/admin/admin.v1.css?v=7">
+  <link rel="stylesheet" href="js/admin-shell.css?v=2">
 
   <script>
     // 優先使用曾經手動選擇的主題；第一次使用時跟隨系統設定。
@@ -131,125 +96,79 @@
   <header id="clc-header"></header>
 
   <!-- 核心主內容區 -->
-  <main class="w-full px-2 sm:px-6 py-3 lg:py-5 flex-1 space-y-4">
+  <main class="lfa-vars w-full px-3 sm:px-6 py-4 lg:py-6 flex-1 space-y-4" data-brand="DX">
     <div id="readonlyBanner" class="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs sm:text-sm text-sky-700 dark:text-sky-300 font-semibold">👁️ 目前為「唯讀檢視」權限：可查看後台設定，無法新增、修改或儲存。</div>
     
-    <div id="haShell" class="ha-shell" data-view="menu">
-      <nav class="ha-side" aria-label="場地後台分類">
-        <div class="ha-group">
-          <button type="button" data-nav="venues" class="ha-nav on" onclick="AdminShell.navTo('venues')"><span class="ha-nav-label">🏛️ 常態空間</span><span class="ha-chev">›</span></button>
-          <button type="button" data-nav="groups" class="ha-nav" onclick="AdminShell.navTo('groups')"><span class="ha-nav-label">👥 小組名冊</span><span id="badgeGroupCount" class="text-xs font-bold text-slate-400">33</span><span class="ha-chev">›</span></button>
-        </div>
-        <div class="ha-group-title">設定</div>
-        <div class="ha-group">
-          <button type="button" class="ha-nav" data-admin-only onclick="openGlobalSettings()"><span class="ha-nav-label">🕒 登記設定</span><span class="ha-chev">›</span></button>
-          <button type="button" class="ha-nav" onclick="window.triggerHolidaySettings()"><span class="ha-nav-label">📅 休會設定</span><span class="ha-chev">›</span></button>
-          <button type="button" class="ha-nav" onclick="window.openGroupRegistrationStatusModal()"><span class="ha-nav-label">📋 異動審核</span><span class="ha-chev">›</span></button>
-        </div>
-        <div class="ha-group-title">前往</div>
-        <div class="ha-group">
-          <a href="venue.html" class="ha-nav ha-nav-link"><span class="ha-nav-label">🔍 查看場地</span><span class="ha-chev">›</span></a>
-          <a href="signup.html" class="ha-nav ha-nav-link"><span class="ha-nav-label">✏️ 登記場地</span><span class="ha-chev">›</span></a>
-        </div>
+    <div id="haShell" class="ha-shell lfa-layout" data-view="menu">
+      <nav class="lfa-side" aria-label="場地後台分類">
+        <div class="lfa-side-title">場地</div>
+        <ul class="lfa-nav">
+          <li class="lfa-nav-item lfa-on" tabindex="0" data-nav="venues" onclick="AdminShell.navTo('venues')"><div class="lfa-nav-left"><span class="ha-nav-label">🏛️ 常態空間</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+          <li class="lfa-nav-item" tabindex="0" data-nav="groups" onclick="AdminShell.navTo('groups')"><div class="lfa-nav-left"><span class="ha-nav-label">👥 小組名冊</span></div><div class="lfa-nav-right"><span id="badgeGroupCount" class="lfa-tag">33</span><span class="lfa-chev">›</span></div></li>
+        </ul>
+        <div class="lfa-side-title">設定</div>
+        <ul class="lfa-nav">
+          <li class="lfa-nav-item" tabindex="0" data-admin-only onclick="openGlobalSettings()"><div class="lfa-nav-left"><span class="ha-nav-label">🕒 登記設定</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+          <li class="lfa-nav-item" tabindex="0" onclick="window.triggerHolidaySettings()"><div class="lfa-nav-left"><span class="ha-nav-label">📅 休會設定</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+          <li class="lfa-nav-item" tabindex="0" onclick="window.openGroupRegistrationStatusModal()"><div class="lfa-nav-left"><span class="ha-nav-label">📋 異動審核</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+        </ul>
+        <div class="lfa-side-title">前往</div>
+        <ul class="lfa-nav">
+          <li><a href="venue.html" class="lfa-nav-item"><div class="lfa-nav-left"><span>🔍 查看場地</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></a></li>
+          <li><a href="signup.html" class="lfa-nav-item"><div class="lfa-nav-left"><span>✏️ 登記場地</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></a></li>
+        </ul>
       </nav>
-      <div class="ha-main space-y-3">
+      <section class="lfa-main">
         <button type="button" class="ha-back" onclick="AdminShell.navBack()">‹ 返回</button>
         <h2 id="haPageTitle" class="ha-page-title">🏛️ 常態空間</h2>
 
-    <!-- ========================================================================= -->
-    <!-- 區塊 A：常態空間維護面板 -->
-    <!-- ========================================================================= -->
-    <div id="sectionVenuesManagement" data-pane="venues" class="space-y-3">
-      
-      <!-- 第一層：時段與空間選擇 -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-brand-border/60 pb-2.5">
-        <div class="flex items-center space-x-2">
-          <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">時段：</span>
-          <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-            <button id="btnTimeNight" onclick="switchTimeSlot('night')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
-              🌙 晚上
-            </button>
-            <button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
-              ☀️ 下午
-            </button>
+        <!-- 區塊 A：常態空間 -->
+        <div id="sectionVenuesManagement" data-pane="venues">
+          <div class="lfa-card">
+            <div class="lfa-card-head lfa-tools">
+              <div class="min-w-0">
+                <div id="currentLocationTitle" class="lfa-card-title">教會本堂常態空間 (週六晚上)</div>
+                <div class="lfa-card-sub">點文字直接改；按住 ⠿ 拖曳排序後按「儲存」；預設小組留空＝空空間 (n/a)</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button data-admin-only onclick="addNewVenueRow()" class="lfa-btn lfa-btn-secondary">＋ 新增空間</button>
+                <button id="saveBtn" data-admin-only onclick="saveCurrentVenues()" class="lfa-btn lfa-btn-primary">儲存空間設定</button>
+              </div>
+            </div>
+            <div class="lfa-tools">
+              <div class="flex items-center"><span class="lfa-tools-label">時段</span>
+                <div class="lfa-seg"><button id="btnTimeNight" class="lfa-on" onclick="switchTimeSlot('night')">🌙 晚上</button><button id="btnTimeAfternoon" onclick="switchTimeSlot('afternoon')">☀️ 下午</button></div>
+              </div>
+              <div class="flex items-center"><span class="lfa-tools-label">空間</span>
+                <div class="lfa-seg"><button id="btnLocChurch" class="lfa-on" onclick="switchLocation('church')">⛪ 本堂</button><button id="btnLocAnnex" onclick="switchLocation('annex')">🏠 副堂</button></div>
+              </div>
+            </div>
+            <div id="tableDisplayArea"></div>
           </div>
         </div>
 
-        <div class="flex items-center space-x-2">
-          <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">空間：</span>
-          <div class="flex p-0.5 bg-slate-200/80 dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg">
-            <button id="btnLocChurch" onclick="switchLocation('church')" class="px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition">
-              ⛪ 本堂
-            </button>
-            <button id="btnLocAnnex" onclick="switchLocation('annex')" class="px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition">
-              🏠 副堂
-            </button>
+        <!-- 區塊 B：小組名冊（與登記頁、後台統計即時連動） -->
+        <div id="sectionGroupsManagement" data-pane="groups" class="hidden">
+          <div class="lfa-card">
+            <div class="lfa-card-head lfa-tools">
+              <div class="min-w-0">
+                <div class="lfa-card-title">社青小組名冊與常態預設</div>
+                <div class="lfa-card-sub">在這裡新增或調整小組，登記頁面與後台統計會即時同步。按住 ⠿ 拖曳排序後按「儲存」。</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button data-admin-only onclick="openGroupEditModal()" class="lfa-btn lfa-btn-secondary">＋ 新增小組</button>
+                <button id="saveGroupsBtn" data-admin-only onclick="saveGroupsRegistry()" class="lfa-btn lfa-btn-primary">💾 儲存小組名冊</button>
+              </div>
+            </div>
+            <div class="lfa-tools">
+              <div class="flex items-center"><span class="lfa-tools-label">篩選牧區</span>
+                <select id="groupZoneFilter" onchange="renderGroupsTable()" class="lfa-select lfa-select-sm"><option value="all">全部牧區</option></select>
+              </div>
+            </div>
+            <div id="groupsTableArea"></div>
           </div>
         </div>
-      </div>
-
-      <!-- 標題與動作列 -->
-      <div class="flex items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2 rounded-xl shadow-sm">
-        <div class="min-w-0">
-          <h2 id="currentLocationTitle" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white truncate">
-            教會本堂常態空間 (週六晚上)
-          </h2>
-          <p class="text-[11px] text-slate-400 dark:text-brand-muted truncate">
-            點擊文字可直接編輯；按住 ⠿ 拖曳排序後按「儲存空間設定」；預設小組留空即為空空間 (n/a)
-          </p>
-        </div>
-
-        <div class="flex items-center space-x-1.5 shrink-0">
-          <button data-admin-only onclick="addNewVenueRow()" class="px-2.5 py-1.5 rounded-lg bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-bold">
-            + 新增空間
-          </button>
-          <button id="saveBtn" data-admin-only onclick="saveCurrentVenues()" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-brand-black text-xs font-extrabold shadow active:scale-95">
-            儲存空間設定
-          </button>
-        </div>
-      </div>
-
-      <div id="tableDisplayArea"></div>
-    </div>
-
-    <!-- ========================================================================= -->
-    <!-- 區塊 B：社青小組管理面板 (與登記選單動態連動) -->
-    <!-- ========================================================================= -->
-    <div id="sectionGroupsManagement" data-pane="groups" class="hidden space-y-3">
-      
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border px-3.5 py-2.5 rounded-xl shadow-sm">
-        <div>
-          <h2 class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
-            <span>👥 社青小組名冊與常態預設管理</span>
-          </h2>
-          <p class="text-[11px] text-slate-400 dark:text-brand-muted mt-0.5">
-            在此新增或調整小組，<strong>登記頁面（signup.html）與後台統計將即時同步連動</strong>。
-          </p>
-        </div>
-
-        <div class="flex items-center space-x-2 shrink-0">
-          <button data-admin-only onclick="openGroupEditModal()" class="px-3 py-1.5 rounded-lg bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-bold hover:bg-teal-500/25 transition">
-            + 新增小組
-          </button>
-          <button id="saveGroupsBtn" data-admin-only onclick="saveGroupsRegistry()" class="px-4 py-1.5 rounded-lg bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95 transition">
-            💾 儲存小組名冊
-          </button>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center space-x-2">
-          <span>篩選牧區：</span>
-          <select id="groupZoneFilter" onchange="renderGroupsTable()" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none">
-            <option value="all">全部牧區</option>
-          </select>
-        </div>
-
-      </div>
-
-      <div id="groupsTableArea"></div>
-    </div>
-      </div>
+      </section>
     </div>
 
   </main>
@@ -259,53 +178,53 @@
   </footer>
 
   <!-- 新增/編輯小組 Modal -->
-  <div id="groupEditModal" class="ha-overlay hidden" onclick="if (event.target === this) closeGroupEditModal()">
-    <div class="ha-sheet ha-sheet-sm bg-white dark:bg-[#161924] border-l border-slate-200 dark:border-brand-border p-5 space-y-4 shadow-2xl">
-      <div class="ha-sheet-head flex items-center justify-between border-b border-slate-200 dark:border-brand-border pb-2.5">
-        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center">
+  <div id="groupEditModal" class="ha-overlay lfa-vars hidden" data-brand="DX" onclick="if (event.target === this) closeGroupEditModal()">
+    <div class="ha-sheet ha-sheet-sm p-5 space-y-4" style="background:var(--lfa-surface);color:var(--lfa-text);border-left:1px solid var(--lfa-border);box-shadow:var(--lfa-shadow)">
+      <div class="ha-sheet-head flex items-center justify-between pb-2.5" style="border-bottom:1px solid var(--lfa-border)">
+        <h3 class="lfa-drawer-title">
           <span id="groupModalTitle">➕ 新增社青小組</span>
         </h3>
-        <button onclick="closeGroupEditModal()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+        <button onclick="closeGroupEditModal()" class="lfa-x" aria-label="關閉">✕</button>
       </div>
 
-      <div class="space-y-3 text-xs">
+      <div class="space-y-3">
         <div>
-          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">所屬牧區 *</label>
-          <input type="text" id="inputModalZone" placeholder="例如：璟佑牧區、彥伯牧區、新創牧區" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none font-bold">
+          <label class="lfa-field-label block mb-1">所屬牧區 *</label>
+          <input type="text" id="inputModalZone" placeholder="例如：璟佑牧區、彥伯牧區、新創牧區" class="lfa-input">
         </div>
         <div>
-          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">小組代號 (選填)</label>
-          <input type="text" id="inputModalCode" placeholder="例如：CA105、DE205" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none">
+          <label class="lfa-field-label block mb-1">小組代號 (選填)</label>
+          <input type="text" id="inputModalCode" placeholder="例如：CA105、DE205" class="lfa-input">
         </div>
         <div>
-          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">小組簡稱 / 小組長姓名 *</label>
-          <input type="text" id="inputModalName" placeholder="例如：冠霖小組、天愛小組" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none font-bold">
+          <label class="lfa-field-label block mb-1">小組簡稱 / 小組長姓名 *</label>
+          <input type="text" id="inputModalName" placeholder="例如：冠霖小組、天愛小組" class="lfa-input">
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">常態聚會時段</label>
-            <select id="inputModalSlot" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-2 text-slate-800 dark:text-white font-bold focus:outline-none">
+            <label class="lfa-field-label block mb-1">常態聚會時段</label>
+            <select id="inputModalSlot" class="lfa-select">
               <option value="night">週六晚上 (20:00~22:00)</option>
               <option value="afternoon">週六下午 (16:00~18:00)</option>
             </select>
           </div>
           <div>
-            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">堂別地點</label>
-            <select id="inputModalLoc" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-2 py-2 text-slate-800 dark:text-white font-bold focus:outline-none">
+            <label class="lfa-field-label block mb-1">堂別地點</label>
+            <select id="inputModalLoc" class="lfa-select">
               <option value="教會本堂">教會本堂</option>
               <option value="文化路副堂">文化路副堂</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">固定常態場地空間（無教會固定場地填 n/a）</label>
-          <input type="text" id="inputModalVenue" placeholder="例如：主會堂(控台前)、餐廳(區1)、交誼廳" class="w-full bg-slate-50 dark:bg-[#11131B] border border-slate-300 dark:border-brand-border rounded-lg px-3 py-2 text-slate-800 dark:text-white focus:outline-none">
+          <label class="lfa-field-label block mb-1">固定常態場地空間（無教會固定場地填 n/a）</label>
+          <input type="text" id="inputModalVenue" placeholder="例如：主會堂(控台前)、餐廳(區1)、交誼廳" class="lfa-input">
         </div>
       </div>
 
-      <div class="ha-sheet-foot flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-brand-border">
-        <button data-esc-close onclick="closeGroupEditModal()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-brand-border text-xs text-slate-600 dark:text-slate-300 font-bold">取消</button>
-        <button data-enter-save onclick="confirmSaveGroupModal()" class="px-5 py-2 rounded-xl bg-[#007E8A] hover:bg-[#006C77] text-white text-xs font-extrabold shadow active:scale-95">確認加入</button>
+      <div class="ha-sheet-foot flex justify-end space-x-2 pt-3" style="border-top:1px solid var(--lfa-border)">
+        <button data-esc-close onclick="closeGroupEditModal()" class="lfa-btn lfa-btn-secondary">取消</button>
+        <button data-enter-save onclick="confirmSaveGroupModal()" class="lfa-btn lfa-btn-primary">確認加入</button>
       </div>
     </div>
   </div>
@@ -313,9 +232,9 @@
   <!-- 引入獨立共用 Header 腳本 -->
   <script src="header.js?v=20261129-z50"></script>
 
-  <script src="js/admin-shell.js?v=1"></script>
+  <script src="js/admin-shell.js?v=2"></script>
   <script src="js/venue-admin-data.js?v=1"></script>
-  <script src="js/venue-admin-venues.js?v=1"></script>
-  <script src="js/venue-admin-groups.js?v=1"></script>
+  <script src="js/venue-admin-venues.js?v=2"></script>
+  <script src="js/venue-admin-groups.js?v=2"></script>
 </body>
 </html>

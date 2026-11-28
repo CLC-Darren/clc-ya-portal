@@ -71,13 +71,13 @@ async function loadUsage() {
   }
 }
 
-// 分頁：電腦左側分類＋右邊內容；手機先顯示分組清單（data-view=menu），點進去才顯示內容（data-view=page）
+// 分頁：電腦左側分類＋右邊內容；手機先顯示分組清單（data-view=menu），點進去才顯示內容（data-view=detail）
 const TABS = { songs: 'tabSongs', subs: 'tabSubs', usage: 'tabUsage', trash: 'tabTrash', suggest: 'tabSuggest' };
 function showTab(t) {
   if (t === 'usage' && !S.canEdit) t = 'songs';
   if (!TABS[t]) t = 'songs';
   Object.entries(TABS).forEach(([k, id]) => $(id)?.classList.toggle('hidden', k !== t));
-  document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === t));
+  document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('lfa-on', b.dataset.nav === t));
   $('tabBtnUsage')?.classList.toggle('hidden', !S.canEdit);
   const label = document.querySelector(`[data-nav="${t}"] .ha-nav-label`);
   if ($('haPageTitle')) $('haPageTitle').textContent = label ? label.textContent : '';
@@ -86,7 +86,7 @@ function showTab(t) {
   if (t === 'subs') loadSubmissions();
   if (t === 'suggest') loadEditSuggestions();
 }
-function navTo(t) { showTab(t); $('haShell').dataset.view = 'page'; window.scrollTo(0, 0); }
+function navTo(t) { showTab(t); $('haShell').dataset.view = 'detail'; window.scrollTo(0, 0); }
 function navBack() { $('haShell').dataset.view = 'menu'; window.scrollTo(0, 0); }
 
 // ------------------------------------------------------------------ 回收桶（hymn_trash，保留 30 天）

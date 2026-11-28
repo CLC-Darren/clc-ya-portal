@@ -36,16 +36,16 @@ function getDocKey() { return `venues_${activeLocation}_${activeTimeSlot}`; }
 
 function switchTimeSlot(slot) {
   activeTimeSlot = slot;
-  document.getElementById('btnTimeNight').className = slot === 'night' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
-  document.getElementById('btnTimeAfternoon').className = slot === 'afternoon' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
+  document.getElementById('btnTimeNight').classList.toggle('lfa-on', slot === 'night');
+  document.getElementById('btnTimeAfternoon').classList.toggle('lfa-on', slot === 'afternoon');
   updatePageTitle();
   loadCurrentConfig();
 }
 
 function switchLocation(loc) {
   activeLocation = loc;
-  document.getElementById('btnLocChurch').className = loc === 'church' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
-  document.getElementById('btnLocAnnex').className = loc === 'annex' ? "px-3 py-1 rounded text-xs font-bold bg-[#007E8A] text-white shadow transition" : "px-3 py-1 rounded text-xs font-medium text-slate-600 dark:text-brand-muted transition";
+  document.getElementById('btnLocChurch').classList.toggle('lfa-on', loc === 'church');
+  document.getElementById('btnLocAnnex').classList.toggle('lfa-on', loc === 'annex');
   updatePageTitle();
   loadCurrentConfig();
 }
@@ -98,8 +98,8 @@ function chooseRowGroup(idx, value) {
 function renderVenuesTable() {
   const container = document.getElementById('tableDisplayArea');
   container.innerHTML = `
-    <div class="matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
-      <table class="matrix-table text-xs sm:text-sm">
+    <div class="lfa-table-wrap">
+      <table class="matrix-table lfa-table">
         <thead>
           <tr>
             <th class="col-venue">空間</th>
@@ -113,28 +113,28 @@ function renderVenuesTable() {
             const isBlank = !v.defaultGroup;
             const isHidden = v.hidden === true;
             return `
-              <tr class="venue-sort-item ${isHidden ? 'opacity-50 grayscale' : ''}">
-                <td class="col-venue font-extrabold text-slate-900 dark:text-white">
+              <tr class="venue-sort-item ${isHidden ? 'venue-hidden' : ''}">
+                <td class="col-venue" style="font-weight:700">
                   <div class="flex items-start gap-1">
-                    <span class="venue-drag-handle inline-block shrink-0 text-lg text-slate-400 dark:text-slate-500" title="按住拖曳調整空間順序" aria-label="按住拖曳調整空間順序">⠿</span>
-                    <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'name', this.innerText)" class="wysiwyg-cell leading-tight min-w-0 flex-1 ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
+                    <span class="venue-drag-handle inline-block shrink-0 lfa-grip" title="按住拖曳調整空間順序" aria-label="按住拖曳調整空間順序">⠿</span>
+                    <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'name', this.innerText)" class="lfa-edit leading-tight min-w-0 flex-1 ${isHidden ? 'line-through text-slate-500' : ''}">${v.name}</div>
                   </div>
                 </td>
                 <td class="col-group">
-                  <select onchange="chooseRowGroup(${idx}, this.value)" class="w-full bg-white dark:bg-[#161924] border border-slate-300 dark:border-white/10 rounded p-1 text-xs text-slate-800 dark:text-white">${presetGroupOptions(v.defaultGroup)}</select>
-                  <input id="customVenueGroup_${idx}" value="${escapeAttr(v.defaultGroup || '')}" onblur="if(this.value.trim()) updateRowGroup(${idx},this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" placeholder="輸入特例小組名稱" class="hidden mt-1 w-full rounded p-1 border border-amber-400 bg-white dark:bg-[#161924] text-xs text-slate-800 dark:text-white">
+                  <select onchange="chooseRowGroup(${idx}, this.value)" class="lfa-select" style="font-size:13px;padding:5px 8px">${presetGroupOptions(v.defaultGroup)}</select>
+                  <input id="customVenueGroup_${idx}" value="${escapeAttr(v.defaultGroup || '')}" onblur="if(this.value.trim()) updateRowGroup(${idx},this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" placeholder="輸入特例小組名稱" class="lfa-input mt-1" style="font-size:13px;padding:5px 8px">
                 </td>
-                <td class="col-clean text-slate-600 dark:text-slate-300 whitespace-pre-line leading-tight text-xs">
-                  <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'clean', this.innerText)" class="wysiwyg-cell min-h-[1.2rem]">${v.clean || ''}</div>
+                <td class="col-clean whitespace-pre-line" style="color:var(--lfa-muted);font-size:13px">
+                  <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'clean', this.innerText)" class="lfa-edit min-h-[1.2rem]">${v.clean || ''}</div>
                 </td>
                 <td class="col-action">
                   <div class="flex flex-col space-y-1 items-center justify-center">
                     <div class="flex items-center justify-center space-x-1">
-                      <button onclick="moveVenueRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="向上移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 text-[11px] font-bold">▲</button>
-                      <button onclick="moveVenueRow(${idx}, 1)" ${idx === currentList.length - 1 ? 'disabled' : ''} title="向下移動" class="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 disabled:opacity-20 text-[11px] font-bold">▼</button>
-                      <button onclick="removeVenueRow(${idx})" title="刪除此空間" class="w-6 h-6 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold text-xs">✕</button>
+                      <button onclick="moveVenueRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="向上移動" class="lfa-icon-btn">▲</button>
+                      <button onclick="moveVenueRow(${idx}, 1)" ${idx === currentList.length - 1 ? 'disabled' : ''} title="向下移動" class="lfa-icon-btn">▼</button>
+                      <button onclick="removeVenueRow(${idx})" title="刪除此空間" class="lfa-icon-btn lfa-icon-danger">✕</button>
                     </div>
-                    <button onclick="toggleVenueVisibility(${idx})" class="px-1.5 py-0.5 rounded text-[10px] font-bold w-full ${isHidden ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30' : 'bg-teal-500/15 text-[#007E8A] dark:text-[#2DD4BF] border border-teal-500/30'}">
+                    <button onclick="toggleVenueVisibility(${idx})" class="lfa-btn lfa-btn-sm w-full ${isHidden ? 'lfa-btn-danger' : 'lfa-btn-secondary'}">
                       ${isHidden ? '🙈 顯示' : '👁️ 隱藏'}
                     </button>
                   </div>

@@ -66,37 +66,37 @@ function renderGroupsTable() {
   const rows = visibleIndices.map(i => ({g:currentGroupsList[i],i}));
   const escapeHtml = (value) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const venueText = g => (!g.venue || ['常態空間','n/a','未設定'].includes(g.venue.trim())) ? 'n/a' : `${g.loc} · ${g.venue}`;
-  const slotSelect = (g,i) => `<select onchange="updateGroupSlot(${i}, this.value)" class="bg-transparent border border-slate-200 dark:border-white/10 rounded-lg px-1.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-bold focus:outline-none shrink-0"><option value="night" ${g.slot === 'night' ? 'selected' : ''}>週六晚上</option><option value="afternoon" ${g.slot === 'afternoon' ? 'selected' : ''}>週六下午</option></select>`;
-  const controls = i => `<button onclick="moveGroupItem(${i}, -1)" ${i===0?'disabled':''} title="向上移動" class="w-7 h-7 rounded bg-slate-200 dark:bg-white/10 disabled:opacity-20 text-xs">▲</button><button onclick="moveGroupItem(${i}, 1)" ${i===currentGroupsList.length-1?'disabled':''} title="向下移動" class="w-7 h-7 rounded bg-slate-200 dark:bg-white/10 disabled:opacity-20 text-xs">▼</button>`;
+  const slotSelect = (g,i) => `<select onchange="updateGroupSlot(${i}, this.value)" class="lfa-select lfa-select-sm" style="font-size:13px;padding:5px 8px;min-width:0"><option value="night" ${g.slot === 'night' ? 'selected' : ''}>週六晚上</option><option value="afternoon" ${g.slot === 'afternoon' ? 'selected' : ''}>週六下午</option></select>`;
+  const controls = i => `<button onclick="moveGroupItem(${i}, -1)" ${i===0?'disabled':''} title="向上移動" class="lfa-icon-btn">▲</button><button onclick="moveGroupItem(${i}, 1)" ${i===currentGroupsList.length-1?'disabled':''} title="向下移動" class="lfa-icon-btn">▼</button>`;
   container.innerHTML = `
-    <div class="mb-2 text-[11px] text-slate-500 dark:text-slate-400">按住左側 ⠿ 拖曳排序，調整後請按「儲存小組名冊」。<span class="hidden sm:inline">電腦版也可使用 ▲ ▼ 按鈕。</span></div>
-    <div class="sm:hidden bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border rounded-xl overflow-hidden shadow-lg">
+    <div class="lfa-hint" style="padding:10px 18px 0">按住左側 ⠿ 拖曳排序，調整後請按「儲存小組名冊」。<span class="hidden sm:inline">電腦版也可使用 ▲ ▼ 按鈕。</span></div>
+    <div class="sm:hidden mt-2" style="border-top:1px solid var(--lfa-border)">
       <div id="groupMobileList">${rows.map(({g,i}) => `
-        <div class="group-sort-item group-mobile-card px-2 py-3" data-index="${i}">
+        <div class="group-sort-item group-mobile-card px-3 py-3" data-index="${i}">
           <div class="flex items-start gap-2">
-            <span class="group-drag-handle text-xl leading-8 text-slate-400 dark:text-slate-500 shrink-0 px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span>
+            <span class="group-drag-handle lfa-grip leading-8  shrink-0 px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span>
             <div class="min-w-0 flex-1">
-              <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="wysiwyg-cell font-bold text-sm text-slate-900 dark:text-white leading-snug">${escapeHtml(g.fullName)}</div>
+              <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="lfa-edit leading-snug" style="font-weight:700;font-size:14px">${escapeHtml(g.fullName)}</div>
             </div>
             ${slotSelect(g,i)}
-            <button onclick="removeGroupItem(${i})" title="刪除此小組" class="shrink-0 text-rose-500 w-7 h-7 rounded hover:bg-rose-500/10 font-bold text-sm">✕</button>
+            <button onclick="removeGroupItem(${i})" title="刪除此小組" class="lfa-icon-btn lfa-icon-danger">✕</button>
           </div>
           <div class="pl-9 pr-1 mt-1 flex items-start gap-2">
             <span class="text-slate-400 text-sm shrink-0">⌖</span>
-            <div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="wysiwyg-cell text-sm text-slate-600 dark:text-slate-300 leading-relaxed flex-1 min-w-0">${escapeHtml(venueText(g))}</div>
+            <div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="lfa-edit leading-relaxed flex-1 min-w-0" style="color:var(--lfa-muted);font-size:13px">${escapeHtml(venueText(g))}</div>
           </div>
           
         </div>`).join('')}</div>
     </div>
-    <div class="hidden sm:block matrix-table-container bg-white dark:bg-[#11131B] border border-slate-200 dark:border-brand-border shadow-xl">
-      <table class="matrix-table text-xs sm:text-sm">
+    <div class="hidden sm:block lfa-table-wrap mt-2" style="border-top:1px solid var(--lfa-border)">
+      <table class="matrix-table lfa-table">
         <thead><tr><th class="w-12 text-center">排序</th><th class="w-36">小組全名</th><th class="w-32">聚會時段</th><th>固定預設場地</th><th class="w-24 text-center">操作</th></tr></thead>
         <tbody id="groupDesktopList">${rows.map(({g,i}) => `<tr class="group-sort-item" data-index="${i}">
-          <td class="text-center"><span class="group-drag-handle inline-block text-xl text-slate-400 dark:text-slate-500 px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span><span class="text-[10px] block text-slate-400">${i+1}</span></td>
-          <td class="font-bold text-slate-900 dark:text-white"><div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="wysiwyg-cell leading-tight">${escapeHtml(g.fullName)}</div></td>
+          <td class="text-center"><span class="group-drag-handle inline-block lfa-grip  px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span><span class="block lfa-hint" style="font-size:10px">${i+1}</span></td>
+          <td style="font-weight:700"><div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="lfa-edit leading-tight">${escapeHtml(g.fullName)}</div></td>
           <td>${slotSelect(g,i)}</td>
-          <td><div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="wysiwyg-cell text-xs text-slate-600 dark:text-slate-300">${escapeHtml(venueText(g))}</div></td>
-          <td><div class="flex items-center justify-center gap-1">${controls(i)}<button onclick="removeGroupItem(${i})" title="刪除此小組" class="w-7 h-7 rounded text-rose-500 hover:bg-rose-500/10 font-bold">✕</button></div></td>
+          <td><div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="lfa-edit" style="color:var(--lfa-muted);font-size:13px">${escapeHtml(venueText(g))}</div></td>
+          <td><div class="flex items-center justify-center gap-1">${controls(i)}<button onclick="removeGroupItem(${i})" title="刪除此小組" class="lfa-icon-btn lfa-icon-danger">✕</button></div></td>
         </tr>`).join('')}</tbody>
       </table>
     </div>`;

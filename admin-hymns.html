@@ -62,7 +62,8 @@
     @media (min-width: 640px) { :is(main, .modal-bg) [class*="sm:text-sm"] { font-size: 10pt !important; } }
     #editorModal { overflow:hidden; }
   </style>
-  <link rel="stylesheet" href="js/admin-shell.css?v=1">
+  <link rel="stylesheet" href="https://clc-dx04.pages.dev/lf/shared/admin/admin.v1.css?v=7">
+  <link rel="stylesheet" href="js/admin-shell.css?v=2">
   <script>
     (function () {
       const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -78,7 +79,7 @@
 <body class="bg-slate-100 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col">
   <header id="clc-header"></header>
 
-  <main class="w-full px-3 sm:px-6 py-5 flex-1 space-y-4">
+  <main class="lfa-vars w-full px-3 sm:px-6 py-5 flex-1 space-y-4" data-brand="DX">
     <div class="flex items-center justify-between gap-3">
       <h1 class="text-lg sm:text-xl font-extrabold">📒 歌詞管理</h1>
       <div class="relative shrink-0">
@@ -91,20 +92,21 @@
     <div id="viewerNote" class="hidden rounded-xl p-3 border border-sky-500/30 bg-sky-500/10 text-sm text-sky-600 dark:text-sky-300">👁️ 目前為唯讀檢視權限：可查看歌詞與設定，無法新增、修改、停用或刪除。</div>
 
     <section id="panel" class="hidden space-y-4">
-      <div id="haShell" class="ha-shell" data-view="menu">
-        <nav class="ha-side" aria-label="歌詞後台分類">
-          <div class="ha-group">
-            <button type="button" data-nav="songs" class="ha-nav on" onclick="HymnAdmin.navTo('songs')"><span class="ha-nav-label">🎼 歌詞清單</span><span class="ha-chev">›</span></button>
-            <button type="button" data-nav="subs" class="ha-nav" onclick="HymnAdmin.navTo('subs')"><span class="ha-nav-label">📥 待審核</span><span id="subsCount" class="hidden ha-badge"></span><span class="ha-chev">›</span></button>
-            <button type="button" id="tabBtnUsage" data-nav="usage" class="ha-nav hidden" onclick="HymnAdmin.navTo('usage')"><span class="ha-nav-label">📊 使用紀錄</span><span class="ha-chev">›</span></button>
-            <button type="button" data-nav="trash" class="ha-nav" onclick="HymnAdmin.navTo('trash')"><span class="ha-nav-label">🗑️ 回收桶</span><span class="ha-chev">›</span></button>
-          </div>
-          <div class="ha-group-title">設定</div>
-          <div class="ha-group">
-            <button type="button" data-nav="suggest" class="ha-nav" onclick="HymnAdmin.navTo('suggest')"><span class="ha-nav-label">📝 排版建議設定</span><span class="ha-chev">›</span></button>
-          </div>
+      <div id="haShell" class="ha-shell lfa-layout" data-view="menu">
+        <nav class="lfa-side" aria-label="歌詞後台分類">
+          <div class="lfa-side-title">歌詞</div>
+          <ul class="lfa-nav">
+            <li tabindex="0" data-nav="songs" class="lfa-nav-item lfa-on" onclick="HymnAdmin.navTo('songs')"><div class="lfa-nav-left"><span class="ha-nav-label">🎼 歌詞清單</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+            <li tabindex="0" data-nav="subs" class="lfa-nav-item" onclick="HymnAdmin.navTo('subs')"><div class="lfa-nav-left"><span class="ha-nav-label">📥 待審核</span></div><div class="lfa-nav-right"><span id="subsCount" class="hidden ha-badge"></span><span class="lfa-chev">›</span></div></li>
+            <li tabindex="0" id="tabBtnUsage" data-nav="usage" class="lfa-nav-item hidden" onclick="HymnAdmin.navTo('usage')"><div class="lfa-nav-left"><span class="ha-nav-label">📊 使用紀錄</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+            <li tabindex="0" data-nav="trash" class="lfa-nav-item" onclick="HymnAdmin.navTo('trash')"><div class="lfa-nav-left"><span class="ha-nav-label">🗑️ 回收桶</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+          </ul>
+          <div class="lfa-side-title">設定</div>
+          <ul class="lfa-nav">
+            <li tabindex="0" data-nav="suggest" class="lfa-nav-item" onclick="HymnAdmin.navTo('suggest')"><div class="lfa-nav-left"><span class="ha-nav-label">📝 排版建議設定</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+          </ul>
         </nav>
-        <div class="ha-main space-y-3">
+        <div class="lfa-main space-y-3">
           <button type="button" class="ha-back" onclick="HymnAdmin.navBack()">‹ 返回</button>
           <h2 id="haPageTitle" class="ha-page-title">🎼 歌詞清單</h2>
 
@@ -237,7 +239,7 @@
   </main>
 
   <!-- ===== 歌詞編輯器 ===== -->
-  <div id="editorModal" class="hidden fixed inset-0 z-50 modal-bg">
+  <div id="editorModal" data-brand="DX" class="lfa-vars hidden fixed inset-0 z-50 modal-bg">
     <div class="ha-sheet bg-white dark:bg-brand-surface border-l border-slate-200 dark:border-brand-border p-4 sm:p-5 space-y-3 shadow-2xl">
       <div class="ha-sheet-head flex items-center justify-between">
         <h2 id="edTitle" class="font-extrabold text-base">新增歌詞</h2>
@@ -302,6 +304,6 @@
   <script src="js/hymn-admin-editor.js?v=20261129-shell"></script>
   <script src="js/hymn-admin-bulk.js?v=20261129-shell"></script>
   <script src="js/hymn-admin-tools.js?v=20261129-shell"></script>
-  <script src="js/hymn-admin-tabs.js?v=20261129-shell"></script>
+  <script src="js/hymn-admin-tabs.js?v=20261129-lfa"></script>
 </body>
 </html>
