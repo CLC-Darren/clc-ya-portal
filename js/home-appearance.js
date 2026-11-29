@@ -26,6 +26,11 @@
     if (!document.querySelector('main') || document.getElementById('homeAppearanceBackground')) return;
     if (!window.db || !window.auth || !window.firebase) return;
     const settingsRef = window.db.collection('system_config').doc('home_appearance');
+    // DX 左右滑換站時（clc-site-enter.js）：背景影片還沒開始播之前，經文等待不要消失
+    const root = document.documentElement;
+    root.dataset.clcWait = 'video';
+    const pageReady = () => { delete root.dataset.clcWait; };
+    setTimeout(pageReady, 15000);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let saved = { ...DEFAULT };
     let draft = { ...DEFAULT };
@@ -183,6 +188,7 @@
         iframe.allow = 'autoplay; encrypted-media';
         iframe.onload = () => {
           if (version !== playbackVersion) return;
+          setTimeout(pageReady, 1200); // YouTube 外框載好後影片還要一下才會開始播
           background.dataset.playing = 'true';
           document.body.classList.add('home-appearance-playing');
         };
@@ -208,11 +214,13 @@
       });
       const playbackFailed = () => {
         if (version !== playbackVersion) return;
+        pageReady();
         hideBackground();
         if (editing) statusText('此裝置目前無法播放影片，首頁會保留原本背景。', true);
       };
       video.addEventListener('playing', () => {
         if (version !== playbackVersion) return;
+        pageReady();
         background.dataset.playing = 'true';
         document.body.classList.add('home-appearance-playing');
       });
@@ -537,8 +545,10 @@
         } else if (loadTimedOut) statusText('已重新取得設定，可以儲存目前的預覽。');
         updateControls();
       } else applyAppearance(saved);
+      if (!activePlayer) pageReady(); // 沒有背景影片：不用等
     }).catch(() => {
       clearTimeout(loadTimer);
+      pageReady();
       if (editing) statusText('無法讀取目前設定，請重新整理後再試；原有首頁仍可使用。', true);
     });
   }
