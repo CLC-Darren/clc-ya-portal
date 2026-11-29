@@ -4,8 +4,7 @@
     /* 中性分享網址只隱藏品牌 Header 和署名；管理員齒輪及下拉選單照常可用。 */
     .neutral-attribution { display: none !important; }
     html.neutral-lyrics #clc-header,
-    html.neutral-lyrics .branded-attribution { display: none !important; }
-    html.neutral-lyrics .neutral-attribution { display: block !important; }
+    html.neutral-lyrics body > footer { display: none !important; } /* 單獨分享（沒有 Header）時也不要 Footer */
     html { font-size: 15px; }
     /* 全站字型：英文 Arial、中文微軟正黑體（三站一致；粗體用 Arial Bold，見 header.js） */
     body {
