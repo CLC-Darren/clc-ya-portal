@@ -456,3 +456,12 @@
       // 網頁字型載入後字寬會變，重新排版一次（編輯中則等離開再排）
       document.fonts?.ready?.then(() => { if (!isPaperEditorActive()) renderPreview(); });
     });
+    // 齒輪位置（準則）：電腦（≥1024）放內容區最右上角＝搬到 main 底下（CSS 定位）；手機放回搜尋卡片標題列右上角
+    (function placeHymnGear() {
+      const wrap = document.getElementById('hymnGearWrap'), main = document.querySelector('main.hymn-main');
+      if (!wrap || !main) return;
+      const home = wrap.parentElement, mq = window.matchMedia('(min-width: 1024px)');
+      const apply = () => { const to = mq.matches ? main : home; if (wrap.parentElement !== to) to.appendChild(wrap); };
+      apply();
+      if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
+    })();

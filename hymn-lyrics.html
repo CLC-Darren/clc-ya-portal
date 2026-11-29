@@ -82,7 +82,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="js/hymn-lyrics.css?v=3">
+  <link rel="stylesheet" href="js/hymn-lyrics.css?v=4">
 
   <script>
     (function () {
@@ -116,14 +116,14 @@
 
 <div id="leftSidebar" class="no-print">
 <div id="searchCard" class="w-full no-print">
-      <!-- 標題列（獨立在卡片外）：左＝標題，最右＝⚙️ 管理員登入／選單（選單由 header.js 注入）；電腦與手機相同 -->
+      <!-- 標題列（獨立在卡片外）：左＝標題，最右＝⚙️ 管理員登入／選單（選單由 header.js 注入）；電腦版齒輪由 CSS 移到內容區最右上角 -->
       <div class="flex items-center justify-between gap-2 mb-2 px-1">
         <h2 class="text-sm sm:text-base font-extrabold flex items-center space-x-1.5 text-slate-900 dark:text-white">
           <span id="searchCardTitle">🔍 歌詞搜尋抓取系統</span>
         </h2>
         <div class="flex items-center gap-1.5 shrink-0">
           <span id="sourceBadge" class="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full">3 階優先順序</span>
-          <div class="relative">
+          <div id="hymnGearWrap" class="relative">
             <button id="hymnAdminGear" type="button" onclick="toggleHymnPageMenu()" title="歌詞頁面選單（管理員）" aria-label="歌詞頁面選單（管理員）"
                     class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-[13px] transition active:scale-95">⚙️</button>
           </div>
@@ -432,7 +432,7 @@
   <script src="js/hymn-lyrics-paper.js?v=1"></script>
   <script src="js/hymn-lyrics-layout.js?v=2"></script>
   <script src="js/hymn-lyrics-export.js?v=1"></script>
-  <script src="js/hymn-lyrics-app.js?v=1"></script>
+  <script src="js/hymn-lyrics-app.js?v=2"></script>
   
   <div id="songFileModal" class="upl-modal hidden fixed inset-0 z-[90] items-center justify-center bg-black/40 backdrop-blur-sm p-4" onclick="if(event.target===this)closeUploadModal('songFileModal')">
     <div role="dialog" aria-modal="true" aria-label="上傳 Word 歌詞檔" class="relative w-full max-w-md rounded-2xl bg-white/95 dark:bg-[#1A1D27]/95 shadow-2xl p-5 space-y-3">
