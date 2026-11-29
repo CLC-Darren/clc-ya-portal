@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>CLC YA | 詩歌歌詞下載</title>
+  <meta name="application-name" content="詩歌歌詞下載"><!-- LF 新增 App 時自動帶入的名稱 -->
 
   <!-- PWA 與 Favicon 設定 (與 index 完全一致) -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,9 +25,9 @@
       try {
         const ref = document.referrer ? new URL(document.referrer) : null;
         inYa = q.get('app') === 'ya' || sessionStorage.getItem('hymnInYa') === '1' ||
-          !!(ref && ref.origin === location.origin && !/hymn-lyrics/.test(ref.pathname));
+          !!(ref && ref.origin === location.origin && !/hymn-lyrics/.test(ref.pathname) && !/^\/lf(\/|$)/.test(ref.pathname)); // LinFamily（DX04 的 /lf/）同網域，但不是 YA
       } catch (_) {}
-      if (q.get('neutral') === '1') inYa = false;
+      if (q.get('neutral') === '1' || q.has('lfhome')) inYa = false; // 從 LF 首頁開（帶 lfhome）＝跟其他 LF App 一樣沒有 Header
       if (inYa) { try { sessionStorage.setItem('hymnInYa', '1'); } catch (_) {} return; }
       document.documentElement.classList.add('neutral-lyrics');
       document.title = '詩歌歌詞工具';
