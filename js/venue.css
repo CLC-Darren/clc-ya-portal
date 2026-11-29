@@ -9,6 +9,8 @@
       overflow-x: auto;
       border-radius: 0.85rem;
     }
+    /* 手機：頁面邊距改 16（--clc-pad）後，總表仍維持原本離邊 8px 的寬度，字不被擠壓 */
+    @media (max-width: 639px) { .matrix-table-container { margin-inline: calc(8px - var(--clc-pad, 16px)); } }
     .matrix-table {
       width: 100%;
       table-layout: fixed;

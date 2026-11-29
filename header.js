@@ -269,12 +269,11 @@ function renderHeaderComponent() {
         #clc-header a[title="查看場地總表"] { width: 36px !important; height: 36px !important; min-width: 36px !important; border-radius: 10px !important; font-size: 16px !important; }
         #clc-header #installAppBtn { height: 36px !important; font-size: 13px !important; padding: 0 12px !important; border-radius: 10px !important; }
       }
-      @media (min-width: 1024px) {
-        #clc-header > div { padding-left: 24px !important; padding-right: 24px !important; }
-      }
-      @media (min-width: 1440px) {
-        #clc-header > div { padding-left: 32px !important; padding-right: 32px !important; }
-      }
+      /* 四站共用左右邊距（02 準則 §4-3）：手機 16、≥640 起 24，大螢幕不再加大。header 與各頁內容（.clc-pad）都用它，logo、皇冠才會和內容切齊。 */
+      :root { --clc-pad: 16px; }
+      @media (min-width: 640px) { :root { --clc-pad: 24px; } }
+      #clc-header > div { padding-left: var(--clc-pad) !important; padding-right: var(--clc-pad) !important; }
+      .clc-pad { padding-left: var(--clc-pad) !important; padding-right: var(--clc-pad) !important; }
 `;
     document.head.appendChild(style);
   }
