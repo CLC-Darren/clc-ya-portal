@@ -62,18 +62,50 @@ service cloud.firestore {
       // 只有管理員可新增 / 修改；欄位與權限值固定；文件 ID 必須是小寫 Email。
       allow create, update: if isAdmin()
         && email == email.lower()
-        && request.resource.data.keys().hasOnly(['role', 'active', 'notifyReview', 'updatedAt', 'email'])
+        && request.resource.data.keys().hasOnly(['role', 'active', 'notifyReview', 'updatedAt', 'email', 'memberGroup', 'forceLogoutAt'])
         && request.resource.data.keys().hasAll(['role', 'active', 'notifyReview'])
-        && request.resource.data.role in ['admin', 'viewer']
+        && request.resource.data.role in ['admin', 'viewer', 'member']
         && request.resource.data.active is bool
         && request.resource.data.notifyReview is bool
         // 初始管理員永遠是啟用中的 admin，只能調整是否收信。
         && (!isBootstrapId(email) || (request.resource.data.role == 'admin' && request.resource.data.active == true))
-        // 檢視者不能收審核信（信中連結具核准權限）。
-        && (request.resource.data.role != 'viewer' || request.resource.data.notifyReview == false);
+        // 只有管理員能收審核信（信中連結具核准權限）。
+        && (request.resource.data.role == 'admin' || request.resource.data.notifyReview == false);
 
       // 初始管理員不可刪除。
       allow delete: if isAdmin() && !isBootstrapId(email);
+    }
+
+    // ---------- 加入申請（2026-11-30，與 SR 相同；規格〈02〉5-3，程式 DX shared/auth/join-requests.v1.js、invite.v1.js）----------
+    // 邀請連結：每組一條；任何人可用 token 讀單筆（invite.html?join=…），只有 Admin 能列出、建立、刪除（重設＝刪舊建新）。
+    match /invite_links/{token} {
+      allow get: if true;
+      allow list, delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['groupId', 'groupName', 'districtId', 'createdAt', 'createdBy'])
+        && request.resource.data.groupId is string && request.resource.data.groupId.size() > 0 && request.resource.data.groupId.size() <= 100
+        && request.resource.data.get('groupName', '') is string && request.resource.data.get('groupName', '').size() <= 100;
+    }
+    // 新人用連結登入後寫自己的申請（只能 pending、小組要和連結一致）；不能改 admin_users。審核目前只有 Admin（canApprove）。
+    match /access_requests/{email} {
+      allow get: if signedIn() && (myEmail() == email || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && myEmail() == email && email == email.lower()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && !hasAdminDoc() && !bootstrapAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'name', 'group', 'district', 'token', 'createdAt', 'status'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == email
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.token is string
+        && exists(/databases/$(database)/documents/invite_links/$(request.resource.data.token))
+        && get(/databases/$(database)/documents/invite_links/$(request.resource.data.token)).data.groupId == request.resource.data.group
+        && get(/databases/$(database)/documents/invite_links/$(request.resource.data.token)).data.get('districtId', '') == request.resource.data.district
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt', 'decidedBy'])
+        && request.resource.data.status in ['approved', 'rejected'];
+      allow delete: if isAdmin();
     }
 
     // ---------- 系統設定（登記日、公約、小組名冊、休會 / 覆寫 / 公告…）----------
