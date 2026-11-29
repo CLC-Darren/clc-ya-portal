@@ -274,11 +274,13 @@
     }
 /* 電腦滿版（2026-11-30 改）：兩欄＝左（搜尋、版面規格、下載，隨螢幕加寬、固定並自己捲動）｜右白紙；手機不變 */
 @media screen and (min-width: 1024px) {
-  main.hymn-main #leftSidebar { flex-basis: clamp(380px, 26vw, 480px); align-self: flex-start; position: sticky; top: 64px;
+  main.hymn-main #leftSidebar { flex-basis: clamp(380px, 26vw, 480px); align-self: flex-start; position: sticky; top: 60px;
     max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
   /* 齒輪（準則：電腦放內容區最右上角，手機放第一張卡片右上角） */
   main.hymn-main { position: relative; }
   main.hymn-main > #hymnGearWrap { position: absolute; top: 20px; right: 24px; z-index: 40; }
-  main.hymn-main #previewZoomToolbar { padding-right: 40px; }
+  main.hymn-main #previewZoomToolbar, main.hymn-main #pptPreviewColumn > :first-child { padding-right: 40px; }
+  /* 左欄固定位置：有 Header 時在 Header（48px）下面；單獨分享／內嵌（沒有 Header）時貼齊上緣，和右邊預覽頂端對齊 */
+  html.neutral-lyrics main.hymn-main #leftSidebar { top: 12px; max-height: calc(100dvh - 24px); }
 }
 
