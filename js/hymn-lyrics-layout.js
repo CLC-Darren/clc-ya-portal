@@ -275,7 +275,11 @@
       const originalHeight = Math.max(1, print.offsetHeight);
       const safeWidth = Math.max(120, container.clientWidth - 32);
       const chosen = document.getElementById('previewScaleSelect')?.value || 'auto';
-      const ratio = chosen === 'auto' ? Math.min(0.65, safeWidth / originalWidth) : Number(chosen);
+      // 電腦（≥1024）：同時看寬和高，第一張紙整張放得下，最大 100%；手機維持原本最多 65%
+      const firstPage = print.querySelector('.sheet-page') || print;
+      const roomH = window.innerHeight - (container.getBoundingClientRect().top + window.scrollY) - 40;
+      const fit = window.innerWidth >= 1024 ? Math.min(1, safeWidth / originalWidth, Math.max(200, roomH) / Math.max(1, firstPage.offsetHeight)) : Math.min(0.65, safeWidth / originalWidth);
+      const ratio = chosen === 'auto' ? fit : Number(chosen);
       const scale = Number.isFinite(ratio) ? Math.max(0.1, ratio) : 0.3;
       // 當手機比例小時絕不強制保留 20%：避免 A2 橫式超出螢幕。
       const actualWidth = originalWidth * scale;
