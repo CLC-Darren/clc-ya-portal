@@ -163,7 +163,7 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
               </button>
               <span id="hymnSearchDivider" class="hidden w-px h-6 bg-slate-300 dark:bg-white/15 mx-0.5"></span>
-              <button type="button" id="hymnVoiceBtn" onclick="toggleHymnVoice()" aria-label="語音輸入" title="語音輸入" class="hidden shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-500/10 hover:text-[#007E8A] dark:hover:text-teal-300 transition disabled:opacity-40">
+              <button type="button" id="hymnVoiceBtn" aria-label="語音輸入" title="語音輸入" class="hidden shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-500/10 hover:text-[#007E8A] dark:hover:text-teal-300 transition disabled:opacity-40">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
               </button>
               <button type="button" id="fetchSongBtn" onclick="fetchAllSongs()" aria-label="搜尋" title="搜尋" class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-500/10 hover:text-[#007E8A] dark:hover:text-teal-300 transition disabled:opacity-40">
@@ -428,7 +428,8 @@
   <script src="js/hymn-pptx.js?v=20261111-multi-v7"></script>
 
   <script src="js/hymn-lyrics-data.js?v=1"></script>
-  <script src="js/hymn-lyrics-search.js?v=1"></script>
+  <script src="https://clc-dx04.pages.dev/shared/search/voice-input.v1.js?v=1"></script>
+  <script src="js/hymn-lyrics-search.js?v=2"></script>
   <script src="js/hymn-lyrics-paper.js?v=1"></script>
   <script src="js/hymn-lyrics-layout.js?v=2"></script>
   <script src="js/hymn-lyrics-export.js?v=1"></script>

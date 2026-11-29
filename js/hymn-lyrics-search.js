@@ -227,36 +227,20 @@
       const input = document.getElementById('hymnSearchInput');
       input.value = ''; hideSuggestions(); syncHymnSearchClear(); input.focus();
     }
-    let hymnVoice = null, hymnVoiceOn = false;
+    // 🎤 語音輸入：共用 shared/search/voice-input.v1.js
+    let hymnVoice = null;
     function initHymnVoice() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return; // 不支援的瀏覽器（例如 Firefox）不顯示麥克風
-      document.getElementById('hymnVoiceBtn').classList.remove('hidden');
-      hymnVoice = new SR();
-      hymnVoice.lang = 'zh-TW'; hymnVoice.interimResults = true; hymnVoice.maxAlternatives = 1;
-      const input = document.getElementById('hymnSearchInput');
-      hymnVoice.onresult = e => {
-        const text = Array.from(e.results).map(r => r[0].transcript).join('').replace(/[。，,.！!？?\s]+$/u, '');
-        input.value = text;
-        input.dispatchEvent(new Event('input')); // 顯示歌名建議，再由使用者點選或按 Enter 搜尋
-      };
-      hymnVoice.onend = () => setHymnVoiceState(false);
-      hymnVoice.onerror = e => {
-        setHymnVoiceState(false);
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') showStatus('⚠️ 無法使用麥克風：請在瀏覽器允許此網站使用麥克風。', 'amber');
-        else if (e.error === 'no-speech') showStatus('沒有聽到聲音，請再按一次 🎤 說出歌名。', 'amber');
-      };
-    }
-    function setHymnVoiceState(on) {
-      hymnVoiceOn = on;
       const btn = document.getElementById('hymnVoiceBtn');
-      btn.classList.toggle('text-rose-500', on); btn.classList.toggle('animate-pulse', on);
-      btn.setAttribute('aria-label', on ? '停止語音輸入' : '語音輸入'); btn.title = on ? '聆聽中…再按一次停止' : '語音輸入';
-    }
-    function toggleHymnVoice() {
-      if (!hymnVoice) return;
-      if (hymnVoiceOn) { hymnVoice.stop(); return; }
-      try { hymnVoice.start(); setHymnVoiceState(true); } catch (_) {}
+      hymnVoice = window.CLCVoice && CLCVoice.attach({
+        button: btn, input: document.getElementById('hymnSearchInput'), // 觸發 input → 顯示歌名建議，再由使用者點選或按 Enter 搜尋
+        show: b => b.classList.remove('hidden'),
+        onState: (on, msg, err) => {
+          btn.classList.toggle('text-rose-500', on); btn.classList.toggle('animate-pulse', on);
+          btn.setAttribute('aria-label', on ? '停止語音輸入' : '語音輸入'); btn.title = on ? '聆聽中…再按一次停止' : '語音輸入';
+          if (err === 'denied') showStatus('⚠️ 無法使用麥克風：請在瀏覽器允許此網站使用麥克風。', 'amber');
+          else if (err === 'no-speech') showStatus('沒有聽到聲音，請再按一次 🎤 說出歌名。', 'amber');
+        }
+      });
     }
 
     async function searchAndFetchLyrics() {
