@@ -40,20 +40,31 @@
     .hymn-admin-one-row .hymn-row-title { flex:1; min-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .hymn-admin-one-row > button, .hymn-admin-one-row > select { flex-shrink:0; }
     .hymn-admin-one-row select.field { width:92px !important; min-width:92px !important; }
-    .field { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 8px 11px; width: 100%; font-size: 13px; color: #1e293b; }
-    .dark .field { background: #11131B; border-color: rgba(255,255,255,.12); color: #e2e8f0; }
-    .field:focus { outline: none; box-shadow: 0 0 0 2px #007E8A; }
-    .field:disabled { opacity: .55; }
-    .btn { border-radius: 12px; padding: 7px 13px; font-size: 12px; font-weight: 700; transition: transform .1s; }
-    .btn:active { transform: scale(.96); }
-    .btn:disabled { opacity: .4; cursor: not-allowed; }
-    .btn-primary { background: #007E8A; color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: #006C77; }
-    .btn-ghost { border: 1px solid #cbd5e1; color: #334155; }
-    .dark .btn-ghost { border-color: rgba(255,255,255,.14); color: #cbd5e1; }
-    .btn-danger { border: 1px solid rgba(244,63,94,.5); color: #e11d48; }
-    .chip { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
-    .tab-on { background: #007E8A; color: #fff; }
+    /* 共用外觀：靜態畫面直接用 admin.v1.css 的 lfa-*；JS 產生的舊 class（.btn/.field/.chip、Tailwind 卡片色）在這裡對應到 lfa 變數，外觀一致 */
+    .lfa-vars .field { width:100%; background:var(--lfa-surface-alt); border:1px solid var(--lfa-border); color:var(--lfa-text); border-radius:var(--lfa-r-sm); padding:6px 10px; font-size:14px; }
+    .lfa-vars .field:focus { outline:none; border-color:var(--lfa-primary); box-shadow:none; }
+    .lfa-vars .field:disabled { opacity:.55; }
+    .lfa-vars .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:5px 10px; border-radius:var(--lfa-r-sm); font-size:12px; font-weight:600; border:1px solid transparent; white-space:nowrap; cursor:pointer; transition:all var(--lfa-t); }
+    .lfa-vars .btn:disabled { opacity:.45; cursor:not-allowed; }
+    .lfa-vars .btn-primary, .lfa-vars .tab-on { background:var(--lfa-primary); color:#fff; }
+    .lfa-vars .btn-primary:hover:not(:disabled) { background:var(--lfa-primary-hover); }
+    .lfa-vars .btn-ghost { background:var(--lfa-surface-alt); border-color:var(--lfa-border); color:var(--lfa-text); }
+    .lfa-vars .btn-ghost:hover:not(:disabled) { background:var(--lfa-surface-hover); border-color:var(--lfa-primary); }
+    .lfa-vars .btn-danger { background:var(--lfa-danger-soft); border-color:var(--lfa-danger); color:var(--lfa-danger); }
+    .lfa-vars .btn-danger:hover:not(:disabled) { background:var(--lfa-danger); color:#fff; }
+    .lfa-vars .chip { display:inline-block; font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; }
+    .lfa-vars :is(.bg-white, .dark\:bg-brand-card) { background:var(--lfa-surface) !important; }
+    .lfa-vars :is(.border-slate-200, .dark\:border-white\/10, .dark\:border-brand-border) { border-color:var(--lfa-border) !important; }
+    .lfa-vars :is(.text-slate-500, .dark\:text-slate-400) { color:var(--lfa-muted) !important; }
+    .lfa-vars .rounded-xl, .lfa-vars .rounded-2xl { border-radius:var(--lfa-r-md); }
+    .lfa-card-body { padding:14px 18px; display:flex; flex-direction:column; gap:12px; }
+    .lfa-card > .lfa-row-list > .lfa-item { cursor:default; padding:10px 14px; }
+    .lfa-card .lfa-row-list { overflow-x:auto; }
+    .ha-msg { font-size:13px; padding:10px 14px; border-radius:var(--lfa-r-md); border:1px solid var(--lfa-border); background:var(--lfa-surface); }
+    .ha-msg-info { border-color:rgba(56,178,190,.35); background:var(--lfa-primary-soft); color:var(--lfa-accent); }
+    .ha-msg-bad { border-color:var(--lfa-danger); background:var(--lfa-danger-soft); color:var(--lfa-danger); }
+    .ha-drop { border:2px dashed var(--lfa-border); border-radius:var(--lfa-r-md); padding:14px; text-align:center; font-size:13px; cursor:pointer; transition:border-color var(--lfa-t); }
+    .ha-drop:hover { border-color:var(--lfa-primary); }
     #usageTotals[hidden], #usageTable[hidden] { display: none; }
     .modal-bg { background: rgba(0,0,0,.72); backdrop-filter: blur(4px); }
     /* 字級下限 10pt：歌詞管理頁面（含編輯視窗）的文字不小於 10pt */
@@ -79,19 +90,18 @@
 <body class="bg-slate-100 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col">
   <header id="clc-header"></header>
 
-  <main class="lfa-vars w-full px-3 sm:px-6 py-5 flex-1 space-y-4" data-brand="DX">
+  <main class="lfa-vars w-full px-3 sm:px-6 py-4 lg:py-6 flex-1 space-y-4" data-brand="DX">
     <div class="flex items-center justify-between gap-3">
-      <h1 class="text-lg sm:text-xl font-extrabold">📒 歌詞管理</h1>
+      <h1 class="lfa-h1">📒 歌詞管理</h1>
       <div class="relative shrink-0">
-        <button id="hymnAdminGear" type="button" onclick="toggleHymnPageMenu()" title="歌詞頁面選單（管理員）" aria-label="歌詞頁面選單（管理員）"
-                class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 flex items-center justify-center text-[13px] transition active:scale-95">⚙️</button>
+        <button id="hymnAdminGear" type="button" onclick="toggleHymnPageMenu()" title="歌詞頁面選單（管理員）" aria-label="歌詞頁面選單（管理員）" class="lfa-icon-btn">⚙️</button>
       </div>
     </div>
 
-    <div id="gate" role="status" class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-4 text-sm">正在驗證管理員身分…</div>
-    <div id="viewerNote" class="hidden rounded-xl p-3 border border-sky-500/30 bg-sky-500/10 text-sm text-sky-600 dark:text-sky-300">👁️ 目前為唯讀檢視權限：可查看歌詞與設定，無法新增、修改、停用或刪除。</div>
+    <div id="gate" role="status" class="ha-msg">正在驗證管理員身分…</div>
+    <div id="viewerNote" class="hidden ha-msg ha-msg-info">👁️ 目前為唯讀檢視權限：可查看歌詞與設定，無法新增、修改、停用或刪除。</div>
 
-    <section id="panel" class="hidden space-y-4">
+    <section id="panel" class="hidden">
       <div id="haShell" class="ha-shell lfa-layout" data-view="menu">
         <nav class="lfa-side" aria-label="歌詞後台分類">
           <div class="lfa-side-title">歌詞</div>
@@ -105,130 +115,162 @@
           <ul class="lfa-nav">
             <li tabindex="0" data-nav="suggest" class="lfa-nav-item" onclick="HymnAdmin.navTo('suggest')"><div class="lfa-nav-left"><span class="ha-nav-label">📝 排版建議設定</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
           </ul>
+          <div class="lfa-side-title">前往</div>
+          <ul class="lfa-nav">
+            <li><a href="hymn-lyrics.html" class="lfa-nav-item"><div class="lfa-nav-left"><span>🎵 歌詞頁</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></a></li>
+          </ul>
         </nav>
-        <div class="lfa-main space-y-3">
+        <div class="lfa-main">
           <button type="button" class="ha-back" onclick="HymnAdmin.navBack()">‹ 返回</button>
           <h2 id="haPageTitle" class="ha-page-title">🎼 歌詞清單</h2>
 
       <!-- ===== 歌詞清單 ===== -->
-      <div id="tabSongs" class="space-y-3">
-        <div id="syncBox" class="text-xs rounded-xl p-2.5 border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card"></div>
-        <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-3 space-y-3">
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="fSearch" class="field sm:flex-1" placeholder="搜尋歌名、英文歌名、別名…" autocomplete="off">
-            <select id="fCategory" class="field sm:w-36"><option value="">全部分類</option></select>
-            <select id="fStatus" class="field sm:w-32"><option value="">全部狀態</option><option value="on">啟用中</option><option value="off">已停用</option></select>
-            <select id="fLength" class="field sm:w-32" aria-label="歌名字數"><option value="">全部字數</option></select>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div id="songCount" class="text-xs text-slate-500 dark:text-slate-400"></div>
-            <div class="flex gap-2">
-              <button id="btnRestoreFirst" class="btn btn-ghost hidden" onclick="HymnAdmin.restoreFirstPreview()" title="補回被誤當成重複歌名而刪掉的第一句歌詞">🩹 修復第一句</button>
-              <button id="btnAutoLabel" class="btn btn-ghost hidden" onclick="HymnAdmin.autoLabelPreview()" title="替沒有段落標記的歌曲建議 Verse／Chorus／Bridge">🏷️ 自動標記段落</button>
-              <button id="btnDropVersions" class="btn btn-danger hidden" onclick="HymnAdmin.dropExtraVersions()" title="刪除搬移時產生的「版本 2、版本 3…」，每首只保留主要版本">🧹 刪除其他版本</button>
-              <button id="btnMigrate" class="btn btn-ghost hidden" onclick="HymnAdmin.migrateStatic()" title="把靜態 Word 歌詞庫全部寫入資料庫，之後只用資料庫管理">📦 靜態歌詞搬進資料庫</button>
-              <button id="btnNew" class="btn btn-primary" onclick="HymnAdmin.openEditor(null)">＋ 新增歌詞</button>
+      <div id="tabSongs">
+        <div id="syncBox" class="ha-msg" style="margin-bottom:16px"></div>
+        <div class="lfa-card">
+          <div class="lfa-card-head lfa-tools">
+            <div>
+              <div class="lfa-card-title">歌詞清單</div>
+              <div id="songCount" class="lfa-card-sub"></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnRestoreFirst" class="lfa-btn lfa-btn-secondary hidden" onclick="HymnAdmin.restoreFirstPreview()" title="補回被誤當成重複歌名而刪掉的第一句歌詞">🩹 修復第一句</button>
+              <button id="btnAutoLabel" class="lfa-btn lfa-btn-secondary hidden" onclick="HymnAdmin.autoLabelPreview()" title="替沒有段落標記的歌曲建議 Verse／Chorus／Bridge">🏷️ 自動標記段落</button>
+              <button id="btnDropVersions" class="lfa-btn lfa-btn-danger hidden" onclick="HymnAdmin.dropExtraVersions()" title="刪除搬移時產生的「版本 2、版本 3…」，每首只保留主要版本">🧹 刪除其他版本</button>
+              <button id="btnMigrate" class="lfa-btn lfa-btn-secondary hidden" onclick="HymnAdmin.migrateStatic()" title="把靜態 Word 歌詞庫全部寫入資料庫，之後只用資料庫管理">📦 靜態歌詞搬進資料庫</button>
+              <button id="btnNew" class="lfa-btn lfa-btn-primary" onclick="HymnAdmin.openEditor(null)">＋ 新增歌詞</button>
             </div>
           </div>
-          <div id="listStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></div>
+          <div class="lfa-tools">
+            <div class="lfa-search" style="max-width:none"><input id="fSearch" class="lfa-input" placeholder="搜尋歌名、英文歌名、別名…" autocomplete="off"></div>
+            <div class="flex flex-wrap gap-2">
+              <select id="fCategory" class="lfa-select lfa-select-sm"><option value="">全部分類</option></select>
+              <select id="fStatus" class="lfa-select lfa-select-sm"><option value="">全部狀態</option><option value="on">啟用中</option><option value="off">已停用</option></select>
+              <select id="fLength" class="lfa-select lfa-select-sm" aria-label="歌名字數"><option value="">全部字數</option></select>
+            </div>
+          </div>
+          <div id="listStatus" role="status" class="lfa-hint" style="padding:0 18px"></div>
           <!-- 段落自動標記：先預覽建議，勾選後才寫入 -->
-          <div id="restorePanel" class="hidden mt-3 space-y-2 rounded-xl border border-emerald-500/30 p-3">
+          <div id="restorePanel" class="hidden lfa-card-body" style="border-bottom:1px solid var(--lfa-border)">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <b id="restoreTitle" class="text-sm">修復被誤刪的第一句</b>
+              <b id="restoreTitle" class="lfa-label">修復被誤刪的第一句</b>
               <div class="flex gap-2">
-                <button type="button" class="btn btn-ghost" onclick="HymnAdmin.restoreToggleAll()">全選／全不選</button>
-                <button type="button" class="btn btn-ghost" onclick="HymnAdmin.restoreClose()">關閉</button>
-                <button type="button" id="restoreApply" class="btn btn-primary" onclick="HymnAdmin.restoreApply()">補回勾選的歌曲</button>
+                <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" onclick="HymnAdmin.restoreToggleAll()">全選／全不選</button>
+                <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" onclick="HymnAdmin.restoreClose()">關閉</button>
+                <button type="button" id="restoreApply" class="lfa-btn lfa-btn-primary lfa-btn-sm" onclick="HymnAdmin.restoreApply()">補回勾選的歌曲</button>
               </div>
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400">這些歌的第一句和歌名相同，搬入資料庫時被誤刪。綠色＋是要補回的句子，下面灰色是目前的第一句；不是第一句歌詞的（例如只是標題）請取消勾選。</p>
+            <p class="lfa-hint">這些歌的第一句和歌名相同，搬入資料庫時被誤刪。綠色＋是要補回的句子，下面灰色是目前的第一句；不是第一句歌詞的（例如只是標題）請取消勾選。</p>
             <div id="restoreList" class="max-h-[60vh] overflow-y-auto space-y-1"></div>
           </div>
-          <div id="autoLabelPanel" class="hidden mt-3 space-y-2 rounded-xl border border-teal-500/30 p-3">
+          <div id="autoLabelPanel" class="hidden lfa-card-body" style="border-bottom:1px solid var(--lfa-border)">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <b id="autoLabelTitle" class="text-sm">段落自動標記建議</b>
+              <b id="autoLabelTitle" class="lfa-label">段落自動標記建議</b>
               <div class="flex gap-2">
-                <button type="button" class="btn btn-ghost" onclick="HymnAdmin.autoLabelToggleAll()">全選／全不選</button>
-                <button type="button" class="btn btn-ghost" onclick="HymnAdmin.autoLabelClose()">關閉</button>
-                <button type="button" id="autoLabelApply" class="btn btn-primary" onclick="HymnAdmin.autoLabelApply()">寫入勾選的歌曲</button>
+                <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" onclick="HymnAdmin.autoLabelToggleAll()">全選／全不選</button>
+                <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" onclick="HymnAdmin.autoLabelClose()">關閉</button>
+                <button type="button" id="autoLabelApply" class="lfa-btn lfa-btn-primary lfa-btn-sm" onclick="HymnAdmin.autoLabelApply()">寫入勾選的歌曲</button>
               </div>
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400">只列出目前沒有任何段落標記的歌。點歌名可展開看建議的分段；寫入後仍可在「編輯」或歌詞頁調整。</p>
+            <p class="lfa-hint">只列出目前沒有任何段落標記的歌。點歌名可展開看建議的分段；寫入後仍可在「編輯」或歌詞頁調整。</p>
             <div id="autoLabelList" class="max-h-[60vh] overflow-y-auto space-y-1"></div>
+          </div>
+          <div id="songList" class="lfa-row-list"></div>
+          <div class="lfa-tools" style="justify-content:center;border-bottom:none;border-top:1px solid var(--lfa-border)">
+            <button id="pgPrev" class="lfa-btn lfa-btn-secondary lfa-btn-sm" onclick="HymnAdmin.page(-1)">上一頁</button>
+            <span id="pgInfo" class="lfa-hint"></span>
+            <button id="pgNext" class="lfa-btn lfa-btn-secondary lfa-btn-sm" onclick="HymnAdmin.page(1)">下一頁</button>
           </div>
         </div>
         <!-- V3：多個 Word 直接拖曳，檢查後才真正寫入 Firestore；不接收 ZIP -->
-        <section id="bulkArea" class="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-brand-card p-3 space-y-2">
-          <div id="bulkDrop" role="button" tabindex="0" aria-label="拖曳或選取多個 Word 檔案"
-               class="rounded-xl border-2 border-dashed border-teal-500/35 hover:border-teal-500/70 p-3 text-center text-xs cursor-pointer transition-colors">
-            <b>📄 多首歌詞匯入</b>　拖曳多個 Word 檔到此，或 <span class="text-teal-600 dark:text-teal-300 underline">點選檔案</span>
-            <div class="text-[11px] text-slate-500 mt-1">支援 .docx／.doc，可多選；先檢查同名與備註，確認後才儲存。不支援 ZIP。</div>
+        <section id="bulkArea" class="lfa-card">
+          <div class="lfa-card-head">
+            <div class="lfa-card-title">📄 多首歌詞匯入</div>
+            <div class="lfa-card-sub">支援 .docx／.doc，可多選；先檢查同名與備註，確認後才儲存。不支援 ZIP。</div>
           </div>
-          <input id="bulkFiles" type="file" accept=".docx,.doc" multiple class="hidden">
-          <div id="bulkPanel" class="hidden space-y-2">
-            <div id="bulkStatus" class="text-xs text-slate-600 dark:text-slate-300" role="status"></div>
-            <div id="bulkRows" class="space-y-2 max-h-[34rem] overflow-y-auto"></div>
-            <div class="flex flex-wrap justify-end gap-2">
-              <button id="bulkDropDupes" type="button" class="btn btn-danger" title="移除與資料庫相同「歌名＋備註」的待匯入項目；本次清單內重複的只保留第一份">✕ 移除所有重複</button>
-              <button id="bulkClear" type="button" class="btn btn-ghost">清除清單</button>
-              <button id="bulkSave" type="button" class="btn btn-primary">匯入新增／已確認覆蓋歌曲</button>
+          <div class="lfa-card-body">
+            <div id="bulkDrop" role="button" tabindex="0" aria-label="拖曳或選取多個 Word 檔案" class="ha-drop">
+              拖曳多個 Word 檔到此，或 <span style="color:var(--lfa-accent);text-decoration:underline">點選檔案</span>
+            </div>
+            <input id="bulkFiles" type="file" accept=".docx,.doc" multiple class="hidden">
+            <div id="bulkPanel" class="hidden space-y-2">
+              <div id="bulkStatus" class="lfa-hint" role="status"></div>
+              <div id="bulkRows" class="space-y-2 max-h-[34rem] overflow-y-auto"></div>
+              <div class="flex flex-wrap justify-end gap-2">
+                <button id="bulkDropDupes" type="button" class="lfa-btn lfa-btn-danger" title="移除與資料庫相同「歌名＋備註」的待匯入項目；本次清單內重複的只保留第一份">✕ 移除所有重複</button>
+                <button id="bulkClear" type="button" class="lfa-btn lfa-btn-secondary">清除清單</button>
+                <button id="bulkSave" type="button" class="lfa-btn lfa-btn-primary">匯入新增／已確認覆蓋歌曲</button>
+              </div>
             </div>
           </div>
         </section>
-        <div id="songList" class="space-y-2 overflow-x-auto"></div>
-        <div class="flex items-center justify-center gap-3 text-xs">
-          <button id="pgPrev" class="btn btn-ghost" onclick="HymnAdmin.page(-1)">上一頁</button>
-          <span id="pgInfo" class="text-slate-500"></span>
-          <button id="pgNext" class="btn btn-ghost" onclick="HymnAdmin.page(1)">下一頁</button>
-        </div>
       </div>
 
-      <!-- ===== 待審核：使用者自行新增並列印／下載時送出的歌詞 ===== -->
-      <!-- ===== 回收桶：刪除的歌保留 30 天 ===== -->
-      <div id="tabUsage" class="hidden space-y-3">
-        <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-3 space-y-3">
-          <div class="flex flex-wrap items-end gap-2">
-            <label class="flex-1 min-w-48 text-sm">搜尋歌曲<input id="usageSearch" class="field" type="search" placeholder="輸入歌名" autocomplete="off"></label>
-            <label class="text-sm">起始日期<input id="usageFrom" class="field" type="date"></label>
-            <label class="text-sm">結束日期<input id="usageTo" class="field" type="date"></label>
+      <!-- ===== 使用紀錄 ===== -->
+      <div id="tabUsage" class="hidden">
+        <div class="lfa-card">
+          <div class="lfa-card-head"><div class="lfa-card-title">使用紀錄</div><div class="lfa-card-sub">各歌曲的搜尋數與下載數</div></div>
+          <div class="lfa-tools">
+            <label class="lfa-field flex-1 min-w-48"><span class="lfa-field-label">搜尋歌曲</span><input id="usageSearch" class="lfa-input" type="search" placeholder="輸入歌名" autocomplete="off"></label>
+            <label class="lfa-field"><span class="lfa-field-label">起始日期</span><input id="usageFrom" class="lfa-input" type="date"></label>
+            <label class="lfa-field"><span class="lfa-field-label">結束日期</span><input id="usageTo" class="lfa-input" type="date"></label>
           </div>
-          <div id="usageTotals" class="flex flex-wrap gap-4 text-sm font-bold" hidden>
-            <span>總搜尋數 <span id="usageSearchTotal">0</span></span>
-            <span>總下載數 <span id="usageDownloadTotal">0</span></span>
+          <div class="lfa-card-body">
+            <div id="usageTotals" class="flex flex-wrap gap-4 lfa-label" hidden>
+              <span>總搜尋數 <span id="usageSearchTotal">0</span></span>
+              <span>總下載數 <span id="usageDownloadTotal">0</span></span>
+            </div>
+            <p id="usageStatus" class="lfa-hint" role="status"></p>
           </div>
-          <p id="usageStatus" class="text-sm text-slate-500" role="status"></p>
-          <div id="usageTable" class="overflow-x-auto" hidden>
-            <table class="w-full text-left text-sm">
-              <thead><tr><th class="p-2">歌名</th><th class="p-2 text-right">搜尋數</th><th class="p-2 text-right">下載數</th></tr></thead>
+          <div id="usageTable" class="lfa-table-wrap" hidden>
+            <table class="lfa-table">
+              <thead><tr><th>歌名</th><th style="text-align:right">搜尋數</th><th style="text-align:right">下載數</th></tr></thead>
               <tbody id="usageRows"></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <div id="tabTrash" class="hidden space-y-3">
-        <p class="text-xs text-slate-500 dark:text-slate-400">刪除的歌曲會在這裡保留 30 天，按「還原」放回歌詞庫（修改紀錄、版本都會保留）。超過 30 天自動清除。</p>
-        <div id="trashStatus" role="status" class="text-xs text-slate-500 dark:text-slate-400"></div>
-        <div id="trashList" class="space-y-2"></div>
-      </div>
-      <div id="tabSubs" class="hidden space-y-3">
-        <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          <p>使用者在歌詞頁「找不到要的歌曲？自行新增＋」打好歌詞，並勾選「允許審核後加入歌詞庫」後列印或下載 PDF，就會送到這裡。</p>
-          <p><b>加入歌詞庫：</b>開啟編輯視窗（已帶入歌名與歌詞），確認分類、備註後儲存即正式新增。<b>不採用：</b>刪除這筆送審資料。</p>
+      <!-- ===== 回收桶：刪除的歌保留 30 天 ===== -->
+      <div id="tabTrash" class="hidden">
+        <div class="lfa-card">
+          <div class="lfa-card-head"><div class="lfa-card-title">回收桶</div><div class="lfa-card-sub">刪除的歌曲會在這裡保留 30 天，按「還原」放回歌詞庫（修改紀錄、版本都會保留）。超過 30 天自動清除。</div></div>
+          <div class="lfa-card-body">
+            <div id="trashStatus" role="status" class="lfa-hint"></div>
+            <div id="trashList" class="space-y-2"></div>
+          </div>
         </div>
-        <div id="subsStatus" class="text-xs text-slate-500"></div>
-        <div id="subsList" class="space-y-2"></div>
-
       </div>
-      <div id="tabSuggest" class="hidden space-y-3">
-        <!-- 使用者修改建議：使用者改過排版並列印時暫存，每週二 09:00 寄信給管理員 -->
-        <div class="rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          <label class="flex items-center gap-2 font-bold text-sm text-slate-800 dark:text-slate-100">
-            <input id="editSuggestToggle" type="checkbox" class="accent-[#007E8A]" disabled> 收集使用者的排版修改建議
-          </label>
-          <p>開啟後，一般使用者在歌詞頁改了歌詞庫歌曲的段落、字級或行距並列印／下載 PDF 時，會暫存一份（不會改到歌詞庫），每週二早上 9:00 寄信給「接收每日審核摘要」的管理員。信裡可以直接存為預設，或到網站調整後再存。</p>
-          <div id="editSuggestStatus" class="text-xs text-slate-500"></div>
-          <div id="editSuggestList" class="space-y-2"></div>
+
+      <!-- ===== 待審核：使用者自行新增並列印／下載時送出的歌詞 ===== -->
+      <div id="tabSubs" class="hidden">
+        <div class="lfa-card">
+          <div class="lfa-card-head">
+            <div class="lfa-card-title">待審核</div>
+            <div class="lfa-card-sub">使用者在歌詞頁「找不到要的歌曲？自行新增＋」打好歌詞，並勾選「允許審核後加入歌詞庫」後列印或下載 PDF，就會送到這裡。</div>
+            <div class="lfa-card-sub"><b>加入歌詞庫：</b>開啟編輯視窗（已帶入歌名與歌詞），確認分類、備註後儲存即正式新增。<b>不採用：</b>刪除這筆送審資料。</div>
+          </div>
+          <div class="lfa-card-body">
+            <div id="subsStatus" class="lfa-hint"></div>
+            <div id="subsList" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 排版建議設定：使用者改過排版並列印時暫存，每週二 09:00 寄信給管理員 ===== -->
+      <div id="tabSuggest" class="hidden">
+        <div class="lfa-card">
+          <div class="lfa-row">
+            <div class="lfa-row-info">
+              <div class="lfa-label">收集使用者的排版修改建議</div>
+              <div class="lfa-hint">開啟後，一般使用者在歌詞頁改了歌詞庫歌曲的段落、字級或行距並列印／下載 PDF 時，會暫存一份（不會改到歌詞庫），每週二早上 9:00 寄信給「接收每日審核摘要」的管理員。信裡可以直接存為預設，或到網站調整後再存。</div>
+            </div>
+            <div class="lfa-ctrl"><label class="lfa-switch"><input id="editSuggestToggle" type="checkbox" disabled><span class="lfa-slider"></span></label></div>
+          </div>
+          <div class="lfa-card-body">
+            <div id="editSuggestStatus" class="lfa-hint"></div>
+            <div id="editSuggestList" class="space-y-2"></div>
+          </div>
         </div>
       </div>
 
@@ -240,59 +282,59 @@
 
   <!-- ===== 歌詞編輯器 ===== -->
   <div id="editorModal" data-brand="DX" class="lfa-vars hidden fixed inset-0 z-50 modal-bg">
-    <div class="ha-sheet bg-white dark:bg-brand-surface border-l border-slate-200 dark:border-brand-border p-4 sm:p-5 space-y-3 shadow-2xl">
-      <div class="ha-sheet-head flex items-center justify-between">
-        <h2 id="edTitle" class="font-extrabold text-base">新增歌詞</h2>
-        <button class="text-xl text-slate-400 hover:text-slate-600" onclick="HymnAdmin.closeEditor()" aria-label="關閉">✕</button>
+    <div class="ha-sheet p-4 sm:p-5 space-y-3" style="background:var(--lfa-surface);color:var(--lfa-text);border-left:1px solid var(--lfa-border);box-shadow:var(--lfa-shadow)">
+      <div class="ha-sheet-head flex items-center justify-between" style="border-bottom:1px solid var(--lfa-border)">
+        <h2 id="edTitle" class="lfa-drawer-title">新增歌詞</h2>
+        <button class="lfa-x" onclick="HymnAdmin.closeEditor()" aria-label="關閉">✕</button>
       </div>
-      <div id="edNote" class="hidden text-xs rounded-xl p-2.5 border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"></div>
-      <div id="edModeBar" class="flex gap-2 text-xs">
-        <button id="modeText" class="btn tab-on" onclick="HymnAdmin.setMode('text')">✍️ 直接輸入文字</button>
-        <button id="modeWord" class="btn btn-ghost" onclick="HymnAdmin.setMode('word')">📄 上傳 Word（.docx）</button>
+      <div id="edNote" class="hidden ha-msg ha-msg-info"></div>
+      <div id="edModeBar" class="lfa-seg">
+        <button id="modeText" type="button" class="lfa-on" onclick="HymnAdmin.setMode('text')">✍️ 直接輸入文字</button>
+        <button id="modeWord" type="button" onclick="HymnAdmin.setMode('word')">📄 上傳 Word（.docx）</button>
       </div>
-      <div id="wordBox" class="hidden rounded-xl border border-dashed border-slate-300 dark:border-white/20 p-3 text-xs space-y-2">
-        <input id="wordFile" type="file" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="text-xs">
-        <p class="text-slate-500 dark:text-slate-400">支援 .docx 與傳統 .doc；檔案在瀏覽器端解析，文字會先顯示預覽，確認後才儲存。僅圖片的 Word 仍需手動輸入。</p>
+      <div id="wordBox" class="hidden ha-drop space-y-2" style="cursor:default;text-align:left">
+        <input id="wordFile" type="file" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        <p class="lfa-hint">支援 .docx 與傳統 .doc；檔案在瀏覽器端解析，文字會先顯示預覽，確認後才儲存。僅圖片的 Word 仍需手動輸入。</p>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
-        <label class="text-xs font-bold block">歌名<input id="edName" class="field mt-1" maxlength="100"></label>
-        <label class="text-xs font-bold block">分類
-          <div class="flex gap-2 mt-1"><select id="edCat" class="field"></select><input id="edCatOther" class="field hidden" placeholder="自訂分類" maxlength="20"></div>
+        <label class="lfa-field"><span class="lfa-field-label">歌名</span><input id="edName" class="lfa-input" maxlength="100"></label>
+        <label class="lfa-field"><span class="lfa-field-label">分類</span>
+          <div class="flex gap-2"><select id="edCat" class="lfa-select"></select><input id="edCatOther" class="lfa-input hidden" placeholder="自訂分類" maxlength="20"></div>
         </label>
       </div>
-      <label class="text-xs font-bold block">英文歌名／其他別名（逗號或換行分隔，最多 20 個）<textarea id="edAliases" rows="2" class="field mt-1"></textarea></label>
-      <label class="text-xs font-bold block">版本備註（如「台語版」「CLC版」；同名歌曲必填且不可重複）<input id="edVersionNote" class="field mt-1" maxlength="80" placeholder="可留空；若與其他歌曲同名則必填"></label>
+      <label class="lfa-field"><span class="lfa-field-label">英文歌名／其他別名（逗號或換行分隔，最多 20 個）</span><textarea id="edAliases" rows="2" class="lfa-textarea" style="min-height:0"></textarea></label>
+      <label class="lfa-field"><span class="lfa-field-label">版本備註（如「台語版」「CLC版」；同名歌曲必填且不可重複）</span><input id="edVersionNote" class="lfa-input" maxlength="80" placeholder="可留空；若與其他歌曲同名則必填"></label>
       <div class="grid lg:grid-cols-2 gap-3">
-        <label class="text-xs font-bold block">歌詞全文（段落標籤獨立一行：Verse / Chorus / Bridge，可寫 Verse 1、Verse 2）
-          <textarea id="edLyrics" rows="16" class="field mt-1 font-mono leading-relaxed" spellcheck="false"></textarea>
+        <label class="lfa-field"><span class="lfa-field-label">歌詞全文（段落標籤獨立一行：Verse / Chorus / Bridge，可寫 Verse 1、Verse 2）</span>
+          <textarea id="edLyrics" rows="16" class="lfa-textarea font-mono" spellcheck="false"></textarea>
         </label>
-        <div>
-          <div class="text-xs font-bold mb-1">儲存前預覽</div>
-          <div id="edPreview" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black/30 p-3 text-center text-sm space-y-3 max-h-[26rem] overflow-y-auto"></div>
+        <div class="lfa-field">
+          <span class="lfa-field-label">儲存前預覽</span>
+          <div id="edPreview" class="text-center text-sm space-y-3 max-h-[26rem] overflow-y-auto" style="border:1px solid var(--lfa-border);border-radius:var(--lfa-r-sm);background:var(--lfa-surface-alt);padding:12px"></div>
         </div>
       </div>
       <div id="edIssues" class="space-y-1 text-xs" role="status" aria-live="polite"></div>
-      <label class="flex items-center gap-2 text-xs font-bold"><input id="edActive" type="checkbox" checked class="accent-[#007E8A]">啟用（取消勾選＝前台搜尋不到）</label>
-      <div id="edError" role="alert" class="hidden text-xs rounded-xl p-2.5 border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"></div>
-      <div class="flex flex-wrap items-center justify-between gap-2 ha-sheet-foot pt-2 border-t border-slate-200 dark:border-white/10">
-        <div class="flex gap-2">
-          <button class="btn btn-ghost" onclick="HymnAdmin.tidy()">整理格式</button>
-          <button class="btn btn-ghost" onclick="HymnAdmin.dedupe()">移除重複段落</button>
-          <button id="btnHistory" class="btn btn-ghost hidden" onclick="HymnAdmin.openHistory()">🕘 修改紀錄</button>
+      <label class="lfa-check"><input id="edActive" type="checkbox" checked>啟用（取消勾選＝前台搜尋不到）</label>
+      <div id="edError" role="alert" class="hidden ha-msg ha-msg-bad"></div>
+      <div class="lfa-drawer-foot ha-sheet-foot" style="margin:0 -20px;padding-left:20px;padding-right:20px">
+        <div class="lfa-foot-left">
+          <button class="lfa-btn lfa-btn-secondary" onclick="HymnAdmin.tidy()">整理格式</button>
+          <button class="lfa-btn lfa-btn-secondary" onclick="HymnAdmin.dedupe()">移除重複段落</button>
+          <button id="btnHistory" class="lfa-btn lfa-btn-secondary hidden" onclick="HymnAdmin.openHistory()">🕘 修改紀錄</button>
         </div>
-        <div class="flex gap-2">
-          <button class="btn btn-ghost" onclick="HymnAdmin.closeEditor()">取消</button>
-          <button id="edSave" class="btn btn-primary" onclick="HymnAdmin.save()">💾 儲存</button>
+        <div class="lfa-foot-right">
+          <button class="lfa-btn lfa-btn-secondary" onclick="HymnAdmin.closeEditor()">取消</button>
+          <button id="edSave" class="lfa-btn lfa-btn-primary" onclick="HymnAdmin.save()">💾 儲存</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- ===== 修改紀錄 ===== -->
-  <div id="historyModal" class="hidden fixed inset-0 z-[60] modal-bg overflow-y-auto p-3 sm:p-6">
-    <div class="max-w-2xl mx-auto bg-white dark:bg-brand-surface border border-slate-200 dark:border-brand-border rounded-2xl p-4 space-y-3 shadow-2xl">
-      <div class="flex items-center justify-between"><h2 class="font-extrabold text-base">🕘 修改紀錄</h2><button class="text-xl text-slate-400" onclick="HymnAdmin.closeHistory()" aria-label="關閉">✕</button></div>
-      <div id="historyBody" class="space-y-2 text-xs"></div>
+  <div id="historyModal" data-brand="DX" class="lfa-vars hidden fixed inset-0 z-[60] modal-bg overflow-y-auto p-3 sm:p-6">
+    <div class="lfa-card max-w-2xl mx-auto" style="box-shadow:var(--lfa-shadow)">
+      <div class="lfa-card-head flex items-center justify-between"><h2 class="lfa-card-title">🕘 修改紀錄</h2><button class="lfa-x" onclick="HymnAdmin.closeHistory()" aria-label="關閉">✕</button></div>
+      <div id="historyBody" class="lfa-card-body text-xs"></div>
     </div>
   </div>
 
@@ -300,10 +342,10 @@
   <script src="js/hymn-core.js?v=20261112-title"></script>
   <script src="js/hymn-autolabel.js?v=20261111"></script>
   <script src="js/hymn-admin-core.js?v=20261129-shell"></script>
-  <script src="js/hymn-admin-list.js?v=20261129-shell"></script>
-  <script src="js/hymn-admin-editor.js?v=20261129-shell"></script>
+  <script src="js/hymn-admin-list.js?v=20261130-lfa"></script>
+  <script src="js/hymn-admin-editor.js?v=20261130-lfa"></script>
   <script src="js/hymn-admin-bulk.js?v=20261129-shell"></script>
   <script src="js/hymn-admin-tools.js?v=20261129-shell"></script>
-  <script src="js/hymn-admin-tabs.js?v=20261129-lfa"></script>
+  <script src="js/hymn-admin-tabs.js?v=20261130-lfa"></script>
 </body>
 </html>

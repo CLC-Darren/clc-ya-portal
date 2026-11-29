@@ -17,9 +17,9 @@ function renderUsage() {
   const rows = usage.rows.filter(x => x.title.normalize('NFKC').toLowerCase().includes(q));
   $('usageSearchTotal').textContent = rows.reduce((sum, x) => sum + x.search, 0).toLocaleString('zh-TW');
   $('usageDownloadTotal').textContent = rows.reduce((sum, x) => sum + x.download, 0).toLocaleString('zh-TW');
-  $('usageRows').innerHTML = rows.map(x => `<tr class="border-t border-slate-200 dark:border-brand-border">
-    <td class="p-2">${esc(x.title)}${x.note ? ` <small>(${esc(x.note)})</small>` : ''}</td>
-    <td class="p-2 text-right">${x.search}</td><td class="p-2 text-right">${x.download}</td></tr>`).join('');
+  $('usageRows').innerHTML = rows.map(x => `<tr>
+    <td>${esc(x.title)}${x.note ? ` <small>(${esc(x.note)})</small>` : ''}</td>
+    <td style="text-align:right">${x.search}</td><td style="text-align:right">${x.download}</td></tr>`).join('');
   $('usageStatus').textContent = rows.some(row => row.search || row.download) ? '' : '這個範圍沒有符合的歌曲使用紀錄。';
   $('usageTotals').hidden = false;
   $('usageTable').hidden = !rows.length;

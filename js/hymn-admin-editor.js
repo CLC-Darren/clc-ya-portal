@@ -2,8 +2,8 @@
 'use strict';
 function setMode(m) {
   S.mode = m;
-  $('modeText').className = 'btn ' + (m === 'text' ? 'tab-on' : 'btn-ghost');
-  $('modeWord').className = 'btn ' + (m === 'word' ? 'tab-on' : 'btn-ghost');
+  $('modeText').classList.toggle('lfa-on', m === 'text');
+  $('modeWord').classList.toggle('lfa-on', m === 'word');
   $('wordBox').classList.toggle('hidden', m !== 'word');
 }
 function showError(msg) { const e = $('edError'); e.textContent = msg || ''; e.classList.toggle('hidden', !msg); }

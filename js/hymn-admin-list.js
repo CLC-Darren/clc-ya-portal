@@ -33,7 +33,7 @@ function renderList() {
   $('songCount').textContent = `共 ${S.rows.length} 首（符合 ${rows.length}）｜靜態原始 ${S.rows.filter(r => r.kind === 'static').length}、已覆寫 ${S.rows.filter(r => r.kind === 'override').length}、後台新增 ${S.rows.filter(r => r.kind === 'custom').length}`;
   $('pgInfo').textContent = `第 ${S.f.page + 1} / ${pages} 頁`;
   $('pgPrev').disabled = S.f.page <= 0; $('pgNext').disabled = S.f.page >= pages - 1;
-  if (!view.length) { $('songList').innerHTML = '<div class="text-center text-sm text-slate-400 py-8">沒有符合的歌曲</div>'; return; }
+  if (!view.length) { $('songList').innerHTML = '<div class="lfa-empty-row">沒有符合的歌曲</div>'; return; }
   // 單列版面：分類下拉選單直接在歌名前，不再用第二行呈現分類或資訊。
   $('songList').innerHTML = view.map(r => {
     const [kindText, kindCls] = KIND[r.kind];
@@ -42,7 +42,7 @@ function renderList() {
       `<option value="${esc(c)}" ${r.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
     const note = r.note ? `<span class="chip bg-amber-500/10 text-amber-700 dark:text-amber-300 shrink-0">${esc(r.note)}</span>` : '';
     const full = [r.title, r.note, r.aliases.join('、'), kindText].filter(Boolean).join('｜');
-    return `<div class="hymn-admin-one-row rounded-2xl border border-slate-200 dark:border-brand-border bg-white dark:bg-brand-card px-2.5 py-2 flex items-center gap-2 min-w-[600px] ${r.active ? '' : 'opacity-70'}" title="${esc(full)}">
+    return `<div class="hymn-admin-one-row lfa-item ${r.active ? '' : 'lfa-off'}" title="${esc(full)}">
       <select class="field !w-[92px] !min-w-[92px] !px-1.5 !py-1 text-xs font-bold" data-category="${esc(r.key)}" aria-label="${esc(r.title)}分類" ${ed}>${categoryOptions}</select>
       <div class="hymn-row-title min-w-[110px] flex-1 font-extrabold text-sm truncate">${esc(r.title)}</div>
       ${note}
