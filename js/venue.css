@@ -1,0 +1,177 @@
+/* venue.html 樣式（自 HTML 搬出，只搬不改） */
+    html { font-size: 15px; }
+    body {
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    
+        .matrix-table-container {
+      overflow-x: auto;
+      border-radius: 0.85rem;
+    }
+    .matrix-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: center;
+    }
+    .matrix-table th, .matrix-table td {
+      border-right: 1px solid rgba(148, 163, 184, 0.15);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      padding: 0.45rem 0.2rem;
+    }
+    .matrix-table th:last-child, .matrix-table td:last-child {
+      border-right: none;
+    }
+    .matrix-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .matrix-table th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      font-weight: 800;
+    }
+    
+    .matrix-table th.col-venue, .matrix-table td.col-venue {
+      position: sticky;
+      left: 0;
+      z-index: 5;
+      width: 90px;
+      min-width: 90px;
+      max-width: 95px;
+      text-align: left;
+      padding-left: 0.45rem;
+      padding-right: 0.25rem;
+    }
+    .matrix-table th.col-venue { z-index: 20; }
+
+    /* ★ 電腦與平板端：空間欄位拓寬，保證名稱單行不折行 ★ */
+    @media (min-width: 768px) {
+      .matrix-table th.col-venue, .matrix-table td.col-venue {
+        width: 172px !important;
+        min-width: 172px !important;
+        max-width: 190px !important;
+        padding-left: 0.85rem !important;
+        padding-right: 0.5rem !important;
+        white-space: nowrap !important;
+      }
+      .matrix-table th, .matrix-table td {
+        padding: 0.65rem 0.45rem !important;
+      }
+      .cell-paused {
+        font-size: 18px !important;
+        letter-spacing: 0.25rem !important;
+        line-height: 1.35 !important;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .matrix-table th.col-venue, .matrix-table td.col-venue {
+        width: 185px !important;
+        min-width: 185px !important;
+        max-width: 205px !important;
+      }
+    }
+
+    .dark .matrix-table th { background-color: #161924; color: #F1F5F9; }
+    .dark .matrix-table td.col-venue { background-color: #11131B; }
+    .dark .matrix-table th.col-venue { background-color: #161924; }
+
+    html:not(.dark) .matrix-table th { background-color: #F8FAFC; color: #0F172A; }
+    html:not(.dark) .matrix-table td.col-venue { background-color: #FFFFFF; }
+    html:not(.dark) .matrix-table th.col-venue { background-color: #F8FAFC; }
+
+    .matrix-table .col-cleaning { display: none; }
+    @media (min-width: 1280px) {
+      .matrix-table .col-cleaning { display: table-cell; width: 24%; text-align: left; }
+      .matrix-table .cleaning-bubble-trigger { display: none; }
+    }
+
+    .current-week-header {
+      background-color: #007E8A !important;
+      color: #FFFFFF !important;
+      box-shadow: inset 0 0 0 1px #2DD4BF;
+    }
+    .current-week-cell {
+      background-color: rgba(0, 126, 138, 0.08) !important;
+      border-left: 1.5px solid rgba(0, 126, 138, 0.4) !important;
+      border-right: 1.5px solid rgba(0, 126, 138, 0.4) !important;
+    }
+    .dark .current-week-cell {
+      background-color: rgba(0, 126, 138, 0.16) !important;
+      border-left: 1.5px solid rgba(45, 212, 191, 0.45) !important;
+      border-right: 1.5px solid rgba(45, 212, 191, 0.45) !important;
+    }
+
+    .cell-normal { color: inherit; font-weight: 700; }
+    .cell-na { color: #64748B; font-style: italic; }
+    .cell-changed { background-color: rgba(34, 197, 94, 0.16); color: #16A34A; font-weight: 800; border-radius: 0.375rem; border: 1.5px solid rgba(34, 197, 94, 0.4); }
+    .dark .cell-changed { color: #4ADE80; }
+    .cell-paused { color: #DC2626; font-weight: 900; letter-spacing: 0.15rem; writing-mode: vertical-lr; text-orientation: upright; margin: 0 auto; line-height: 1.3; font-size: 13px; }
+    .dark .cell-paused { color: #F87171; }
+    
+    .cell-garbage {
+      background-color: rgba(234, 179, 8, 0.18) !important;
+      border-radius: 0.375rem;
+      border: 1.5px solid rgba(234, 179, 8, 0.5) !important;
+      box-shadow: 0 0 6px rgba(234, 179, 8, 0.2);
+    }
+
+    /* ★ 需求：共享空間保留左側淺色細標飾條，格子顏色維持正常，上下改為雙隔線 ★ */
+    .shared-col-venue {
+      border-left: 3.5px solid rgba(0, 126, 138, 0.45) !important;
+    }
+    .dark .shared-col-venue {
+      border-left: 3.5px solid rgba(45, 212, 191, 0.45) !important;
+    }
+
+    /* 共享空間頂部雙隔線 (標準線粗細) */
+    .matrix-table tr.space-group-start td {
+      border-top: 3px double rgba(148, 163, 184, 0.55) !important;
+    }
+    .dark .matrix-table tr.space-group-start td {
+      border-top: 3px double rgba(255, 255, 255, 0.35) !important;
+    }
+
+    /* 共享空間底部雙隔線 (標準線粗細) */
+    .matrix-table tr.space-group-end td {
+      border-bottom: 3px double rgba(148, 163, 184, 0.55) !important;
+    }
+    .dark .matrix-table tr.space-group-end td {
+      border-bottom: 3px double rgba(255, 255, 255, 0.35) !important;
+    }
+
+        /* 同一共享空間內部的列 (改為與一般分界線相同，且更加柔和) */
+    .matrix-table tr.shared-inner-border td {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+    }
+    .dark .matrix-table tr.shared-inner-border td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+
+    /* 前一列避免底線與緊接的雙隔線重疊 */
+    .matrix-table tr.no-border-bottom td {
+      border-bottom: none !important;
+    }
+
+    /* 普通空間一般分界線 (柔和細線) */
+    .matrix-table tr.room-divider td {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+    }
+    .dark .matrix-table tr.room-divider td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+
+    @media (max-width: 374px) {
+      #btnTimeNight, #btnTimeAfternoon, #btnLocChurch, #btnLocAnnex {
+        padding-left: 0.25rem !important;
+        padding-right: 0.25rem !important;
+      }
+    }
+    /* 電腦版放大小字（大型網站慣例：次要文字約 14px）；手機版維持原本大小 */
+    @media (min-width: 768px) {
+      .text-xs, .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[13px\] { font-size: 14px !important; line-height: 1.4 !important; }
+    }

@@ -1,0 +1,22 @@
+/* signup.html 樣式（自 HTML 搬出，只搬不改） */
+    html { font-size: 15px; }
+    @media (min-width: 1024px) { html { font-size: 16px; } }
+    body {
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    #dynamicWeeksContainer [data-paused] [data-week-controls] { display: none; }
+    [data-week-notice][contenteditable="plaintext-only"] { cursor: text; }
+    [data-week-notice][contenteditable="plaintext-only"]:empty::before {
+      content: '新增本週說明';
+      color: #64748b;
+    }
+    #guidelinesNoticeCard .text-sm, #guidelinesNoticeCard #noticeDisplayArea,
+    #bookingFormCard .text-sm { font-size: 1rem; line-height: 1.5; }
+    #bookingFormCard .text-xs { font-size: .875rem; line-height: 1.5; }
+    #bookingFormCard select { max-width: 100%; }
+    #dynamicWeeksContainer [data-week-date] > div:first-child { flex-wrap: wrap; gap: .5rem; }
+  /* 電腦版放大小字（次要文字約 14px）；手機版維持原本大小 */
+  @media (min-width: 768px) {
+    .text-xs, .text-\[10px\], .text-\[11px\] { font-size: 14px !important; line-height: 1.4 !important; }
+  }
