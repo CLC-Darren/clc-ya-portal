@@ -84,6 +84,7 @@
   </script>
 
   <link rel="stylesheet" href="js/hymn-lyrics.css?v=5">
+  <link rel="stylesheet" href="https://clc-dx04.pages.dev/shared/widgets/music/music-player.v1.css?v=20261130v2">
 
   <script>
     (function () {
@@ -240,6 +241,8 @@
         </div>
 </div>
     </div>
+<!-- YouTube 推薦：歌名下方的小 widget（共用 yt-suggest） -->
+<div id="ytSuggestBar" class="no-print bg-white dark:bg-[#161924] shadow-sm"></div>
 <div id="printWorkspace" role="tabpanel" aria-labelledby="tabPrint">
 <div id="layoutSettingsCard" class="bg-white dark:bg-[#161924] border border-slate-200 dark:border-brand-border rounded-2xl p-4 shadow-sm space-y-4">
         
@@ -322,6 +325,7 @@
           <button onclick="exportToPdfFile()" id="btnDownloadPdf" class="w-full py-4 sm:py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 hover:bg-teal-500/20 text-[#007E8A] dark:text-teal-300 font-bold text-xs transition flex items-center justify-center space-x-1.5">
             <span>📥 直接下載 PDF</span>
           </button>
+          <div id="ytSuggestVideo" class="pt-3 mt-1 border-t border-slate-200 dark:border-white/10"></div>
         </div>
 </div>
 <div id="pptWorkspace" role="tabpanel" aria-labelledby="tabPpt" class="hidden">
@@ -435,6 +439,8 @@
   <script src="js/hymn-lyrics-layout.js?v=2"></script>
   <script src="js/hymn-lyrics-export.js?v=1"></script>
   <script src="js/hymn-lyrics-app.js?v=2"></script>
+  <script src="https://clc-dx04.pages.dev/shared/widgets/music/yt-suggest.v1.js?v=20261130v2"></script>
+  <script src="js/hymn-youtube.js?v=1"></script>
   
   <div id="songFileModal" class="upl-modal hidden fixed inset-0 z-[90] items-center justify-center bg-black/40 backdrop-blur-sm p-4" onclick="if(event.target===this)closeUploadModal('songFileModal')">
     <div role="dialog" aria-modal="true" aria-label="上傳 Word 歌詞檔" class="relative w-full max-w-md rounded-2xl bg-white/95 dark:bg-[#1A1D27]/95 shadow-2xl p-5 space-y-3">
