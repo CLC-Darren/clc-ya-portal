@@ -39,6 +39,7 @@ async function openEditor(row) {
   $('edName').value = row ? row.title : '';
   $('edAliases').value = row ? row.aliases.join(', ') : '';
   $('edVersionNote').value = row ? row.note || '' : '';
+  showYoutube(row && row.id);
   fillCategories(row ? row.category : '慢歌', row ? row.category : '');
   $('edActive').checked = row ? row.active : true;
   $('edLyrics').value = lyrics;
@@ -133,3 +134,19 @@ async function onWordFile(ev) {
   } catch (e) { showError('Word 匯入失敗：' + (e.message || e)); }
 }
 
+
+// YouTube 主要推薦（hymn_youtube/{歌曲ID}，在歌詞頁歌名下方按 ✎ 或「存為預設排版」設定）：這裡只顯示連結
+function showYoutube(id) {
+  const box = $('edYoutube'); if (!box) return;
+  const none = '尚未設定（在歌詞頁歌名下方按 ✎，或按「存為預設排版」設定）';
+  box.textContent = id ? '讀取中…' : none;
+  if (!id || !/^[a-f0-9]{24}$/.test(id) || !window.db) { box.textContent = none; return; }
+  window.db.collection('hymn_youtube').doc(id).get().then(s => {
+    if (S.ed?.id !== id) return;
+    if (!s.exists) { box.textContent = none; return; }
+    const d = s.data(), a = document.createElement('a');
+    a.href = 'https://www.youtube.com/watch?v=' + d.videoId; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = (d.title || 'YouTube 影片') + ' ↗'; a.style.color = 'var(--lfa-accent, #007E8A)'; a.style.fontWeight = '700';
+    box.replaceChildren(a);
+  }).catch(() => { if (S.ed?.id === id) box.textContent = '讀取失敗'; });
+}
