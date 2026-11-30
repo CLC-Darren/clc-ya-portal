@@ -20,7 +20,8 @@
   });
   window.HymnYouTube = ys;   // hymn-lyrics-app.js「存為預設排版」會呼叫 pinCurrent()
   // 換歌（搜尋載入、歌單切換）都會重畫白紙，跟著換推薦
-  const sync = () => ys.setSong(currentSong && currentSong._loaded ? { id: currentSong._id || null, title: currentSong.title } : null);
+  // 還沒搜歌時白紙上是預設的《神本為大》，推薦也跟著用它示意（不要出現灰掉的空狀態）
+  const sync = () => { const s = typeof currentSong !== 'undefined' && currentSong; ys.setSong({ id: (s && s._id) || null, title: String((s && s.title) || '神本為大').replace(/[【】]/g, '').trim() || '神本為大' }); };
   const orig = window.renderAll;
   if (typeof orig === 'function') renderAll = function () { const r = orig.apply(this, arguments); try { sync(); } catch (_) {} return r; };
   window.addEventListener('clc-admin-changed', () => ys.refresh());

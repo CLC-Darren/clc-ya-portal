@@ -239,6 +239,9 @@
           btn.setAttribute('aria-label', on ? '停止語音輸入' : '語音輸入'); btn.title = on ? '聆聽中…再按一次停止' : '語音輸入';
           if (err === 'denied') showStatus('⚠️ 無法使用麥克風：請在瀏覽器允許此網站使用麥克風。', 'amber');
           else if (err === 'no-speech') showStatus('沒有聽到聲音，請再按一次 🎤 說出歌名。', 'amber');
+          else if (err) showStatus('⚠️ ' + msg, 'amber');
+          else if (on && /AI/.test(msg)) showStatus(msg, 'amber');   // 電腦版內建辨識不能用時，自動改用 AI 錄音
+          else if (!on) document.getElementById('fetchStatus').classList.add('hidden');
         }
       });
     }
