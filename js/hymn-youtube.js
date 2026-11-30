@@ -1,5 +1,5 @@
 // YA 歌詞頁：歌名下方的 YouTube 推薦（共用 clc-dx04/shared/widgets/music/yt-suggest.v1.js）。
-// 管理者選定存在 hymn_youtube/{歌曲ID}（大家可讀、Admin 可寫）；沒選定＝搜尋第一名（要等 YouTube 金鑰接上 Worker 才有，現在先給「在 YouTube 搜尋」連結）。
+// 管理者選定存在 hymn_youtube/{歌曲ID}（大家可讀、Admin 可寫）；沒選定＝搜尋第一名（搜不到時給「在 YouTube 搜尋」連結）。
 // 播放畫面在「直接下載 PDF」下方（手機在最下方），按 ▶ 才展開，至少 200×200（YouTube 規定）。
 (function () {
   if (!window.CLCYtSuggest) return;
@@ -7,6 +7,9 @@
   const ys = CLCYtSuggest.mount({
     bar: document.getElementById('ytSuggestBar'),
     video: document.getElementById('ytSuggestVideo'),
+    // 沒有選定時用搜尋第一名（DX Worker /api/yt-search，金鑰 YT_API_KEY_YA；同一首歌快取 30 天）
+    search: q => fetch('https://clc-dx04.pages.dev/api/yt-search?site=ya&q=' + encodeURIComponent(q))
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => j.items || []),
     canEdit: () => !!(window.isAdmin && window.auth?.currentUser),
     load: id => col() ? col().doc(id).get().then(s => s.exists ? s.data() : null) : Promise.resolve(null),
     save: (id, v) => v
