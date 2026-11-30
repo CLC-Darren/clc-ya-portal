@@ -938,7 +938,25 @@ async function checkHymnLayout(request, env) {
   }
 }
 
+// LF 音樂播放器的歌詞鈕從 linfamily.pages.dev（含預覽子網域）跨網域讀歌詞：只對這兩支 API、只開這個白名單
+const LYRICS_CORS = /^https:\/\/([a-z0-9-]+\.)?linfamily\.pages\.dev$/;
+function withLyricsCors(request, res) {
+  const origin = request.headers.get('Origin') || '';
+  const path = new URL(request.url).pathname;
+  if (!LYRICS_CORS.test(origin) || (path !== '/api/hymn-suggest' && path !== '/api/hymn-search')) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('Access-Control-Allow-Origin', origin);
+  out.headers.append('Vary', 'Origin');
+  return out;
+}
+
 export default {
+  async fetch(request, env) {
+    return withLyricsCors(request, await app.fetch(request, env));
+  }
+};
+
+const app = {
   async fetch(request, env) {
     const url = new URL(request.url);
 
