@@ -99,6 +99,8 @@
         rememberInitialLayout(song); // 「回復預設值」從此回到剛存的這份
         markSuggestionReviewed(song, 'approved');
         setLayoutSaveStatus('✅ 已存為預設排版，所有人之後搜尋這首歌都會套用。');
+        // 目前顯示的 YouTube 影片是搜尋結果（還沒選定）的話，一起存成主要推薦
+        window.HymnYouTube?.pinCurrent().then(ok => { if (ok) setLayoutSaveStatus('✅ 已存為預設排版，也把目前的 YouTube 影片設為主要推薦。'); }).catch(() => {});
         return true;
       } catch (err) {
         setLayoutSaveStatus(err?.code === 'permission-denied'

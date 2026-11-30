@@ -18,6 +18,7 @@
       ? col().doc(id).set({ videoId: v.videoId, title: String(v.title).slice(0, 200), updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: window.auth.currentUser.email })
       : col().doc(id).delete()
   });
+  window.HymnYouTube = ys;   // hymn-lyrics-app.js「存為預設排版」會呼叫 pinCurrent()
   // 換歌（搜尋載入、歌單切換）都會重畫白紙，跟著換推薦
   const sync = () => ys.setSong(currentSong && currentSong._loaded ? { id: currentSong._id || null, title: currentSong.title } : null);
   const orig = window.renderAll;
