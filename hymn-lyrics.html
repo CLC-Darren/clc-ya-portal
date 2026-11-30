@@ -21,14 +21,24 @@
   <script>
     (function () {
       const q = new URLSearchParams(window.location.search);
-      let inYa = false;
+      // 依「從哪裡點進來」決定；重新整理（檢視模式切換也會重新整理）沒有新的來源，就沿用這個分頁記住的結果。
+      // 不能只看網址的 lfhome：從 LF 進 YA 再點進來時，lf-back.js／clc-sso.js 會在網址補上 lfhome，重新整理就會誤判成從 LF 首頁開。
+      let inYa = null;
       try {
         const ref = document.referrer ? new URL(document.referrer) : null;
-        inYa = q.get('app') === 'ya' || sessionStorage.getItem('hymnInYa') === '1' ||
-          !!(ref && ref.origin === location.origin && !/hymn-lyrics/.test(ref.pathname) && !/^\/lf(\/|$)/.test(ref.pathname)); // LinFamily（DX04 的 /lf/）同網域，但不是 YA
-      } catch (_) {}
-      if (q.get('neutral') === '1' || q.has('lfhome')) inYa = false; // 從 LF 首頁開（帶 lfhome）＝跟其他 LF App 一樣沒有 Header
-      if (inYa) { try { sessionStorage.setItem('hymnInYa', '1'); } catch (_) {} return; }
+        const fromSelf = ref && ref.origin === location.origin && /hymn-lyrics/.test(ref.pathname);
+        if (q.get('neutral') === '1') inYa = false;
+        else if (q.get('app') === 'ya') inYa = true;
+        else if (ref && !fromSelf) {
+          const fromLf = ref.origin === 'https://linfamily.pages.dev' || (ref.origin === location.origin && /^\/lf(\/|$)/.test(ref.pathname)); // LinFamily（DX04 的 /lf/）同網域，但不是 YA
+          if (fromLf) inYa = false; // 從 LF 首頁開＝跟其他 LF App 一樣沒有 Header
+          else if (ref.origin === location.origin) inYa = true;
+        }
+        if (inYa === true) sessionStorage.setItem('hymnInYa', '1');
+        else if (inYa === false && q.get('neutral') !== '1') sessionStorage.removeItem('hymnInYa'); // ?neutral=1（SR 內嵌）不動這個分頁的記號
+        else if (inYa === null) inYa = sessionStorage.getItem('hymnInYa') === '1';
+      } catch (_) { inYa = q.get('app') === 'ya'; }
+      if (inYa) return;
       document.documentElement.classList.add('neutral-lyrics');
       document.title = '詩歌歌詞工具';
       const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
