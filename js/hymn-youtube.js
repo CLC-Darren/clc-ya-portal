@@ -2,13 +2,15 @@
 // 管理者選定存在 hymn_youtube/{歌曲ID}（大家可讀、Admin 可寫）；沒選定＝搜尋第一名（搜不到時給「在 YouTube 搜尋」連結）。
 // 播放畫面在「直接下載 PDF」下方（手機在最下方），按 ▶ 才展開，至少 200×200（YouTube 規定）。
 (function () {
+  // 搜歌 Worker 網址（只改這一行）。YA 跟 DX 分家時：照 README「YouTube 搜歌搬家」把 Worker 搬到 YA 自己的 _worker.js，這裡改成 'api/yt-search'。
+  const YT_SEARCH_API = 'https://clc-dx04.pages.dev/api/yt-search';
   if (!window.CLCYtSuggest) return;
   const col = () => window.db && window.db.collection('hymn_youtube');
   const ys = CLCYtSuggest.mount({
     bar: document.getElementById('ytSuggestBar'),
     video: document.getElementById('ytSuggestVideo'),
     // 沒有選定時用搜尋第一名（DX Worker /api/yt-search，金鑰 YT_API_KEY_YA；同一首歌快取 30 天）
-    search: q => fetch('https://clc-dx04.pages.dev/api/yt-search?site=ya&q=' + encodeURIComponent(q))
+    search: q => fetch(YT_SEARCH_API + '?site=ya&q=' + encodeURIComponent(q))
       .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => j.items || []),
     canEdit: () => !!(window.isAdmin && window.auth?.currentUser),
     load: id => col() ? col().doc(id).get().then(s => s.exists ? s.data() : null) : Promise.resolve(null),
