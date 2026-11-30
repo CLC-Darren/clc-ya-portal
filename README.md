@@ -25,3 +25,10 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 
 若對方已有 CSP，請修改現有政策中的 frame-ancestors，並檢查同頁的 X-Frame-Options: DENY 或 SAMEORIGIN 等衝突設定。標頭由外部網站設定，YA／SR 負責產生並開啟站內網址。
 ```
+
+## YouTube 搜歌搬家（YA 跟 DX 分家、換 Cloudflare 帳號時）
+目前歌名下方的 YouTube 推薦呼叫 DX 的 `https://clc-dx04.pages.dev/api/yt-search?site=ya`（金鑰 `YT_API_KEY_YA`）。分家時：
+1. 把 clc-dx04 `_worker.js` 裡的 `YT_ORIGINS` 和 `handleYtSearch()` 整段複製到本 repo 的 `_worker.js`，在 `fetch()` 開頭加一行 `if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);`（YA 的網域要在 `YT_ORIGINS` 裡）。
+2. 在 YA 的 Cloudflare Pages 專案設定：密碼 `YT_API_KEY_YA`（教會帳戶的金鑰，`YT_API_KEY_LF` 不用設，程式會用 YA 那把）、KV 繫結 `YT_CACHE`（新建一個 namespace）。
+3. `js/hymn-youtube.js` 最上面的 `YT_SEARCH_API` 改成 `'api/yt-search'`，`hymn-lyrics.html` 換 `?v=`。
+4. 管理者選定的影片存在 YA 自己的 Firebase（`hymn_youtube`），不用搬。
