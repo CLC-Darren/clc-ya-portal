@@ -226,6 +226,18 @@ service cloud.firestore {
     // ---------- 歌詞預設排版（管理員在歌詞頁按「存為預設排版」）----------
     // 公開 get：所有人搜尋到這首歌時套用；禁止 list。文件 ID＝歌曲 ID。
     // formats 內含 A4 / A3 / A2（A3 多拼）各自的字級與段落；basis 為存檔當時歌詞的雜湊，歌詞改過就不套用段落。
+    // YouTube 主要推薦（歌詞頁歌名下方）：大家可讀、Admin 可設定
+    match /hymn_youtube/{songId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && songId.matches('^[a-f0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['videoId', 'title', 'updatedAt', 'updatedBy'])
+        && request.resource.data.videoId is string && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && request.resource.data.title is string && request.resource.data.title.size() <= 200;
+      allow delete: if isAdmin();
+    }
+
     match /hymn_layouts/{songId} {
       allow get: if true;
       allow list: if false;
