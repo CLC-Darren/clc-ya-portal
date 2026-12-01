@@ -237,8 +237,10 @@
       calculateDynamicMonths();
       renderMonthSelectors();
       await loadMonthData(true);
-      // 短網址 /pm 會帶 ?t=afternoon，直接切到週六下午。
-      if (new URLSearchParams(location.search).get('t') === 'afternoon') switchTimeSlot('afternoon');
+      // 短網址 /pm、/v/2701pa 會帶 ?t=afternoon、?l=annex，直接切到該時段與地點。
+      const params = new URLSearchParams(location.search);
+      if (params.get('t') === 'afternoon') switchTimeSlot('afternoon');
+      if (params.get('l') === 'annex') switchLocation('annex');
     });
 
     // ===== 發布通知（登記通知／確認通知）=====

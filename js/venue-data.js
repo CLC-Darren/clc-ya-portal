@@ -176,19 +176,26 @@
     let cellOverrides = {};
     let cloudBookings = [];
     let isAdmin = window.isAdmin || false;
+    const linkedMonthParam = new URLSearchParams(location.search).get('m') || '';
+    let linkedMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(linkedMonthParam) ? linkedMonthParam : null;
 
     function calculateDynamicMonths() {
       const defaultMonth = window.clcVenueMonth();
       const wasShowingDefault = activeMonth === defaultVenueMonth;
       defaultVenueMonth = defaultMonth;
       availableMonths = [-2, -1, 0].map(offset => window.clcShiftMonth(defaultMonth, offset));
-      if (isAdmin) {
-        const calendarMonth = window.clcToday().slice(0, 7);
-        for (const month of [calendarMonth, window.clcShiftMonth(calendarMonth, 1)]) {
-          if (month > defaultMonth) availableMonths.push(month);
-        }
+      // 下個月總表：「登記開放」當天起所有人都看得到（例：1月總表 12/20 起出現）。
+      // 管理員另外可先看本月（總表還沒切換時）。
+      const calendarMonth = window.clcToday().slice(0, 7);
+      const registration = window.clcRegistration();
+      const extra = [...(isAdmin ? [calendarMonth] : []), ...(registration.isOpen ? [registration.targetMonth] : [])];
+      for (const month of extra) {
+        if (month > defaultMonth && !availableMonths.includes(month)) availableMonths.push(month);
       }
+      availableMonths.sort();
       if (wasShowingDefault || !availableMonths.includes(activeMonth)) activeMonth = defaultMonth;
+      // 短網址帶的月份（?m=2027-01）：管理員權限確認後月份才會出現，所以等列出時再切過去。
+      if (linkedMonth && availableMonths.includes(linkedMonth)) { activeMonth = linkedMonth; linkedMonth = null; }
     }
 
     function getActiveMonthWeeks() {
@@ -218,10 +225,8 @@
     window.addEventListener('clc-admin-changed', (e) => {
       isAdmin = e.detail.isAdmin;
       const editBtn = document.getElementById('adminGarbageEditBtn');
-      const headerBtn = document.getElementById('adminWeekHolidayHeaderBtn');
-      
+
       if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
-      if (headerBtn) headerBtn.classList.toggle('hidden', !isAdmin);
       document.getElementById('publishNoticeMenuBtn')?.classList.toggle('hidden', !isAdmin);
       renderVenueAnnouncement();
       refreshVenueMonths();
@@ -294,7 +299,11 @@
           ? "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-bold bg-[#007E8A] text-white shadow transition"
           : "px-2.5 py-1 md:px-3.5 md:py-1.5 rounded text-xs md:text-sm font-medium text-slate-600 dark:text-brand-muted hover:text-slate-900 dark:hover:text-white transition";
         btn.innerText = `${parseInt(m, 10)}月總表`;
+        btn.dataset.month = mStr; // 右鍵／長按複製短網址用（venue-link-menu.js）
+        btn.classList.add('select-none');
+        btn.style.webkitTouchCallout = 'none';
         btn.onclick = async () => {
+          linkedMonth = null;
           activeMonth = mStr;
           renderMonthSelectors();
           await loadMonthData();

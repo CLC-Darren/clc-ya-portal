@@ -964,6 +964,13 @@ const app = {
     if (url.pathname === '/pm' || url.pathname === '/night') {
       return Response.redirect(new URL(`/venue?t=${url.pathname === '/pm' ? 'afternoon' : 'night'}`, url).href, 302);
     }
+    // 場地總表短網址：/v/YYMM + n晚上|p下午 + c本堂|a副堂，例：/v/2701na＝2027年1月晚上副堂。
+    const venueShort = url.pathname.match(/^\/v\/(\d{2})(0[1-9]|1[0-2])([np])([ca])\/?$/);
+    if (venueShort) {
+      const [, yy, mm, t, l] = venueShort;
+      const query = `m=20${yy}-${mm}&t=${t === 'p' ? 'afternoon' : 'night'}&l=${l === 'a' ? 'annex' : 'church'}`;
+      return Response.redirect(new URL(`/venue?${query}`, url).href, 302);
+    }
 
     if (isBlockedPath(url.pathname)) {
       return new Response('Not found', { status: 404 });
