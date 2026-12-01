@@ -276,6 +276,7 @@
 @media screen and (min-width: 1024px) {
   main.hymn-main #leftSidebar { flex-basis: clamp(380px, 26vw, 480px); align-self: flex-start; position: sticky; top: 60px;
     max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+  #leftSidebar > #ytSuggestBar { flex-shrink: 0; }
   /* 齒輪（準則：電腦放內容區最右上角，手機放第一張卡片右上角） */
   main.hymn-main { position: relative; }
   main.hymn-main > #hymnGearWrap { position: absolute; top: 20px; right: 24px; z-index: 40; }
