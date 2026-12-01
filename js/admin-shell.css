@@ -1,24 +1,2 @@
-/* YA/SR 後台外框（7-1）：左側分類、卡片、表格、按鈕都用共用 admin.v1.css 的 lfa-*（和全站設定同一套）。
-   外層：<main class="lfa-vars" data-brand="DX">；#haShell.lfa-layout[data-view=menu|detail] > nav.lfa-side + section.lfa-main。
-   這裡只放共用 CSS 沒有的：手機「‹ 返回」與標題、滑出面板 .ha-sheet、遮罩 .ha-overlay。切換用 js/admin-shell.js。 */
-.ha-shell .lfa-side { top:64px; }
-.ha-shell a.lfa-nav-item { text-decoration:none; color:inherit; }
-.ha-shell .lfa-nav-item.hidden { display:none; }
-.ha-back, .ha-page-title { display:none; }
-@media (max-width:767px) {
-  .ha-back { display:inline-block; background:none; border:0; color:var(--lfa-primary); font-weight:700; font-size:15px; padding:4px 0; cursor:pointer; }
-  .ha-page-title { display:block; font-size:17px; font-weight:800; margin:2px 0 10px; }
-}
-.lfa-card .lfa-card-head.lfa-tools { background:var(--lfa-surface-alt); }
-/* 編輯器：電腦右側滑出面板、手機全螢幕；底部按鈕固定不被切掉 */
-.ha-sheet { position:absolute; top:0; right:0; bottom:0; width:min(960px, 94vw); overflow-y:auto; padding-bottom:0 !important; animation:haSlide .22s ease-out; }
-@keyframes haSlide { from { transform:translateX(48px); opacity:.3; } to { transform:none; opacity:1; } }
-@media (max-width:767px) { .ha-sheet { width:100%; border-left:0; } }
-.ha-sheet-head { position:sticky; top:-20px; z-index:2; background:inherit; padding:8px 0; margin-top:-8px; }
-.ha-sheet-foot { position:sticky; bottom:0; z-index:2; background:var(--lfa-surface, #fff); padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
-.ha-nav-link { text-decoration:none; color:inherit; }
-.ha-overlay { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.5); }
-.ha-overlay.hidden { display:none; }
-.ha-sheet.ha-sheet-sm { width:min(480px, 94vw); }
-@media (max-width:767px) { .ha-sheet.ha-sheet-sm { width:100%; } }
-.ha-badge { border-radius:999px; background:var(--lfa-danger); color:#fff; font-size:11px; padding:0 6px; }
+/* 已搬到 https://clc-dx04.pages.dev/shared/admin-shell/admin-shell.v1.css（舊網址轉接） */
+@import url("https://clc-dx04.pages.dev/shared/admin-shell/admin-shell.v1.css?v=1");
