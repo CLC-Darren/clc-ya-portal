@@ -19,16 +19,25 @@
     const link = shortLink(tab.dataset.month);
     menu = document.createElement('div');
     menu.className = 'clc-hmenu'; menu.setAttribute('role', 'menu');
+    // 與 header 空白處右鍵選單同樣式：一列「Copy link＋灰色網址」、一列「Open in new window」。
     menu.style.width = '280px';
-    menu.innerHTML = '<button type="button" role="menuitem" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%">'
-      + '<span class="venue-link-label">Copy link</span>'
-      + '<span style="font-size:12px;opacity:.6;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></button>';
-    menu.querySelector('span:last-child').textContent = link.replace(/^https:\/\//, '');
-    menu.querySelector('button').addEventListener('click', async () => {
+    menu.innerHTML = '<button type="button" role="menuitem" data-act="copy" style="display:flex;align-items:baseline;gap:12px;width:100%;overflow:hidden">'
+      + '<span class="venue-link-label" style="flex:none">Copy link</span>'
+      + '<span class="venue-link-url" style="flex:1;min-width:0;font-size:12px;opacity:.6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span></button>'
+      + '<button type="button" role="menuitem" data-act="open" style="width:100%">Open in new window</button>';
+    menu.querySelector('.venue-link-url').textContent = link.replace(/^https:\/\//, '');
+    menu.querySelector('[data-act="copy"]').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(link); }
       catch { const t = document.createElement('textarea'); t.value = link; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
       menu.querySelector('.venue-link-label').textContent = '✓ 已複製';
       setTimeout(closeMenu, 700);
+    });
+    menu.querySelector('[data-act="open"]').addEventListener('click', () => {
+      closeMenu();
+      const ua = navigator.userAgent;
+      if (/Line\//i.test(ua)) location.href = link + '?openExternalBrowser=1';
+      else if (/Android/i.test(ua) && /; wv\)|FBAN|FBAV|Instagram/i.test(ua)) location.href = `intent://${link.replace(/^https:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`;
+      else window.open(link, '_blank', 'noopener');
     });
     document.body.appendChild(menu);
     const r = menu.getBoundingClientRect();
@@ -39,10 +48,11 @@
   }
 
   // 電腦：右鍵
-  document.addEventListener('contextmenu', (e) => {
+  // 掛在 window 捕獲階段（最先執行），header 的空白處選單就不會搶先或同時出現。
+  window.addEventListener('contextmenu', (e) => {
     const tab = monthTab(e.target);
     if (!tab) return;
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault(); e.stopImmediatePropagation();
     if (Date.now() < suppressClickUntil) return; // 手機長按已開過選單
     showMenu(e.clientX, e.clientY, tab);
   }, true);

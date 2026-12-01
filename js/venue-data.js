@@ -184,16 +184,15 @@
       const wasShowingDefault = activeMonth === defaultVenueMonth;
       defaultVenueMonth = defaultMonth;
       availableMonths = [-2, -1, 0].map(offset => window.clcShiftMonth(defaultMonth, offset));
-      if (isAdmin) {
-        // 管理員可先看本月；下個月等「登記開放」當天才列出（例：1月總表 12/20 起出現）。
-        const calendarMonth = window.clcToday().slice(0, 7);
-        const registration = window.clcRegistration();
-        const extra = [calendarMonth, ...(registration.isOpen ? [registration.targetMonth] : [])];
-        for (const month of extra) {
-          if (month > defaultMonth && !availableMonths.includes(month)) availableMonths.push(month);
-        }
-        availableMonths.sort();
+      // 下個月總表：「登記開放」當天起所有人都看得到（例：1月總表 12/20 起出現）。
+      // 管理員另外可先看本月（總表還沒切換時）。
+      const calendarMonth = window.clcToday().slice(0, 7);
+      const registration = window.clcRegistration();
+      const extra = [...(isAdmin ? [calendarMonth] : []), ...(registration.isOpen ? [registration.targetMonth] : [])];
+      for (const month of extra) {
+        if (month > defaultMonth && !availableMonths.includes(month)) availableMonths.push(month);
       }
+      availableMonths.sort();
       if (wasShowingDefault || !availableMonths.includes(activeMonth)) activeMonth = defaultMonth;
       // 短網址帶的月份（?m=2027-01）：管理員權限確認後月份才會出現，所以等列出時再切過去。
       if (linkedMonth && availableMonths.includes(linkedMonth)) { activeMonth = linkedMonth; linkedMonth = null; }
