@@ -253,6 +253,127 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.token.email;
       allow delete: if isAdmin();
     }
+    // 和弦譜 Beta：只允許已驗證 Superuser；獨立於歌詞/PPT 預設。
+    match /hymn_chord_layouts/{songId} {
+      allow get: if bootstrapAdmin();
+      allow list: if false;
+      allow create, update: if bootstrapAdmin()
+        && songId.matches('^[a-f0-9]{24}：與歌詞列印的 hymn_layouts 分開存
+    match /hymn_ppt_layouts/{songId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && songId.matches('^[a-f0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['title', 'order', 'fontPt', 'autoFont', 'lineSpacing', 'basis', 'updatedAt', 'updatedBy'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.order is list && request.resource.data.order.size() <= 300
+        && request.resource.data.fontPt is number
+        && request.resource.data.autoFont is bool
+        && request.resource.data.lineSpacing is number
+        && request.resource.data.basis is string && request.resource.data.basis.size() <= 40
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+    }
+
+    // 每分頁 session、歌曲、事件類別各一筆。訪客可新增，僅管理員可查詢。
+    match /hymn_usage/{eventId} {
+      function validUsage(data) {
+        return data.keys().hasAll(['songId', 'title', 'kind', 'action', 'createdAt'])
+          && data.keys().hasOnly(['songId', 'title', 'kind', 'action', 'createdAt'])
+          && data.songId is string
+          && data.songId.matches('^([a-f0-9]{24}|external-[a-f0-9]{64})$')
+          && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+          && ((data.kind == 'search' && data.action == 'search') ||
+              (data.kind == 'download' && data.action in ['print', 'jpg', 'pdf']))
+          && data.createdAt == request.time;
+      }
+      allow create: if eventId.matches('^[a-f0-9]{64}$') && validUsage(request.resource.data);
+      allow read: if isAdmin();
+    }
+
+    // ---------- 使用者修改建議（每週二寄信給管理員審核）----------
+    match /hymn_edit_suggestions/{sugId} {
+      // 使用者修改建議：一般使用者只能「新增」（不能讀或改）；管理員可讀、改狀態、刪除。
+      allow create: if sugId.matches('^[a-f0-9]{40}$')
+        && request.resource.data.keys().hasOnly(['songId', 'title', 'basis', 'before', 'sections', 'fonts', 'lineHeights', 'keepTogether', 'status', 'createdAt'])
+        && request.resource.data.songId is string && request.resource.data.songId.matches('^[a-f0-9]{24}$')
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.basis is string && request.resource.data.basis.size() <= 40
+        && request.resource.data.before is list && request.resource.data.before.size() <= 60
+        && request.resource.data.sections is list && request.resource.data.sections.size() > 0 && request.resource.data.sections.size() <= 60
+        && request.resource.data.fonts is map && request.resource.data.lineHeights is map
+        && request.resource.data.keepTogether is bool
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- 使用者自行新增、列印／下載時送出的待審核歌詞 ----------
+    // 不需登入即可「新增」（只能新增、不能讀或改）；文件 ID＝歌名＋歌詞的雜湊，同一首重複送出會被擋下。
+    // 管理員可讀、改狀態、刪除；Google Apps Script 每日彙整寄信給管理員。
+    match /hymn_submissions/{subId} {
+      allow create: if subId.matches('^[a-f0-9]{40}$')
+        && request.resource.data.keys().hasOnly(['title', 'lyrics', 'status', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.lyrics is string
+        && request.resource.data.lyrics.size() >= 25 && request.resource.data.lyrics.size() <= 20000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- 歌詞搜尋索引（只有歌名 / 別名 / 分類 / ID，不含歌詞）----------
+    // 公開 get：前台 Worker 需要讀取；禁止 list；只有 hymn_meta/index 這一份文件可寫。
+    match /hymn_meta/{docId} {
+      allow get: if docId == 'index';
+      allow list: if false;
+      allow create, update: if isAdmin() && docId == 'index'
+        && request.resource.data.keys().hasOnly(['songs', 'rev', 'count', 'updatedAt', 'updatedBy'])
+        && request.resource.data.songs is list && request.resource.data.songs.size() <= 3000
+        && request.resource.data.rev is number
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if false;
+    }
+
+    // ---------- 歌詞搜尋來源設定（第 2 順位以後；第 1 順位「教會歌詞庫」寫死在程式中，不存放於此）----------
+    // 公開讀取：只有名稱與網址、啟用狀態、順序，不含任何機密。寫入：僅 admin / superuser。
+    //   - parser 只能是 'none'（純連結）；'taiwanbible' / 'sop' 只有同名文件 ID 才可使用，
+    //     因此管理員無法新增任何「自動抓取」的新網站（抓取程式本身仍寫死在 Worker 白名單內）。
+    match /hymn_sources/{sourceId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && sourceId.matches('^[a-z0-9_-]{2,40}$')
+        && request.resource.data.keys().hasOnly(['name', 'url', 'enabled', 'order', 'parser', 'updatedAt', 'updatedBy'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 300
+        && request.resource.data.url.matches('^https://[^ ]+$')
+        && request.resource.data.enabled is bool
+        && request.resource.data.order is int
+        && request.resource.data.order >= 2 && request.resource.data.order <= 999
+        && request.resource.data.parser in ['none', 'taiwanbible', 'sop']
+        && (request.resource.data.parser == 'none' || request.resource.data.parser == sourceId)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if isAdmin();
+    }
+  }
+}
+)
+        && request.resource.data.keys().hasOnly(['title', 'source', 'fontPt', 'spacing', 'format', 'updatedAt', 'updatedBy'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+        && request.resource.data.source is string && request.resource.data.source.size() > 0 && request.resource.data.source.size() <= 50000
+        && request.resource.data.fontPt is number && request.resource.data.fontPt >= 10 && request.resource.data.fontPt <= 36
+        && request.resource.data.spacing is number && request.resource.data.spacing >= 1 && request.resource.data.spacing <= 2.5
+        && request.resource.data.format == 'A4'
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if bootstrapAdmin();
+    }
+
     // PPT 預設（投影片順序、字級、行距）：與歌詞列印的 hymn_layouts 分開存
     match /hymn_ppt_layouts/{songId} {
       allow get: if true;
