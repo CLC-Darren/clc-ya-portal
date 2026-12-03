@@ -1,0 +1,28 @@
+/* Scoped chord workspace, never changes original tabs when inactive. */
+#tabChords[hidden],#hymnChordPanel[hidden],.hc-suppressed{display:none!important}
+.hc-panel{flex:1;min-width:0;width:100%;display:flex;flex-direction:column;gap:16px;order:5}
+.hc-controls{border:1px solid #8190a344;border-radius:16px;padding:16px;background:rgba(128,128,128,.06)}
+.hc-controls h2{font-size:16px;font-weight:800}.hc-controls p{font-size:12px;margin:6px 0}
+.hc-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.hc-buttons button{border:1px solid #8190a366;border-radius:8px;padding:6px 10px;font-size:13px}
+.hc-buttons button:hover{border-color:#007e8a}
+.hc-controls textarea{display:block;width:100%;padding:10px;margin-top:8px;border:1px solid #8190a366;border-radius:8px;background:transparent;font:13px/1.5 monospace;resize:vertical}
+.hc-controls summary{cursor:pointer;font-size:14px;font-weight:700}
+.hc-paper{background:#fff;color:#161616;width:100%;max-width:790px;box-sizing:border-box;margin:auto;padding:clamp(16px,4vw,44px);border-radius:4px;box-shadow:0 3px 18px #0002;font-family:Arial,"Microsoft JhengHei",sans-serif}
+.hc-title{text-align:center;font-size:27px;font-weight:700;margin:0 0 12px}
+.hc-key{font-size:15px;font-weight:700;margin:12px 0 4px}
+.hc-section{font-size:14px;font-weight:700;margin:12px 0 4px}
+.hc-row{display:grid;align-items:stretch;min-height:35px;margin:2px 0;break-inside:avoid}
+.hc-cell{border-left:1px solid #444;padding:5px 8px;font-size:21px;font-weight:600;overflow-wrap:anywhere}
+.hc-repeat{align-self:center;text-align:center;font-size:23px}.hc-comment{font-size:13px}
+.hc-large .hc-cell{font-size:27px}
+body.hc-active #workTabs{flex-wrap:wrap}
+@media screen and (min-width:1024px){.hc-panel{padding-top:35px}}
+@media print{
+ @page{size:auto}
+ body.hc-active #rightPreview,body.hc-active #leftSidebar,body.hc-active #clc-header,body.hc-active #hymnGearWrap,body.hc-active footer,body.hc-active .hc-controls{display:none!important}
+ body.hc-active main.hymn-main{display:block!important;padding:0!important;margin:0!important}
+ body.hc-active .hc-panel{display:block!important;padding:0!important}
+ body.hc-active .hc-paper{max-width:none;width:100%;margin:0;padding:12mm;box-shadow:none;border-radius:0}
+ body.hc-active .hc-row{break-inside:avoid}
+}
