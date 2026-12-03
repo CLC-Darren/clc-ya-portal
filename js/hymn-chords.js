@@ -100,12 +100,48 @@ function open(){
  $('tabPrint').setAttribute('aria-selected','false');$('tabPpt').setAttribute('aria-selected','false');tab.setAttribute('aria-selected','true');
  document.body.classList.add('hc-active');panel.hidden=false;$('hc-sidebar').hidden=false;const v=$('ytSuggestVideo');if(v){videoHome=v.parentNode;videoNext=v.nextSibling;$('hc-downloads').append(v);}render();document.fonts?.ready?.then(()=>{if(active)render();});
 }
+// Exact library match only: never attach a preset to an ambiguous version.
+async function librarySongId(title){
+ const norm=t=>String(t||'').normalize('NFKC').replace(/[【】《》\s]/g,'');
+ const q=norm(title);if(!q||q==='未命名歌譜')throw Error('請先填寫歌名');
+ const res=await fetch('api/hymn-suggest?q='+encodeURIComponent(title));if(!res.ok)throw Error('歌詞庫查詢失敗');
+ const data=await res.json();const ids=[...new Set((data.items||[]).filter(x=>norm(x.title)===q&&/^[a-f0-9]{24}$/.test(x.id)).map(x=>x.id))];
+ if(ids.length!==1)throw Error(ids.length?'歌詞庫有同名版本，暫不能自動選定':'只有教會歌詞庫內的歌曲可以存預設');
+ return ids[0];
+}
+async function preset(action,btn){
+ if(!active||!allowed()||!window.db)return;
+ const user=window.auth.currentUser, original=source.value,title=parse(original).title;
+ const payload={title:title.slice(0,120),source:original,fontPt,spacing,format:'A4'};
+ if(action==='preset-save'&&!confirm('將「'+title+'」目前的和弦譜與 A4 字級、行距存為雲端預設？'))return;
+ btn.disabled=true;status.textContent='處理中…';
+ try{
+  const id=await librarySongId(title);
+  if(!active||!allowed()||window.auth.currentUser.uid!==user.uid||source.value!==original)throw Error('歌曲或登入狀態已變更，請重試');
+  const ref=window.db.collection('hymn_chord_layouts').doc(id);
+  if(action==='preset-save'){
+   if(!parse(original).rows.some(r=>r.type==='bars'))throw Error('歌譜沒有小節');
+   if(original.length>50000)throw Error('歌譜太長');
+   await ref.set({...payload,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.email});
+   status.textContent='已存為雲端和弦譜預設（A4）';
+  }else{
+   const snap=await ref.get();if(!snap.exists)throw Error('尚無雲端和弦譜預設');
+   if(!active||!allowed()||window.auth.currentUser.uid!==user.uid||source.value!==original)throw Error('歌曲或登入狀態已變更，請重試');
+   const d=snap.data();if(typeof d.source!=='string'||!parse(d.source).rows.some(r=>r.type==='bars'))throw Error('預設格式不完整');
+   if(!confirm('載入雲端預設？目前未儲存的編輯將被取代。')){status.textContent='已取消';return;}
+   source.value=d.source;shift=0;fontPt=Math.max(10,Math.min(36,Number(d.fontPt)||16));spacing=Math.max(1,Math.min(2.5,Number(d.spacing)||1.25));
+   $('hc-font').value=fontPt;$('hc-font-label').textContent=fontPt+' pt';$('hc-spacing').value=spacing;$('hc-spacing-label').textContent=spacing.toFixed(2)+' 倍';render();
+   status.textContent='已載入雲端和弦譜預設';
+  }
+ }catch(err){status.textContent=err.code==='permission-denied'?'雲端權限尚未開放，請確認 hymn_chord_layouts 線上規則；可先儲存本機。':err.message||'預設操作失敗';}
+ finally{btn.disabled=false;}
+}
 function build(){
  panel=node('section','hc-panel');panel.id='hymnChordPanel';panel.hidden=true;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','tabChords');
  panel.innerHTML='<div class="hc-preview-head no-print"><strong id="hc-pages">A4 直向</strong></div><div class="hc-viewport"><article id="hc-paper" class="hc-paper"></article></div>';
  document.querySelector('main.hymn-main').append(panel);
  const side=node('div','hc-sidebar no-print');side.id='hc-sidebar';side.hidden=true;
- side.innerHTML='<div class="hc-controls"><h2>和弦譜 Beta</h2><p>A4 直向 · 自動分頁 · 本機草稿</p><div class="hc-buttons"><button data-act="minus">−</button><strong id="hc-shift"></strong><button data-act="plus">＋</button><button data-act="original">原 Key</button></div><div class="hc-adjust"><label for="hc-font">和弦字級 <span id="hc-font-label">16 pt</span></label><input id="hc-font" type="range" min="10" max="36" value="16" class="hymn-thumb-only w-full accent-[#007E8A]"><label for="hc-spacing">行距 <span id="hc-spacing-label">1.25 倍</span></label><input id="hc-spacing" type="range" min="1" max="2.5" step="0.05" value="1.25" class="hymn-thumb-only w-full accent-[#007E8A]"></div><details><summary>編輯 ChordPro</summary><textarea id="hc-source" rows="16" aria-label="ChordPro 原始碼" spellcheck="false"></textarea><div class="hc-buttons"><button data-act="save">儲存本機</button><button data-act="reset">還原範本</button><button data-act="copy">複製原始碼</button></div></details><p id="hc-status" role="status"></p></div><div id="hc-downloads" class="hc-controls space-y-2"><button data-act="print" class="w-full py-3 rounded-2xl bg-[#007E8A] text-white font-extrabold text-sm">🖨️ 一鍵列印 (可選另存 PDF)</button><button data-act="jpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">🖼️ 下載 JPG（A4 直向）</button><button data-act="pdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">📥 直接下載 PDF</button></div>';
+ side.innerHTML='<div class="hc-controls"><h2>和弦譜 Beta</h2><p>A4 直向 · 自動分頁 · 本機草稿</p><div class="hc-buttons"><button data-act="minus">−</button><strong id="hc-shift"></strong><button data-act="plus">＋</button><button data-act="original">原 Key</button></div><div class="hc-adjust"><label for="hc-font">和弦字級 <span id="hc-font-label">16 pt</span></label><input id="hc-font" type="range" min="10" max="36" value="16" class="hymn-thumb-only w-full accent-[#007E8A]"><label for="hc-spacing">行距 <span id="hc-spacing-label">1.25 倍</span></label><input id="hc-spacing" type="range" min="1" max="2.5" step="0.05" value="1.25" class="hymn-thumb-only w-full accent-[#007E8A]"></div><div class="rounded-xl border border-sky-500/40 p-2 space-y-1"><button data-act="preset-save" type="button" class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">🔒 存為預設排版（A4）</button><button data-act="preset-load" type="button" class="w-full text-xs text-sky-500 py-1">載入雲端預設</button><p>只有教會歌詞庫中可唯一比對的歌曲可以存預設。</p></div><details><summary>編輯 ChordPro</summary><textarea id="hc-source" rows="16" aria-label="ChordPro 原始碼" spellcheck="false"></textarea><div class="hc-buttons"><button data-act="save">儲存本機</button><button data-act="reset">還原範本</button><button data-act="copy">複製原始碼</button></div></details><p id="hc-status" role="status"></p></div><div id="hc-downloads" class="hc-controls space-y-2"><button data-act="print" class="w-full py-3 rounded-2xl bg-[#007E8A] text-white font-extrabold text-sm">🖨️ 一鍵列印 (可選另存 PDF)</button><button data-act="jpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">🖼️ 下載 JPG（A4 直向）</button><button data-act="pdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">📥 直接下載 PDF</button></div>';
  $('leftSidebar').append(side);
  $('hc-font').addEventListener('input',e=>{fontPt=Number(e.target.value);$('hc-font-label').textContent=fontPt+' pt';render();});
  $('hc-spacing').addEventListener('input',e=>{spacing=Number(e.target.value);$('hc-spacing-label').textContent=spacing.toFixed(2)+' 倍';render();});
@@ -117,6 +153,7 @@ function build(){
   if(a==='minus')shift=Math.max(-11,shift-1);
   if(a==='plus')shift=Math.min(11,shift+1);
   if(a==='original')shift=0;
+  if(['preset-save','preset-load'].includes(a)){await preset(a,e.target.closest('button'));return;}
   if(['print','pdf','jpg'].includes(a)){await exportChart(a,e.target.closest('button'));return;}
   if(a==='reset'&&confirm('還原範本？未儲存的修改將被取代。')){source.value=sample;shift=0;}
   if(a==='save'){try{localStorage.setItem(key(),source.value);status.textContent='已儲存在此瀏覽器';}catch{status.textContent='本機儲存失敗';}}
