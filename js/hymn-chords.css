@@ -32,3 +32,20 @@ body.hc-active #workTabs{flex-wrap:wrap}
  body.hc-active .hc-page{margin:0;box-shadow:none;break-after:page}
  body.hc-active .hc-page:last-child{break-after:auto}
 }
+
+/* Fixed-width measures; repeat symbols drawn as CSS shapes for export parity. */
+.hc-row{grid-template-columns:repeat(4,minmax(0,1fr)) 1.2em}
+.hc-cell{position:relative;min-width:0}
+.hc-repeat{position:relative;align-self:stretch;min-height:1em}
+.hc-bar-end{border-left:1px solid #444}
+.hc-repeat-mark{position:absolute;display:block;width:.72em;height:100%;top:0;left:0}
+.hc-repeat-mark span{position:absolute;display:block;background:#161616}
+.hc-repeat-thick{width:3px;height:100%;top:0}
+.hc-repeat-thin{width:1px;height:100%;top:0}
+.hc-repeat-dot{width:.13em;height:.13em;border-radius:50%;transform:translateY(-50%)}
+.hc-repeat-dot-upper{top:36%}.hc-repeat-dot-lower{top:64%}
+.hc-repeat-start .hc-repeat-thick{left:0}.hc-repeat-start .hc-repeat-thin{left:.20em}.hc-repeat-start .hc-repeat-dot{left:.43em}
+.hc-repeat-end .hc-repeat-thick{left:.52em}.hc-repeat-end .hc-repeat-thin{left:.32em}.hc-repeat-end .hc-repeat-dot{left:.08em}
+.hc-cell-repeat-start{border-left:0;padding-left:1em}
+.hc-row-ending{padding-top:.8em}
+.hc-ending{position:absolute;left:0;right:0;top:-1em;border-top:1px solid #444;border-left:1px solid #444;font-size:.7em;font-weight:500;line-height:1;padding-left:.25em}
