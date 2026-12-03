@@ -31,7 +31,7 @@ function parse(source) {
    continue;
   }
   if(grid && /^\|/.test(line)){
-   const repeat=/:|\|\]/.test(line.slice(-2));
+   const repeat=line.endsWith(':|');
    const bars=line.replace(/^\|\s*/,'').replace(/\s*(?::\||\|)\s*$/,'').split('|').map(s=>s.trim());
    rows.push({type:'bars',bars,repeat});
   }else rows.push({type:'comment',value:line});
@@ -55,12 +55,12 @@ function render(){
  }
  $('hc-shift').textContent=(shift>0?'+':'')+shift+' 半音';
 }
-function close(){
+function close(restore=true){
  if(!active)return;
  active=false;document.body.classList.remove('hc-active');panel.hidden=true;
  for(const [e,was] of oldHidden)e.classList.toggle('hc-suppressed',was);
  oldHidden=[];tab.setAttribute('aria-selected','false');
- if(typeof switchLyricsTab==='function')switchLyricsTab(lastMode);
+ if(restore && typeof switchLyricsTab==='function')switchLyricsTab(lastMode);
 }
 function sync(){
  if(!tab)return;
@@ -108,7 +108,7 @@ function init(){
  tab.type='button';tab.id='tabChords';tab.hidden=true;tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');tab.setAttribute('aria-controls','hymnChordPanel');tabs.append(tab);
  tab.addEventListener('click',open);
  // Capture before existing inline handlers; restore original view without altering existing functions.
- for(const id of ['tabPrint','tabPpt'])$(id).addEventListener('click',close,true);
+ for(const id of ['tabPrint','tabPpt'])$(id).addEventListener('click',()=>close(false),true);
  window.addEventListener('clc-admin-changed',sync);
  window.auth?.onAuthStateChanged(sync);
  sync();
