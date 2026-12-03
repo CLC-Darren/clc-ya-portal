@@ -6,7 +6,7 @@
 window.CLC_HEADER = {
   site: 'ya',
   label: 'CLC YA',
-  googleClientId: '503602694661-mbql3pmds1hgtngmnn69i77v4bfhjedm.apps.googleusercontent.com',
+  // 2026-12-03：Google 登入統一交由 Firebase popup（共用 Header），不使用 One Tap。
   blockContextMenu: true,
   rightHtml: page => page === 'index' ? `<a id="clcRegistrationDot" href="signup.html" hidden
           aria-label="小組登記開放中" title="小組登記開放中" class="p-2">
