@@ -45,6 +45,12 @@ let fontPt=16, spacing=1.25, lastYtTitle='', deepOpened=false, videoHome=null, v
 let active=false, ready=false, shift=0, lastMode='print', uid='', panel, tab, source, paper, status, oldHidden=[];
 const key=()=> 'hymn-chords-mvp-01:'+uid;
 function node(tag,cls,value){const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e;}
+function repeatMark(side){
+ const mark=node('span','hc-repeat-mark hc-repeat-'+side);
+ mark.setAttribute('role','img');mark.setAttribute('aria-label',side==='start'?'開始反覆':'結束反覆');
+ mark.append(node('span','hc-repeat-thick'),node('span','hc-repeat-thin'),node('span','hc-repeat-dot hc-repeat-dot-upper'),node('span','hc-repeat-dot hc-repeat-dot-lower'));
+ return mark;
+}
 function render(){
  if(!active||!allowed())return;
  const data=parse(source.value);paper.replaceChildren();
@@ -54,7 +60,7 @@ function render(){
  let preferSharp=false;
  for(const r of data.rows){
   if(r.type==='key'){const k=transpose(r.value,shift);preferSharp=['G','D','A','E','B','F#'].includes(k);elements.push(node('div','hc-key','Key：'+k));}
-  else if(r.type==='bars'){const row=node('div','hc-row');row.style.gridTemplateColumns='repeat('+r.bars.length+',minmax(0,1fr)) 1.2em';for(const [i,bar] of r.bars.entries()){row.append(node('div','hc-cell',(i===0&&r.startRepeat?'𝄆 ':'')+bar.split(/\s+/).map(c=>c==='.'?'':transpose(c,shift,preferSharp)).join(' ')));}row.append(node('span','hc-repeat',r.repeat?'𝄇':'│'));elements.push(row);}
+  else if(r.type==='bars'){const row=node('div','hc-row');row.style.gridTemplateColumns='repeat('+r.bars.length+',minmax(0,1fr)) 1.2em';for(const [i,bar] of r.bars.entries()){const cell=node('div','hc-cell',bar.split(/\s+/).map(c=>c==='.'?'':transpose(c,shift,preferSharp)).join(' '));if(i===0&&r.startRepeat){cell.classList.add('hc-cell-repeat-start');cell.prepend(repeatMark('start'));}row.append(cell);}const end=node('div','hc-repeat');if(r.repeat)end.append(repeatMark('end'));else end.classList.add('hc-bar-end');row.append(end);elements.push(row);}
   else elements.push(node('div',r.type==='section'?'hc-section':'hc-comment',r.value));
  }
  // Measure at actual A4 width; keep headings with the next row and never split a measure.
@@ -229,7 +235,7 @@ async function exportChart(kind,btn){
   if(kind==='print'){
    const frame=node('iframe');frame.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.append(frame);
    const d=frame.contentDocument;d.open();d.write('<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>和弦譜</title></head><body></body></html>');d.close();
-   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=3',location.href).href;d.head.append(link);
+   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=4',location.href).href;d.head.append(link);
    const style=d.createElement('style');style.textContent='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0} .hc-page{margin:0!important;box-shadow:none!important;break-after:page}.hc-page:last-child{break-after:auto}';d.head.append(style);
    for(const p of pages)d.body.append(d.importNode(p,true));
    await Promise.race([new Promise(resolve=>{link.onload=link.onerror=resolve;}),new Promise(resolve=>setTimeout(resolve,1500))]);await d.fonts?.ready;
