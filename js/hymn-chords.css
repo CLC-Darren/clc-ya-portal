@@ -19,7 +19,6 @@
 body.hc-active #workTabs{flex-wrap:wrap}
 @media screen and (min-width:1024px){.hc-panel{padding-top:35px}}
 @media print{
- @page{size:auto}
  body.hc-active #rightPreview,body.hc-active #leftSidebar,body.hc-active #clc-header,body.hc-active #hymnGearWrap,body.hc-active footer,body.hc-active .hc-controls{display:none!important}
  body.hc-active main.hymn-main{display:block!important;padding:0!important;margin:0!important}
  body.hc-active .hc-panel{display:block!important;padding:0!important}
