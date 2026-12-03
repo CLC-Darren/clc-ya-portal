@@ -52,3 +52,19 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 開發優先：WYSIWYG 直接編輯 A4 小節格、四欄固定寬度（不足不拉伸、不添加假小節）、段落／反覆／結尾、移調與原始 ChordPro 雙向同步、Undo/Redo、手機鍵盤、既有列印 PDF/JPG 與歌詞/PPT 回歸。現有渲染器 `js/hymn-chords.js` / `js/hymn-chords.css`；Firebase `hymn_chord_layouts` 與原權限維持不變。先評估開源元件再實作，不導入未確認授權的程式。最小測試方案：純 JS 解析／序列化／操作測試，後續 GitHub Actions + Playwright 使用非正式資料與測試帳號或 mock，避免測試覆寫正式歌譜。
 
 規格與批次紀錄：[Ideas Incubator](https://github.com/DX04L/ideas-incubator/tree/main/clc-hymn-site)／[Gemini Prompt v1.1](https://github.com/DX04L/ideas-incubator/blob/main/clc-hymn-site/GEMINI-CHORDPRO-PROMPT.md)。
+
+### WYSIWYG 開源候選與下次接續點（2026-12-04）
+
+**狀態：研究／討論中，尚未選定或導入函式庫。** 使用者確認五個候選皆值得保留；下次談此專案先從以下比較開始，不重複搜尋或直接重構。
+
+| 候選 | 用途與評估方向 |
+|---|---|
+| [Leadsheet Editor](https://github.com/hadareal/leadsheet-editor)／[Demo](https://hadareal.github.io/leadsheet-editor/) | 優先研究逐小節編輯、段落、反覆及原生 JS 整合；待核對 LICENSE、實際架構與可抽取元件。 |
+| [ChordCharts](https://github.com/pepperhorn/chordcharts) | 優先研究小節操作、Undo/Redo、鍵盤互動及資料模型；先前評估為 MIT、Astro/React，導入前仍須核對指定版本授權與依賴。 |
+| [Free Chords](https://github.com/alexbroderickforster/free-chords) | 研究 Grid Editor 與 ChordPro 雙向轉換；待核對授權與相容語法。 |
+| [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS)／[文件](https://martijnversluis.github.io/ChordSheetJS/) | 底層解析、移調與格式轉換候選，非完整 WYSIWYG；先前評估 GPL-2.0，導入前確認授權相容性及 Grid/volta 支援。 |
+| [Jspreadsheet CE](https://github.com/jspreadsheet/ce) | 格狀編輯、鍵盤、Undo/Redo 備選；先前評估 MIT，導入前確認版本授權與 A4、音樂記號整合成本。 |
+
+**下次第一步：** 比較 Leadsheet Editor 與 ChordCharts 的實際原始碼、授權、依賴與資料模型，評估是否能抽取最小編輯層；必要時再看 Free Chords 的雙向轉換。以現有原生 JS、A4 預覽、四欄固定寬度、ChordPro、Firebase 權限及 11 首測試歌為基礎。不預設一定要新增函式庫，若自行實作薄層更簡單則採用。先提最小測試方案（純 JS／GitHub Actions／Playwright），再分階段開發：雙擊編輯 → 小節增刪 → 反覆/結尾/轉調 → Undo/Redo 與手機 → 段落移動。保留歌詞/PPT、YouTube 與列印下載，避免覆寫正式資料。暫停新增歌曲批次，11 首原譜複核與正式環境驗收仍待完成。
+
+本輪只做交接紀錄，不修改網站程式、不安裝依賴、不寫 Firebase。
