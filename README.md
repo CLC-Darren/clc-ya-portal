@@ -32,3 +32,23 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 2. 在 YA 的 Cloudflare Pages 專案設定：密碼 `YT_API_KEY_YA`（教會帳戶的金鑰，`YT_API_KEY_LF` 不用設，程式會用 YA 那把）、KV 繫結 `YT_CACHE`（新建一個 namespace）。
 3. `js/hymn-youtube.js` 最上面的 `YT_SEARCH_API` 改成 `'api/yt-search'`，`hymn-lyrics.html` 換 `?v=`。
 4. 管理者選定的影片存在 YA 自己的 Firebase（`hymn_youtube`），不用搬。
+
+## 和弦譜 WYSIWYG｜開發中・測試專區（2026-12-03）
+
+目前僅 Superuser；暫停擴充曲庫，先以原始 MVP 信心英雄＋Batch-001 十首為固定開發／回歸樣本。下列為現有預覽網址（需登入及已儲存對應 Firebase 歌譜；信心英雄的原始範本尚不保證已寫入雲端）。不代表已通過正式環境驗收。
+
+1. [信心英雄](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E4%BF%A1%E5%BF%83%E8%8B%B1%E9%9B%84)（原始 MVP 範本）
+2. [我要歌頌你的力量](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E6%88%91%E8%A6%81%E6%AD%8C%E9%A0%8C%E4%BD%A0%E7%9A%84%E5%8A%9B%E9%87%8F)
+3. [揚聲歡呼讚美](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E6%8F%9A%E8%81%B2%E6%AD%A1%E5%91%BC%E8%AE%9A%E7%BE%8E)
+4. [當我讚美](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E7%95%B6%E6%88%91%E8%AE%9A%E7%BE%8E)
+5. [保護我的是耶和華](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E4%BF%9D%E8%AD%B7%E6%88%91%E7%9A%84%E6%98%AF%E8%80%B6%E5%92%8C%E8%8F%AF)
+6. [不住感謝不停讚美](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E4%B8%8D%E4%BD%8F%E6%84%9F%E8%AC%9D%E4%B8%8D%E5%81%9C%E8%AE%9A%E7%BE%8E)（反覆及第一／第二結尾測試）
+7. [愛中相遇](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E6%84%9B%E4%B8%AD%E7%9B%B8%E9%81%87)
+8. [一顆謙卑的心](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E4%B8%80%E9%A1%86%E8%AC%99%E5%8D%91%E7%9A%84%E5%BF%83)
+9. [活出愛](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E6%B4%BB%E5%87%BA%E6%84%9B)
+10. [心靈深處的渴慕](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E5%BF%83%E9%9D%88%E6%B7%B1%E8%99%95%E7%9A%84%E6%B8%B4%E6%85%95)
+11. [陪我走過春夏秋冬](https://clc-ya-portal.pages.dev/hymn-lyrics.html?chord=%E9%99%AA%E6%88%91%E8%B5%B0%E9%81%8E%E6%98%A5%E5%A4%8F%E7%A7%8B%E5%86%AC)
+
+開發優先：WYSIWYG 直接編輯 A4 小節格、四欄固定寬度（不足不拉伸、不添加假小節）、段落／反覆／結尾、移調與原始 ChordPro 雙向同步、Undo/Redo、手機鍵盤、既有列印 PDF/JPG 與歌詞/PPT 回歸。現有渲染器 `js/hymn-chords.js` / `js/hymn-chords.css`；Firebase `hymn_chord_layouts` 與原權限維持不變。先評估開源元件再實作，不導入未確認授權的程式。最小測試方案：純 JS 解析／序列化／操作測試，後續 GitHub Actions + Playwright 使用非正式資料與測試帳號或 mock，避免測試覆寫正式歌譜。
+
+規格與批次紀錄：[Ideas Incubator](https://github.com/DX04L/ideas-incubator/tree/main/clc-hymn-site)／[Gemini Prompt v1.1](https://github.com/DX04L/ideas-incubator/blob/main/clc-hymn-site/GEMINI-CHORDPRO-PROMPT.md)。
