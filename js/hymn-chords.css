@@ -73,3 +73,42 @@ body.hc-active #workTabs{flex-wrap:wrap}
 .hc-edit-meta{display:flex;gap:6px;margin:0 0 .4em;color:#007e8a}
 .hc-edit-meta .hc-edit-action{font-size:10px}
 @media print{.hc-edit-meta,#hc-edit-tools,#hc-edit-toggle{display:none!important}.hc-editing .hc-measure-content,.hc-editing .hc-section{background:transparent!important;outline:none!important}}
+
+/* P3/P4: optional meter, distinct barline targets, equal beat positions. */
+.hc-song-header{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:.25em;margin:0 0 .65em}
+.hc-song-header .hc-title{grid-column:2;margin:0;overflow-wrap:anywhere}
+.hc-song-meta{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;gap:.1em;font-size:.64em;font-weight:600}
+.hc-meta-value{white-space:nowrap;color:inherit;background:transparent;border:0;padding:0;text-align:left;font:inherit}
+.hc-editing button.hc-meta-value{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.hc-boundary-cell{border-left:0;padding:0 .35em 0 .8em}
+.hc-boundary{position:absolute;left:0;top:0;height:100%;width:.72em;display:block;background:transparent;border:0;padding:0;color:#161616;overflow:visible}
+button.hc-boundary{cursor:pointer;z-index:2}
+.hc-editing button.hc-boundary:hover,.hc-editing button.hc-boundary:focus-visible{background:#007e8a22;outline:1px solid #007e8a}
+.hc-boundary-stroke{position:absolute;left:0;top:0;height:100%;width:1px;background:#444}
+.hc-boundary-second{left:.22em}
+.hc-boundary-final .hc-boundary-second{width:3px}
+.hc-boundary-repeatBoth .hc-repeat-start{left:.65em}
+.hc-boundary-repeatBoth{width:1.35em}
+.hc-boundary-cell:has(.hc-boundary-repeatBoth){padding-left:1.45em}
+.hc-meter-label{position:absolute;top:-.85em;left:0;font-size:.68em;line-height:1;font-weight:700}
+.hc-row:has(.hc-has-meter){padding-top:.85em}
+.hc-row-ending .hc-meter-label{left:.8em}
+.hc-end-boundary{width:1.2em}
+.hc-beat-grid{display:grid;align-items:center;gap:0}
+.hc-beat{min-width:0;overflow:hidden;min-height:1.3em;display:flex;align-items:center}
+.hc-editing .hc-beat{cursor:text;outline:1px dotted #8190a355;outline-offset:-1px}
+.hc-editing .hc-beat:hover,.hc-editing .hc-beat:focus-visible{background:#007e8a18;outline:1px solid #007e8a}
+.hc-editing .hc-warning{background:#eab30828;color:#805400}
+.hc-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560px);max-height:75dvh;overflow:auto;padding:18px;border:1px solid #8190a366;border-radius:16px 16px 0 0;background:Canvas;color:CanvasText;z-index:10000}
+.hc-dialog::backdrop{background:#0006}
+.hc-dialog h3{font-size:16px;font-weight:700;margin:0 0 12px}
+.hc-dialog-body{display:flex;flex-direction:column;gap:10px}
+.hc-dialog-body p{font-size:13px}
+.hc-dialog-field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.hc-dialog-field select,.hc-chord-field{min-width:0;border:1px solid #8190a366;border-radius:6px;padding:8px;background:Canvas;color:CanvasText;font:inherit}
+.hc-chord-field{width:100%}
+.hc-dialog-field .hc-chord-field{width:65%}
+.hc-chord-options,.hc-dialog-foot{display:flex;flex-wrap:wrap;gap:6px}
+.hc-dialog-foot{justify-content:flex-end;margin-top:14px}
+.hc-dialog-error{color:#a16207;font-size:12px}
+@media print{.hc-dialog{display:none!important}}
