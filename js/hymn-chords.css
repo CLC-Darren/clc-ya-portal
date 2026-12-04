@@ -232,7 +232,7 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-check-toggle input{appearance:none;width:30px;height:17px;border-radius:12px;background:#777;position:relative;cursor:pointer}
 .hc-check-toggle input::after{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:white;top:2px;left:2px}
 .hc-check-toggle input:checked{background:#007e8a}.hc-check-toggle input:checked::after{left:15px}
-.hc-editing.hc-check-mode .hc-warning .hc-measure-label,.hc-editing.hc-check-mode .hc-warning.hc-beat .hc-measure-label{text-decoration:underline wavy #d33!important;text-underline-offset:3px}
+/* Diagnostic colors are defined by the specific issue classes below. */
 @media print{.hc-check-toggle{display:none!important}.hc-editing.hc-check-mode .hc-warning .hc-measure-label{text-decoration:none!important}}
 
 /* Volta range brackets and touch selection. */
