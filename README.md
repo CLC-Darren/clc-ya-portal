@@ -120,3 +120,8 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - [樂譜索引](https://docs.google.com/spreadsheets/d/17YAuLZSf5LQu-C7vqK9EFeuAwdRdy1Aqmcx-Zc16X2E/edit)；[加樂敬拜調性紀錄](https://docs.google.com/spreadsheets/d/1w9hv33D3a6pDwI5wK0NL1SzKedkLYvKTf40FrsRC_Vc/edit)。
 - 選曲優先常唱、快慢兼顧、手寫和弦譜優於五線譜，同類以最新建立版本優先；先對照 Batch-001 與信心英雄去重。第二批九首尚未完成辨識或匯入，不標記為完成。
 - [Ideas Incubator 批次與規格紀錄](https://github.com/DX04L/ideas-incubator/tree/main/clc-hymn-site)。
+
+### 敬拜歌詞來源與 Reference（2026-12-04）
+- [教會 Workspace 原始敬拜歌詞](https://drive.google.com/drive/folders/0B9m67CgdlSpeV29kS19QUTlJcGc?resourcekey=0-TrTkxvvxBogy61a4BRqiJg)：使用者指定自有歌詞來源，一檔可能多首。現有連線回傳 404，待恢復存取。
+- [歷年歌單排名](https://clc-ya-portal.pages.dev/reference/hymn-ranking/) 及 [樂譜索引](https://docs.google.com/spreadsheets/d/17YAuLZSf5LQu-C7vqK9EFeuAwdRdy1Aqmcx-Zc16X2E/edit) 優先作指路標，可能與原始歌詞庫略有出入；不重建全量 Catalog，找不到或有異動才增量修正原索引。
+- [統一 Reference／來源與工作流程](https://github.com/DX04L/ideas-incubator/blob/main/clc-hymn-site/reference/README.md)；[轉錄登錄檔](https://github.com/DX04L/ideas-incubator/blob/main/clc-hymn-site/hymn-import-registry.json)。歌詞原文留在授權來源及既有資料庫，不將私人歌詞檔公開至靜態站。
