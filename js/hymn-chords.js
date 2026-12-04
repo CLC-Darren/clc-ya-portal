@@ -10,6 +10,10 @@ const sample = [
 '{start_of_grid: Verse}','| G | G | Am | Am |','| D | D | G | G :|','{end_of_grid}',
 '{start_of_grid: Ch}','| G | G | Am | Am |','| C | C | G | G :|','{end_of_grid}'
 ].join('\n');
+function blankChart(title='未命名歌譜'){
+ const row='| . | . | . | . |';
+ return ['{title: '+String(title).replace(/[{}\r\n]/g,'')+'}','{time: 4/4}','{start_of_grid: Verse}',...Array(4).fill(row),'{end_of_grid}','{start_of_grid: Chorus}',...Array(4).fill(row),'{end_of_grid}'].join('\n');
+}
 const pitch = {C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11};
 const flat = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const sharp = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -102,7 +106,7 @@ function addBlock(source,name,line,measure){
  return source.trimEnd()+'\n{key: }';
 }
 function setMeta(source,tag,value){const v=cleanText(value);if(/[{}]/.test(v))throw Error('內容不可包含大括號');const lines=source.split(/\r?\n/);const firstBar=lines.findIndex(l=>/^\s*\|/.test(l));const limit=firstBar<0?lines.length:firstBar;const index=lines.findIndex((l,i)=>i<limit&&new RegExp('^\\s*\\{'+tag+'(?:\\s*:|\\s*\\})').test(l));if(index>=0){if(v)lines[index]='{'+tag+': '+v+'}';else lines.splice(index,1);}else if(v){const title=lines.findIndex(l=>/^\s*\{(?:title|t):/.test(l));lines.splice(title+1,0,'{'+tag+': '+v+'}');}return lines.join('\n');}
-if(typeof module!=='undefined' && module.exports){module.exports={sample,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText,rowOperation,notesLine,setNote,addBlock};return;}
+if(typeof module!=='undefined' && module.exports){module.exports={sample,blankChart,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText,rowOperation,notesLine,setNote,addBlock};return;}
 const $=id=>document.getElementById(id);
 const allowed=()=>window.isSuperuser===true && !!window.auth?.currentUser && window.clcSiteRoleState==='superuser';
 let fontPt=16, spacing=1.25, lastYtTitle='', deepOpened=false, videoHome=null, videoNext=null, observer=null;
@@ -357,7 +361,7 @@ function open(){
  if(typeof addSongMode!=='undefined'&&addSongMode)exitAddSongMode();
  if(!ready)build();
  const nextUid=window.auth.currentUser.uid;
- if(uid!==nextUid){uid=nextUid;try{source.value=localStorage.getItem(key())||sample;}catch{source.value=sample;}shift=0;fontPt=16;spacing=1.25;defaultState=snapshot();}
+ if(uid!==nextUid){uid=nextUid;try{source.value=localStorage.getItem(key())||blankChart();}catch{source.value=blankChart();}shift=0;fontPt=16;spacing=1.25;defaultState=snapshot();}
  lastMode=$('tabPpt').getAttribute('aria-selected')==='true'?'ppt':'print';
  if(typeof isPaperEditorActive==='function'&&isPaperEditorActive())document.activeElement.blur();
  active=true;editing=true;
@@ -423,7 +427,7 @@ async function loadNamed(title,songId=''){
   const snap=await window.db.collection('hymn_chord_layouts').doc(id).get();
   if(run!==loadGeneration||!active||!allowed()||window.auth.currentUser.uid!==user||source.value!==original)return;
   selectedSongId=id;
-  if(!snap.exists){if(title==='信心英雄'){source.value=sample;defaultState=snapshot();render();status.textContent='原始測試範本';return;}defaultState=snapshot();render();status.textContent='尚未匯入這首歌的和弦譜，可新增段落。';return;}
+  if(!snap.exists){if(title==='信心英雄'){source.value=sample;defaultState=snapshot();render();status.textContent='原始測試範本';return;}source.value=blankChart(title);defaultState=snapshot();render();status.textContent='尚無和弦譜，已建立空白預設模板。';return;}
   const d=snap.data();if(typeof d.source!=='string'||!parse(d.source).rows.some(r=>r.type==='bars'))throw Error('和弦譜資料不完整');
   undoStack=[];redoStack=[];selected=null;source.value=d.source;fontPt=Math.max(10,Math.min(36,Number(d.fontPt)||16));spacing=Math.max(1,Math.min(2.5,Number(d.spacing)||1.25));
   defaultState=snapshot();restoreState(defaultState);
@@ -520,7 +524,7 @@ async function exportChart(kind,btn){
   if(kind==='print'){
    const frame=node('iframe');frame.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.append(frame);
    const d=frame.contentDocument;d.open();d.write('<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>和弦譜</title></head><body></body></html>');d.close();
-   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=12',location.href).href;d.head.append(link);
+   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=13',location.href).href;d.head.append(link);
    const style=d.createElement('style');style.textContent='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0} .hc-page{margin:0!important;box-shadow:none!important;break-after:page}.hc-page:last-child{break-after:auto}';d.head.append(style);
    for(const p of pages)d.body.append(d.importNode(p,true));
    await Promise.race([new Promise(resolve=>{link.onload=link.onerror=resolve;}),new Promise(resolve=>setTimeout(resolve,1500))]);await d.fonts?.ready;
