@@ -83,7 +83,7 @@ if(typeof module!=='undefined' && module.exports){module.exports={sample,parse,t
 const $=id=>document.getElementById(id);
 const allowed=()=>window.isSuperuser===true && !!window.auth?.currentUser && window.clcSiteRoleState==='superuser';
 let fontPt=16, spacing=1.25, lastYtTitle='', deepOpened=false, videoHome=null, videoNext=null, observer=null;
-let selectedSongKey='',selectedSongId='',loadGeneration=0;const drafts=new Map();
+let selectedSongKey='',selectedSongId='',loadGeneration=0,loadingSong=false;const drafts=new Map();
 let editing=false, selected=null, editSession=null, undoStack=[],redoStack=[],defaultState=null,sliderState=null,downloadMedia=null;
 let active=false, ready=false, shift=0, lastMode='print', uid='', panel, tab, source, paper, status, oldHidden=[];
 const key=()=> 'hymn-chords-mvp-01:'+uid;
@@ -260,7 +260,7 @@ function editMeta(tag){
 function restoreVideo(){const v=$('ytSuggestVideo');if(v&&videoHome){videoHome.insertBefore(v,videoNext?.parentNode===videoHome?videoNext:null);videoHome=null;videoNext=null;}}
 function close(restore=true){
  if(!active)return;
- if(editSession){if(allowed())finishInline();else editSession.cancel();}cacheDraft();++loadGeneration;editing=false;selected=null;undoStack=[];redoStack=[];sliderState=null;
+ if(editSession){if(allowed())finishInline();else editSession.cancel();}cacheDraft();++loadGeneration;loadingSong=false;editing=false;selected=null;undoStack=[];redoStack=[];sliderState=null;
  active=false;document.body.classList.remove('hc-active');panel.hidden=true;$('hc-sidebar').hidden=true;restoreVideo();lastYtTitle='';window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:null}));
  for(const [e,was] of oldHidden)e.classList.toggle('hc-suppressed',was);
  oldHidden=[];tab.setAttribute('aria-selected','false');
@@ -282,6 +282,7 @@ function open(){
  lastMode=$('tabPpt').getAttribute('aria-selected')==='true'?'ppt':'print';
  if(typeof isPaperEditorActive==='function'&&isPaperEditorActive())document.activeElement.blur();
  active=true;editing=true;
+ const ppt=$('pptWorkspace');if(ppt&&!ppt.classList.contains('hidden'))switchLyricsTab('print');
  for(const id of ['addSongBody','backToSearchRow','addSongLinkRow','pptExtraSongs','printWorkspace','pptWorkspace','rightPreview']){
   const e=$(id);if(e){oldHidden.push([e,e.classList.contains('hc-suppressed')]);e.classList.add('hc-suppressed');}
  }
@@ -331,12 +332,12 @@ function cacheDraft(){if(active&&selectedSongKey&&defaultState&&source)drafts.se
 function syncCurrentSong(){if(!active||!allowed()||typeof currentSong==='undefined'||!currentSong._loaded)return;const title=String(currentSong.title||'').replace(/[【】]/g,'').trim();if(title)loadNamed(title,currentSong._id||'');}
 async function loadNamed(title,songId=''){
  if(!active||!allowed())return;
- const identity=songIdentity(title,songId);if(identity===selectedSongKey&&defaultState)return;
- cacheDraft();const run=++loadGeneration;selectedSongKey=identity;selectedSongId=/^[a-f0-9]{24}$/.test(songId)?songId:'';
+ const identity=songIdentity(title,songId);if(identity===selectedSongKey&&(defaultState||loadingSong))return;
+ cacheDraft();const run=++loadGeneration;loadingSong=false;selectedSongKey=identity;selectedSongId=/^[a-f0-9]{24}$/.test(songId)?songId:'';
  const cached=drafts.get(identity);if(cached){defaultState=cached.baseline;undoStack=cached.undo.slice();redoStack=cached.redo.slice();restoreState(cached.state);status.textContent='已載入本次編輯';return;}
  const user=window.auth.currentUser.uid;
  source.value='{title: '+title.replace(/[{}\r\n]/g,'')+'}';shift=0;defaultState=null;undoStack=[];redoStack=[];selected=null;fontPt=16;spacing=1.25;restoreState(snapshot());
- status.textContent='讀取和弦譜…';
+ loadingSong=true;status.textContent='讀取和弦譜…';
  const original=source.value;
  try{
   const id=selectedSongId||await librarySongId(title);
@@ -348,7 +349,7 @@ async function loadNamed(title,songId=''){
   undoStack=[];redoStack=[];selected=null;source.value=d.source;fontPt=Math.max(10,Math.min(36,Number(d.fontPt)||16));spacing=Math.max(1,Math.min(2.5,Number(d.spacing)||1.25));
   defaultState=snapshot();restoreState(defaultState);
   status.textContent='已載入雲端和弦譜';
- }catch(e){if(run===loadGeneration&&active&&source.value===original)status.textContent='讀取失敗：'+(e.message||e);}
+ }catch(e){if(run===loadGeneration&&active&&source.value===original)status.textContent='讀取失敗：'+(e.message||e);}finally{if(run===loadGeneration)loadingSong=false;}
 }
 async function importBatch(file){
  if(!file||!active||!allowed()||!window.db)return;
