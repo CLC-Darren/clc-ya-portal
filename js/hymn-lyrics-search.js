@@ -68,6 +68,7 @@
         <button type="button" data-idx="${i}" class="suggest-item w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-teal-500/10 border-b border-slate-100 dark:border-white/5 last:border-0">
           <span class="min-w-0">
             <span class="block text-sm font-bold text-slate-900 dark:text-white truncate">${escapeSongText(it.title)}</span>
+            ${it.lyricsMissing ? `<span class="block text-[11px] text-amber-600">待補歌詞</span>` : ''}
             ${it.note ? `<span class="block text-[11px] font-bold text-amber-600 dark:text-amber-300 truncate">版本：${escapeSongText(it.note)}</span>` : ''}
             ${it.matchedName && it.matchedName !== it.title ? `<span class="block text-[10px] text-slate-400 truncate">相符別名：${escapeSongText(it.matchedName)}</span>` : ''}
           </span>
@@ -194,12 +195,13 @@
       showProgress(`⏳ 正在載入：${item.title}${item.note ? '（' + item.note + '）' : ''}...`);
       try {
         const data = await apiJson(`api/hymn-search?source=1&id=${encodeURIComponent(item.id)}`, 15000);
-        if (!data.found || typeof data.lyrics !== 'string' || !data.lyrics.trim()) {
+        if (!data.found || typeof data.lyrics !== 'string' || (!data.lyrics.trim() && data.lyricsMissing!==true)) {
           throw new Error('歌詞庫找不到這首歌的歌詞');
         }
         parseRawLyricsIntoSong(item.title, data.lyrics);
         currentSong._id = data.id || item.id;
         renderAll();
+        if(data.lyricsMissing){showStatus('此歌曲已建立，歌詞待補。可切換和弦譜查看。','amber');input.value='';syncHymnSearchClear();return;}
         showStatus(`✅ 已載入【${item.title}】${item.note ? '（' + item.note + '）' : ''}，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
         const layoutDone = track ? finishFetchedHymn(data.lyrics) : applySavedLayout(currentSong);
         loadPptLayout(currentSong);
@@ -285,6 +287,7 @@
         // 英文歌名與別名也走相同邏輯，不再依賴 suggestions[0].exact。
         try {
           const own = await apiJson(`api/hymn-search?source=1&title=${encodeURIComponent(songTitle)}`, 15000);
+          if (own.found && own.lyricsMissing===true && own.id){await loadLibrarySong({id:own.id,title:own.title||songTitle},false);return;}
           if (own.found && typeof own.lyrics === 'string' && own.lyrics.trim()) {
             parseRawLyricsIntoSong(own.title || songTitle, own.lyrics);
             currentSong._id = own.id || null;
