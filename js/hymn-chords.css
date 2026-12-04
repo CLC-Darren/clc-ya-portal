@@ -187,3 +187,14 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-note-input{display:block;width:100%;min-height:1.3em;resize:none;overflow:hidden;border:0;outline:0;background:transparent;color:inherit;font:inherit;line-height:inherit;padding:0;user-select:text}
 @media(prefers-reduced-motion:reduce){.hc-editing .hc-caret::before{animation:none}}
 @media print{.hc-caret::before{display:none!important}.hc-range-selected{background:transparent!important}.hc-note{border:0!important}}
+
+/* Uniform score metadata and section typography. */
+.hc-song-meta,.hc-section,.hc-key{font-size:.75em;font-weight:700;line-height:1.3}
+.hc-song-meta .hc-meta-value,.hc-key.hc-meta-value{font:inherit}
+.hc-meta-value{display:flex;align-items:baseline;gap:.15em;white-space:nowrap}
+.hc-meta-label{flex:none}
+.hc-meta-field{min-width:1em}
+.hc-editing .hc-meta-field{cursor:text;border-bottom:1px solid #d9dde0}
+.hc-meta-field .hc-inline-input{width:4.5em;max-width:100%;font:inherit;padding:0 2px}
+.hc-key-inline{flex-wrap:nowrap}
+@media print{.hc-meta-field{border:0!important}}
