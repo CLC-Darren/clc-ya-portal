@@ -1,0 +1,24 @@
+name: Hymn chord browser tests
+on:
+  push:
+    paths:
+      - 'js/hymn-chords.js'
+      - 'js/hymn-chords.css'
+      - 'js/hymn-original-folders.js'
+      - 'tests/hymn-chords-browser.cjs'
+      - '.github/workflows/hymn-chord-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/hymn-chords-browser.cjs
