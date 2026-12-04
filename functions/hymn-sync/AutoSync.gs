@@ -78,13 +78,22 @@ function checkHymnAutoSync(){
  const sample=docs.slice(-3).map(d=>({document:d.file.getName(),parsed:haParse(haReadText(d.file)).songs.map(s=>({title:s.title,key:s.key,bpm:s.bpm}))}));
  console.log(JSON.stringify({ok:true,mode:'read-only',candidates:docs.length,scoreGroups:groups.length,sample}));
 }
+function haTriggerPlan(){return [
+ {handler:'runHymnAutoSync',hour:6},{handler:'runHymnAutoSync',hour:18},
+ {handler:'runHymnGemini',hour:7},{handler:'runHymnGemini',hour:19},
+ {handler:'runHymnSync',minutes:15}
+];}
 function installHymnAutoSync(){
- checkHymnAutoSync();const handlers=['runHymnAutoSync','runHymnSync'];
- for(const t of ScriptApp.getProjectTriggers())if(handlers.includes(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);
- for(const hour of [6,18])ScriptApp.newTrigger('runHymnAutoSync').timeBased().atHour(hour).everyDays(1).inTimezone(HA_TZ).create();
- ScriptApp.newTrigger('runHymnSync').timeBased().everyMinutes(15).create();
+ // Preflight all permissions/configuration before modifying any trigger.
+ checkHymnAutoSync();checkHymnGemini();
+ const plan=haTriggerPlan(),names=new Set(plan.map(x=>x.handler)),old=ScriptApp.getProjectTriggers().filter(t=>names.has(t.getHandlerFunction())),created=[];
+ try{
+  for(const x of plan){const b=ScriptApp.newTrigger(x.handler).timeBased();created.push(x.minutes?b.everyMinutes(x.minutes).create():b.atHour(x.hour).everyDays(1).inTimezone(HA_TZ).create());}
+ }catch(e){for(const t of created)ScriptApp.deleteTrigger(t);throw e;}
+ for(const t of old)ScriptApp.deleteTrigger(t);
+ console.log(JSON.stringify({ok:true,installed:plan}));
 }
-function stopHymnAutoSync(){for(const t of ScriptApp.getProjectTriggers())if(['runHymnAutoSync','runHymnSync'].includes(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);}
+function stopHymnAutoSync(){const names=new Set(haTriggerPlan().map(x=>x.handler));for(const t of ScriptApp.getProjectTriggers())if(names.has(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);}
 function runHymnAutoSync(){
  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
  const deadline=Date.now()+240000;
@@ -114,4 +123,4 @@ function runHymnAutoSync(){
   console.log(JSON.stringify({ok:true,candidates:docs.length,processed:count}));
  }finally{lock.releaseLock();}
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={haEvent,haHeader,haParse,haNeedsWork};
+if(typeof module!=='undefined'&&module.exports)module.exports={haEvent,haHeader,haParse,haNeedsWork,haTriggerPlan};
