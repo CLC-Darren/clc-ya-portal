@@ -209,7 +209,7 @@ button.hc-boundary{cursor:pointer;z-index:2}
 #hc-add-menu option{background:#fff;color:#161616}
 .dark #hc-add-menu option{background:#252832;color:#f5f5f5}
 .hc-row,.hc-notes-row{position:relative}
-.hc-row-handle{position:absolute;left:-2.1em;top:0;width:1.2em;height:100%;border:0;background:transparent;cursor:e-resize;padding:0}
+.hc-row-handle{position:absolute;left:-2.1em;top:0;width:1.2em;height:100%;border:0;background:transparent;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h11V4l9 8-9 8v-5H3z' fill='white' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 19 12,pointer;padding:0}
 .hc-row-handle:hover{background:#007e8a22}
 .hc-comment:empty{min-height:1.3em}
 @media print{.hc-row-handle{display:none!important}}
@@ -265,3 +265,9 @@ body.hc-active #hymnChordPanel .hc-preview-head{box-sizing:border-box;padding-ri
 .hc-direct-open.hc-measure-content .hc-direct-input{height:100%;min-height:0}
 #hc-sync-folders{display:block;margin:6px 0;width:100%}
 @media print{.hc-direct-input{display:none!important}.hc-direct-open .hc-measure-label{visibility:visible!important}}
+
+/* Read-only chord access: viewing and downloads are available without editor controls. */
+#hymnChordPanel.hc-readonly #hc-edit-tools > :not(#hc-original-link):not(#hc-pages){display:none!important}
+#hc-sidebar.hc-readonly > .hc-controls:not(#hc-downloads) > :not(#hc-status){display:none!important}
+#hc-downloads[hidden]{display:none!important}
+.hc-row-handle:focus-visible{outline:1px solid #007e8a;outline-offset:-1px;background:#007e8a22}
