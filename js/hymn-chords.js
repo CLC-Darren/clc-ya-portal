@@ -119,7 +119,7 @@ function openBeatEditor(line,measure,meter,beat,value,key){
  editorDialog(meter?'第 '+(beat+1)+' 拍和弦':'小節和弦',(body,save)=>{const input=chordField(body,value,key);save(()=>{if(meter)applySource(setBeat(source.value,line,measure,meter,beat,input.value));else applySource(editMeasure(source.value,line,measure,input.value));});});
 }
 function openLegacyEditor(line,measure,meter,text,key){
- editorDialog('確認舊譜拍子位置',(body,save)=>{body.append(node('p','','原譜：'+text+'。請逐格輸入；不自動猜測拍子位置。'));const n=meterCount(meter),fields=[];for(let i=0;i<n;i++){const wrap=node('label','hc-dialog-field','第 '+(i+1)+' 拍');const input=node('input','hc-chord-field');input.placeholder='空白／延續';wrap.append(input);body.append(wrap);fields.push(input);}save(()=>{const values=fields.map(x=>cleanText(x.value)||'.');if(values.some(x=>/[|~]/.test(x)))throw Error('不可輸入分隔符號');if(values.every(x=>x==='.')&&!confirm('確定清空這個小節？'))throw Error('已取消');applySource(changeMeasure(source.value,line,measure,d=>{d.text=values.join(' ~ ');return d;}));});});
+ editorDialog('確認舊譜拍子位置',(body,save)=>{body.append(node('p','','原譜：'+text+'。請逐格輸入；不自動猜測拍子位置。'));const n=meterCount(meter),fields=[];for(let i=0;i<n;i++){const wrap=node('label','hc-dialog-field','第 '+(i+1)+' 拍');const input=node('input','hc-chord-field');input.placeholder='空白／延續';const old=beatData(text,meter).slots;const at=old.findIndex((_,k)=>Math.floor(k*n/old.length)===i);if(old.length<=n&&at>=0)input.value=old[at]==='.'?'':old[at];wrap.append(input);body.append(wrap);fields.push(input);}save(()=>{const values=fields.map(x=>cleanText(x.value)||'.');if(values.some(x=>/[|~]/.test(x)))throw Error('不可輸入分隔符號');if(values.every(x=>x==='.')&&!confirm('確定清空這個小節？'))throw Error('已取消');applySource(changeMeasure(source.value,line,measure,d=>{d.text=values.join(' ~ ');return d;}));});});
 }
 function render(){
  if(!active||!allowed())return;
@@ -158,8 +158,12 @@ function render(){
       content.classList.add('hc-beat-grid');content.style.gridTemplateColumns='repeat('+b.slots.length+',minmax(0,1fr))';
       b.slots.forEach((token,j)=>{const slot=node('div','hc-beat'),label=node('span','hc-measure-label',display(token));slot.append(label);if(editing){const w=chordWarning(token,localKey);if(w){slot.classList.add('hc-warning');slot.title=w;}bind(slot,()=>openBeatEditor(r.lineIndex,idx,localMeter,j,token,localKey));}content.append(slot);});
      }else{
-      const label=node('span','hc-measure-label',display(d.text.replace(/~/g,' ')));content.append(label);
-      if(editing){if(meterCount(meter)&&b.legacy){content.classList.add('hc-warning');content.title='舊譜未標明拍子位置，請確認分配';}else{const w=d.text.split(/\s+/).map(t=>chordWarning(t,localKey)).find(Boolean);if(w){content.classList.add('hc-warning');content.title=w;}}bind(content,()=>{if(meterCount(localMeter))openLegacyEditor(r.lineIndex,idx,localMeter,d.text,localKey);else openBeatEditor(r.lineIndex,idx,'',0,d.text,localKey);});}
+      if(meterCount(localMeter)&&b.legacy){
+      const n=meterCount(localMeter),tokens=b.slots;
+      if(tokens.length<=n){content.classList.add('hc-beat-grid');content.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';for(let j=0;j<n;j++){const slot=node('div','hc-beat');const at=tokens.findIndex((_,k)=>Math.floor(k*n/tokens.length)===j);slot.append(node('span','hc-measure-label',at<0?'':display(tokens[at])));content.append(slot);}}
+      else content.append(node('span','hc-measure-label',display(d.text.replace(/~/g,' '))));
+     }else content.append(node('span','hc-measure-label',display(d.text.replace(/~/g,' '))));
+      if(editing){if(meterCount(meter)&&b.legacy){content.classList.add('hc-warning');content.title='舊譜未標明拍子位置；等距預覽不代表已確認拍位';}else{const w=d.text.split(/\s+/).map(t=>chordWarning(t,localKey)).find(Boolean);if(w){content.classList.add('hc-warning');content.title=w;}}bind(content,()=>{if(meterCount(localMeter))openLegacyEditor(r.lineIndex,idx,localMeter,d.text,localKey);else openBeatEditor(r.lineIndex,idx,'',0,d.text,localKey);});}
      }
      if(editing&&selected?.line===r.lineIndex&&selected?.measure===idx)content.classList.add('hc-selected');
      cell.append(content);if(d.ending){row.classList.add('hc-row-ending');cell.append(node('span','hc-ending',d.ending+'.'));}
@@ -226,7 +230,7 @@ function close(restore=true){
 function sync(){
  if(!tab)return;
  const ok=allowed();tab.hidden=!ok;
- if(!ok){close();deepOpened=false;if(ready){source.value='';paper.replaceChildren();uid='';}}
+ if(!ok){for(const d of document.querySelectorAll('dialog.hc-dialog'))d.remove();close();deepOpened=false;if(ready){source.value='';paper.replaceChildren();uid='';}}
  else if(!deepOpened){const title=new URLSearchParams(location.search).get('chord');if(title&&title.length<=120){deepOpened=true;open();loadNamed(title);}}
 }
 function open(){
