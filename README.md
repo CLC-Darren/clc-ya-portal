@@ -131,3 +131,6 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - 歌詞來源優先順序：教會 Workspace 原始敬拜歌詞（https://drive.google.com/drive/folders/0B9m67CgdlSpeV29kS19QUTlJcGc?resourcekey=0-TrTkxvvxBogy61a4BRqiJg） > 舊歌詞庫 > 外部來源。教會版本較完整，遇版本差異以教會版本為優先比對及更新依據；已有不同內容先比較及保留，不能靜默覆蓋。
 - 沿用既有歷年歌單索引及樂譜索引定位年度、日期、原始文件；有缺漏或異動才增量更新原索引，不重建全量 Catalog。
 - 2026-12-04 已成功讀取 Workspace 2016–2026 年度資料夾，並從七份敬拜文件取得 Batch 002 八首缺少的歌詞。整合 JSON 包含十九首和弦譜及八首歌詞、原譜資料夾及歌詞來源；JS v23 單一歌曲交易新增／補齊，不覆蓋既有歌詞與歌譜。正式 Firebase 寫入及 Cloudflare 部署仍需使用者驗收；沒有發布損壞的 firestore.rules。You Are My All In All 已找到歌詞，但原譜尚待核對，暫不納入此批。
+
+### BPM 同步規則（2026-12-04）
+新增或更新歌詞／歌譜時，同步擷取教會 Workspace 敬拜歌詞標題行 Key 後的 BPM；優先同一演奏版本的教會文件，其次既有歷年歌單指路標與教會原譜明確速度。保留速度區間及來源，不猜測、不以轉調或拍號推算 BPM。BPM 專用 JSON `kind: bpm-update-v1` 由現有管理者批次匯入入口讀取，僅更新唯一匹配且已存在歌譜的標題 tempo，保留和弦、歌詞、Key、段落及排版，不新建空白歌譜。v24 八項純函式測試通過；未完成正式站寫入及瀏覽器回歸。BPM-001 五十首核對：45 首敬拜歌詞、4 首原譜，活出愛待查。
