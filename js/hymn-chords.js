@@ -25,6 +25,7 @@ function parse(source) {
   if(m){const [,tag,v='']=m;
    if(tag==='title'||tag==='t')title=v;
    else if(tag==='key')rows.push({type:'key',value:v,lineIndex});
+   else if(tag==='clc_notes'){try{const cells=JSON.parse(decodeURIComponent(v));if(Array.isArray(cells)&&cells.length===4&&cells.every(x=>typeof x==='string'))rows.push({type:'notes',cells,lineIndex});}catch(_){rows.push({type:'comment',value:line,lineIndex});}}
    else if(tag==='time'||tag==='tempo')rows.push({type:tag,value:v,lineIndex});
    else if(tag==='start_of_grid'||tag==='sog'){grid=true;rows.push({type:'section',value:v,lineIndex});}
    else if(tag==='end_of_grid'||tag==='eog')grid=false;
@@ -78,12 +79,34 @@ function editMeasure(source,index,measure,value,operation='edit'){
 }
 function editTag(source,index,tag,value){const v=cleanText(value);if(/[{}]/.test(v))throw Error('名稱不可包含大括號');return patchLine(source,index,'{'+tag+': '+v+'}');}
 function appendSection(source,name){const v=cleanText(name);if(!v||/[{}]/.test(v))throw Error('段落名稱不正確');return source.trimEnd()+'\n{start_of_grid: '+v+'}\n| . | . | . | . |\n{end_of_grid}';}
+function rowOperation(source,line,measure,op){
+ const lines=source.split(/\r?\n/),r=parse(source).rows.find(x=>x.lineIndex===line&&x.type==='bars');
+ if(!r)throw Error('請先選取小節');
+ const offset=Math.floor(measure/4)*4,chunk=r.bars.slice(offset,offset+4);
+ if(!chunk.length)throw Error('小節不存在');
+ const pieces=[];for(let i=0;i<r.bars.length;i+=4)pieces.push(barLine({startRepeat:i===0&&r.startRepeat,repeat:i+4>=r.bars.length&&r.repeat},r.bars.slice(i,i+4)));
+ const index=offset/4;
+ if(op==='insert')pieces.splice(index+1,0,'| . | . | . | . |');
+ else if(op==='duplicate')pieces.splice(index+1,0,pieces[index]);
+ else if(op==='delete')pieces.splice(index,1);
+ else if(op==='notes')pieces.splice(index+1,0,notesLine(['','','','']));
+ else throw Error('未知操作');
+ lines.splice(line,1,...pieces);return lines.join('\n');
+}
+function notesLine(cells){return '{clc_notes: '+encodeURIComponent(JSON.stringify(cells))+'}';}
+function setNote(source,line,index,value){const r=parse(source).rows.find(x=>x.type==='notes'&&x.lineIndex===line);if(!r||index<0||index>3)throw Error('備註不存在');const cells=r.cells.slice();cells[index]=String(value).slice(0,1000);return patchLine(source,line,notesLine(cells));}
+function addBlock(source,name,line,measure){
+ if(name!=='轉調')return appendSection(source,name);
+ // A modulation after the last existing measure is a standalone key directive.
+ return source.trimEnd()+'\n{key: }';
+}
 function setMeta(source,tag,value){const v=cleanText(value);if(/[{}]/.test(v))throw Error('內容不可包含大括號');const lines=source.split(/\r?\n/);const firstBar=lines.findIndex(l=>/^\s*\|/.test(l));const limit=firstBar<0?lines.length:firstBar;const index=lines.findIndex((l,i)=>i<limit&&new RegExp('^\\s*\\{'+tag+'(?:\\s*:|\\s*\\})').test(l));if(index>=0){if(v)lines[index]='{'+tag+': '+v+'}';else lines.splice(index,1);}else if(v){const title=lines.findIndex(l=>/^\s*\{(?:title|t):/.test(l));lines.splice(title+1,0,'{'+tag+': '+v+'}');}return lines.join('\n');}
-if(typeof module!=='undefined' && module.exports){module.exports={sample,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText};return;}
+if(typeof module!=='undefined' && module.exports){module.exports={sample,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText,rowOperation,notesLine,setNote,addBlock};return;}
 const $=id=>document.getElementById(id);
 const allowed=()=>window.isSuperuser===true && !!window.auth?.currentUser && window.clcSiteRoleState==='superuser';
 let fontPt=16, spacing=1.25, lastYtTitle='', deepOpened=false, videoHome=null, videoNext=null, observer=null;
 let selectedSongKey='',selectedSongId='',loadGeneration=0,loadingSong=false;const drafts=new Map();
+let rangeAnchor=null,rangeKeys=new Set(),cursorKey='',dragging=false,dragMoved=false,clip=null;
 let editing=false, selected=null, editSession=null, undoStack=[],redoStack=[],defaultState=null,sliderState=null,downloadMedia=null;
 let active=false, ready=false, shift=0, lastMode='print', uid='', panel, tab, source, paper, status, oldHidden=[];
 const key=()=> 'hymn-chords-mvp-01:'+uid;
@@ -101,7 +124,7 @@ function boundaryNode(style,line,measure,side,explicitMeter,effectiveMeter){
  if(style==='repeatStart'||style==='repeatEnd')e.append(repeatMark(style==='repeatStart'?'start':'end'));
  else if(style==='repeatBoth'){e.append(repeatMark('end'),repeatMark('start'));}
  else if(style!=='none'){e.append(node('span','hc-boundary-stroke'));if(style!=='single')e.append(node('span','hc-boundary-stroke hc-boundary-second'));}
- if(editing){e.type='button';e.setAttribute('aria-label','小節線設定');e.addEventListener('click',()=>openBoundary(line,measure,side,explicitMeter,effectiveMeter,style));}
+ if(editing){e.type='button';e.setAttribute('aria-label','小節線設定');bindTarget(e,{line,measure,kind:'bar',side,meter:effectiveMeter,style,explicitMeter},()=>openBoundary(line,measure,side,explicitMeter,effectiveMeter,style));}
  return e;
 }
 function editorDialog(title,build){
@@ -163,9 +186,10 @@ function render(){
  const ytKey=data.title+'|'+selectedSongId;if(ytKey!==lastYtTitle){lastYtTitle=ytKey;window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:{title:data.title,id:selectedSongId}}));}
  let preferSharp=false,sourceSharp=false,meter='4/4',currentKey='';
  for(const r of data.rows){
-  if(r.type==='key'){const k=transpose(r.value,shift);currentKey=k;sourceSharp=['G','D','A','E','B','F#'].includes(r.value.replace(/m$/,''));preferSharp=['G','D','A','E','B','F#'].includes(k);if(r!==headerKey)elements.push(node('div','hc-key','Key：'+k));}
+  if(r.type==='key'){const k=transpose(r.value,shift);currentKey=k;sourceSharp=['G','D','A','E','B','F#'].includes(r.value.replace(/m$/,''));preferSharp=['G','D','A','E','B','F#'].includes(k);if(r!==headerKey){const el=node('div','hc-key hc-modulation','轉調 Key：'+(k||'—'));if(editing){el.tabIndex=0;el.addEventListener('click',()=>beginInline(el,k,v=>editTag(source.value,r.lineIndex,'key',shiftText(normalizeChord(v),-shift,sourceSharp))));el.addEventListener('keydown',e=>{if(e.target===el&&e.key==='Enter')el.click();});}elements.push(el);}}
   else if(r.type==='time'){meter=r.value;}
   else if(r.type==='tempo'){if(r!==headerTempo&&r.value)elements.push(node('div','hc-key','BPM：'+r.value));}
+  else if(r.type==='notes'){const row=node('div','hc-notes-row');for(const [i,value] of r.cells.entries()){const cell=node('div','hc-note',value);if(editing){cell.tabIndex=0;cell.setAttribute('role','button');bindTarget(cell,{line:r.lineIndex,measure:i,kind:'note'},()=>beginNote(cell,r.lineIndex,i,value));}row.append(cell);}elements.push(row);}
   else if(r.type==='bars'){
    for(let offset=0;offset<r.bars.length;offset+=4){
     const bars=r.bars.slice(offset,offset+4),row=node('div','hc-row');row.style.gridTemplateColumns='repeat(4,minmax(0,1fr)) 1.2em';
@@ -177,11 +201,10 @@ function render(){
      if(d.meta.hideTime!=='1'&&meterCount(meter)&&(d.meta.time||(idx===0&&i===0&&r===firstBar))){cell.append(meterLabel(meter));cell.classList.add('hc-has-meter');}
      const b=beatData(d.text,meter),localMeter=meter,localKey=currentKey,sharp=preferSharp,originalSharp=sourceSharp;
      const display=t=>t.split(/\s+/).map(c=>c==='.'?'':shiftText(c,shift,sharp)).join(' ');
-     const selectMeasure=()=>{selected={line:r.lineIndex,measure:idx};for(const c of paper.querySelectorAll('.hc-selected'))c.classList.remove('hc-selected');content.classList.add('hc-selected');};
-     const bind=(el,fn)=>{if(!editing)return;el.tabIndex=0;el.setAttribute('role','button');el.addEventListener('click',()=>{if(editSession)finishInline();selectMeasure();fn();});el.addEventListener('keydown',e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();el.click();}});};
+     const bind=(el,fn,beat)=>{if(!editing)return;el.tabIndex=0;el.setAttribute('role','button');bindTarget(el,{line:r.lineIndex,measure:idx,kind:beat===undefined?'measure':'beat',beat,meter:localMeter,sourceSharp:originalSharp},fn);};
      if(meterCount(meter)&&!b.legacy){
       content.classList.add('hc-beat-grid');content.style.gridTemplateColumns='repeat('+b.slots.length+',minmax(0,1fr))';
-      b.slots.forEach((token,j)=>{const slot=node('div','hc-beat'),label=chordLabel(display(token));slot.append(label);if(editing){const w=chordWarning(token,localKey);if(w){slot.classList.add('hc-warning');slot.title=w;}bind(slot,()=>openBeatEditor(r.lineIndex,idx,localMeter,j,token,localKey,originalSharp));}content.append(slot);});
+      b.slots.forEach((token,j)=>{const slot=node('div','hc-beat'),label=chordLabel(display(token));slot.append(label);if(editing){const w=chordWarning(token,localKey);if(w){slot.classList.add('hc-warning');slot.title=w;}bind(slot,()=>openBeatEditor(r.lineIndex,idx,localMeter,j,token,localKey,originalSharp),j);}content.append(slot);});
      }else{
       if(meterCount(localMeter)&&b.legacy){
       const n=meterCount(localMeter),tokens=b.slots;
@@ -213,7 +236,7 @@ function render(){
   if(inner.scrollHeight>inner.clientHeight+1&&had){group.forEach(e=>e.remove());newPage();inner.append(...group);}
  }
  $('hc-pages').textContent=paper.children.length+' 頁 · A4 直向';
- fitLabels();fit();
+ fitLabels();fit();paintSelection();
  updateHistoryButtons();
 }
 function fitLabels(){
@@ -230,10 +253,51 @@ function fitLabels(){
 }
 function fit(){if(!active||!paper)return;const w=paper.parentElement.clientWidth;if(w>0)paper.style.zoom=String(Math.min(1,w/(210*96/25.4)));}
 function makeAction(label,fn){const b=node('button','hc-edit-action',label);b.type='button';b.addEventListener('click',fn);return b;}
+function targetKey(t){return [t.line,t.measure,t.kind,t.side||'',t.beat??''].join(':');}
+function targets(){return [...paper.querySelectorAll('[data-hc-target]')];}
+function paintSelection(){if(!paper)return;for(const el of targets()){el.classList.toggle('hc-range-selected',rangeKeys.has(el.dataset.hcTarget));el.classList.toggle('hc-caret',el.dataset.hcTarget===cursorKey);}}
+function resetSelection(){rangeAnchor=null;rangeKeys.clear();cursorKey='';selected=null;}
+function chooseTarget(el,extend=false,toggle=false){
+ const t=el._hcTarget,k=el.dataset.hcTarget;if(!t)return;
+ if(extend&&rangeAnchor){const all=targets(),a=all.findIndex(x=>x.dataset.hcTarget===rangeAnchor),b=all.indexOf(el);if(a>=0&&b>=0)rangeKeys=new Set(all.slice(Math.min(a,b),Math.max(a,b)+1).map(x=>x.dataset.hcTarget));}
+ else if(toggle){if(rangeKeys.has(k))rangeKeys.delete(k);else rangeKeys.add(k);rangeAnchor=k;}
+ else{rangeKeys=new Set([k]);rangeAnchor=k;}
+ cursorKey=k;selected={line:t.line,measure:t.measure};paintSelection();
+}
+function bindTarget(el,t,fn){el._hcTarget=t;el.dataset.hcTarget=targetKey(t);el._hcEdit=fn;
+ el.addEventListener('click',e=>{if(dragMoved||e.shiftKey||e.ctrlKey||e.metaKey){dragMoved=false;return;}chooseTarget(el);el.focus({preventScroll:true});});
+ el.addEventListener('dblclick',e=>{e.preventDefault();chooseTarget(el);fn();});
+ el.addEventListener('keydown',e=>{if(e.target!==el)return;if(e.key==='Enter'||e.key==='F2'){e.preventDefault();e.stopPropagation();chooseTarget(el);fn();}});
+}
+function beginNote(el,line,index,value){
+ finishInline();const input=node('textarea','hc-note-input');input.value=value;el.replaceChildren(input);let done=false;const base=source.value;
+ const size=()=>{input.style.height='0px';input.style.height=input.scrollHeight+'px';};input.addEventListener('input',size);
+ const close=save=>{if(done)return;done=true;editSession=null;if(!active||!allowed()||source.value!==base)return;if(save){const next=setNote(base,line,index,input.value);if(next!==base){applySource(next);return;}}render();};
+ editSession={commit:()=>close(true),cancel:()=>close(false)};input.addEventListener('blur',()=>close(true));input.addEventListener('keydown',e=>{e.stopPropagation();if(e.isComposing)return;if(e.key==='Escape'){e.preventDefault();close(false);}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();close(true);}});input.focus();input.setSelectionRange(value.length,value.length);size();
+}
+function readTarget(t){
+ const r=parse(source.value).rows.find(x=>x.lineIndex===t.line);if(!r)return null;
+ if(t.kind==='note')return {kind:'note',text:r.cells[t.measure]};
+ const d=measureData(r.bars[t.measure]);if(t.kind==='bar')return {kind:'bar',style:t.style,time:t.explicitMeter,side:t.side};
+ if(t.kind==='beat'){const b=beatData(d.text,t.meter);return {kind:'beat',text:b.slots[t.beat]||'.'};}
+ return {kind:'measure',text:d.text};
+}
+function writeTarget(src,t,v,clear=false){
+ if(t.kind==='bar'){if(clear||v.kind!=='bar')return src;return setBoundary(src,t.line,t.measure,t.side,t.side==='left'?v.time||'':'',v.style);}
+ if(t.kind==='note')return setNote(src,t.line,t.measure,clear?'':v.text||'');
+ if(v.kind==='bar'||v.kind==='note')return src;
+ const raw=clear?'.':String(v.text||'.');if(/[|\r\n]/.test(raw))throw Error('貼上內容含不支援的小節分隔符');
+ if(t.kind==='beat'){if(raw.includes('~'))throw Error('不能將多拍內容貼入單拍');return setBeat(src,t.line,t.measure,t.meter,t.beat,raw);}
+ return changeMeasure(src,t.line,t.measure,d=>{d.text=raw;return d;});
+}
+function chosenTargets(){return targets().filter(e=>rangeKeys.has(e.dataset.hcTarget)).map(e=>e._hcTarget);}
+function clearChosen(){let next=source.value;for(const t of chosenTargets())next=writeTarget(next,t,{kind:t.kind,text:'.'},true);applySource(next);}
+function copyChosen(e){const ts=chosenTargets();if(!ts.length)return;const values=ts.map(readTarget).filter(Boolean);clip=values;e.clipboardData.setData('application/x-clc-chords',JSON.stringify(values));e.clipboardData.setData('text/plain',values.map(v=>v.kind==='bar'?'|':v.text==='.'?'':v.text).join('\t'));e.preventDefault();}
+function pasteChosen(e){const all=targets(),start=all.findIndex(x=>x.dataset.hcTarget===cursorKey);if(start<0)return;let values;try{values=JSON.parse(e.clipboardData.getData('application/x-clc-chords'));}catch(_){values=null;}if(!Array.isArray(values)){const txt=e.clipboardData.getData('text/plain');if(!txt)return;values=txt.split(/\t|\r?\n/).map(text=>({kind:'beat',text}));}if(values.length>500)return;e.preventDefault();let next=source.value;try{let pos=start;for(const v of values){while(pos<all.length&&((all[pos]._hcTarget.kind==='bar')!==(v.kind==='bar')||(all[pos]._hcTarget.kind==='note')!==(v.kind==='note')))pos++;if(pos>=all.length)throw Error('貼上位置不足，請先新增小節');next=writeTarget(next,all[pos++]._hcTarget,v);}applySource(next);}catch(err){status.textContent=err.message;}}
 function snapshot(){return {source:source.value,fontPt,spacing,shift};}
 function remember(before=snapshot()){undoStack.push(before);if(undoStack.length>100)undoStack.shift();redoStack=[];}
 function updateHistoryButtons(){for(const [op,stack] of [['undo',undoStack],['redo',redoStack]]){const b=panel?.querySelector('[data-edit="'+op+'"]');if(b)b.disabled=!stack.length;}const restore=panel?.querySelector('[data-edit="restore"]');if(restore)restore.disabled=!defaultState;}
-function restoreState(d){source.value=d.source;fontPt=d.fontPt;spacing=d.spacing;shift=d.shift;selected=null;sliderState=null;$('hc-font').value=fontPt;$('hc-font-label').textContent=fontPt+' pt';$('hc-spacing').value=spacing;$('hc-spacing-label').textContent=spacing.toFixed(2)+' 倍';render();}
+function restoreState(d){source.value=d.source;fontPt=d.fontPt;spacing=d.spacing;shift=d.shift;resetSelection();sliderState=null;$('hc-font').value=fontPt;$('hc-font-label').textContent=fontPt+' pt';$('hc-spacing').value=spacing;$('hc-spacing-label').textContent=spacing.toFixed(2)+' 倍';render();}
 function applySource(next){if(!active||!allowed()||next===source.value)return;remember();source.value=next;render();status.textContent='已修改，尚未儲存雲端';}
 function historyStep(redo){if(!active||!allowed())return;finishInline();const from=redo?redoStack:undoStack,to=redo?undoStack:redoStack;if(!from.length)return;to.push(snapshot());restoreState(from.pop());status.textContent=redo?'已重做':'已復原';}
 function changeShift(delta){if(!active||!allowed())return;finishInline();const next=delta===0?0:Math.max(-11,Math.min(11,shift+delta));if(next===shift)return;remember();shift=next;render();}
@@ -260,7 +324,7 @@ function editMeta(tag){
 function restoreVideo(){const v=$('ytSuggestVideo');if(v&&videoHome){videoHome.insertBefore(v,videoNext?.parentNode===videoHome?videoNext:null);videoHome=null;videoNext=null;}}
 function close(restore=true){
  if(!active)return;
- if(editSession){if(allowed())finishInline();else editSession.cancel();}cacheDraft();++loadGeneration;loadingSong=false;editing=false;selected=null;undoStack=[];redoStack=[];sliderState=null;
+ if(editSession){if(allowed())finishInline();else editSession.cancel();}cacheDraft();++loadGeneration;loadingSong=false;editing=false;resetSelection();undoStack=[];redoStack=[];sliderState=null;
  active=false;document.body.classList.remove('hc-active');panel.hidden=true;$('hc-sidebar').hidden=true;restoreVideo();lastYtTitle='';window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:null}));
  for(const [e,was] of oldHidden)e.classList.toggle('hc-suppressed',was);
  oldHidden=[];tab.setAttribute('aria-selected','false');
@@ -390,7 +454,7 @@ async function importBatch(file){
 }
 function build(){
  panel=node('section','hc-panel');panel.id='hymnChordPanel';panel.hidden=true;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','tabChords');
- panel.innerHTML='<div class="hc-preview-head no-print"><div id="hc-edit-tools"><div class="hc-history"><button type="button" data-edit="undo" title="復原（Ctrl+Z）" aria-label="復原" disabled>↶</button><button type="button" data-edit="redo" title="重做（Ctrl+Shift+Z 或 Ctrl+Y）" aria-label="重做" disabled>↷</button><button type="button" data-edit="restore">⟲ 回復預設值</button></div><div class="hc-structure-tools"><button type="button" data-edit="insert">＋小節</button><button type="button" data-edit="duplicate">複製小節</button><button type="button" data-edit="delete">刪除小節</button><select id="hc-section-type" aria-label="段落"><option>Verse</option><option>Chorus</option><option>Bridge</option><option>Intro</option><option>Ending</option></select><button type="button" data-edit="section">＋段落</button></div><strong id="hc-pages" hidden>A4 直向</strong></div></div><div class="hc-viewport"><article id="hc-paper" class="hc-paper"></article></div>';
+ panel.innerHTML='<div class="hc-preview-head no-print"><div id="hc-edit-tools"><div class="hc-history"><button type="button" data-edit="undo" title="復原（Ctrl+Z）" aria-label="復原" disabled>↶</button><button type="button" data-edit="redo" title="重做（Ctrl+Shift+Z 或 Ctrl+Y）" aria-label="重做" disabled>↷</button><button type="button" data-edit="restore">⟲ 回復預設值</button></div><div class="hc-structure-tools"><button type="button" data-edit="insert">新增四小節</button><button type="button" data-edit="duplicate">複製四小節</button><button type="button" data-edit="delete">刪除四小節</button><button type="button" data-edit="notes">新增備註</button><select id="hc-section-type" aria-label="段落"><option>Verse</option><option>Chorus</option><option>Bridge</option><option>Intro</option><option>Ending</option><option>轉調</option></select><button type="button" data-edit="section">＋段落</button></div><strong id="hc-pages" hidden>A4 直向</strong></div></div><div class="hc-viewport"><article id="hc-paper" class="hc-paper"></article></div>';
  document.querySelector('main.hymn-main').append(panel);
  const side=node('div','hc-sidebar no-print');side.id='hc-sidebar';side.hidden=true;
  side.innerHTML='<div class="hc-controls"><div class="hc-adjust"><label for="hc-font">和弦字級 <span id="hc-font-label">16 pt</span></label><input id="hc-font" type="range" min="10" max="36" value="16" class="hymn-thumb-only w-full accent-[#007E8A]"><label for="hc-spacing">行距 <span id="hc-spacing-label">1.25 倍</span></label><input id="hc-spacing" type="range" min="1" max="2.5" step="0.05" value="1.25" class="hymn-thumb-only w-full accent-[#007E8A]"></div><div class="rounded-xl border border-sky-500/40 p-2 space-y-1"><button data-act="preset-save" type="button" class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">🔒 存為預設排版（A4）</button><p>只有教會歌詞庫中可唯一比對的歌曲可以存預設。</p></div><details hidden><summary>管理者｜批次匯入</summary><p>選擇批次 JSON；同名或已存在的歌譜不覆蓋。</p><input type="file" id="hc-import-file" accept=".json,application/json" class="w-full text-xs"><pre id="hc-import-result" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:12px" role="status"></pre></details><details hidden><summary>編輯 ChordPro</summary><textarea id="hc-source" rows="16" aria-label="ChordPro 原始碼" spellcheck="false"></textarea><div class="hc-buttons"><button data-act="save">儲存本機</button><button data-act="reset">還原範本</button><button data-act="copy">複製原始碼</button></div></details><p id="hc-status" role="status"></p></div><div id="hc-video-home"></div><div id="hc-downloads" class="hc-controls space-y-2"><button data-act="print" class="w-full py-3 rounded-2xl bg-[#007E8A] text-white font-extrabold text-sm">🖨️ 一鍵列印 (可選另存 PDF)</button><button data-act="jpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">🖼️ 下載 JPG（A4 直向）</button><button data-act="pdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">📥 直接下載 PDF</button></div>';
@@ -403,9 +467,17 @@ function build(){
  source=$('hc-source');paper=$('hc-paper');status=$('hc-status');
  source.addEventListener('input',()=>{selected=null;undoStack=[];redoStack=[];render();});
  
- $('hc-edit-tools').addEventListener('click',e=>{const op=e.target.closest('button[data-edit]')?.dataset.edit;if(!op||!editing||!allowed())return;finishInline();try{if(op==='undo'||op==='redo'){historyStep(op==='redo');return;}if(op==='restore'){resetDefault();return;}if(op==='section'){selected=null;applySource(appendSection(source.value,$('hc-section-type').value));return;}if(!selected){status.textContent='請先點擊要操作的小節';return;}if(op==='delete'&&!confirm('刪除選取的小節？'))return;const next=editMeasure(source.value,selected.line,selected.measure,'',op);selected=null;applySource(next);}catch(err){status.textContent=err.message;}});
+ $('hc-edit-tools').addEventListener('click',e=>{const op=e.target.closest('button[data-edit]')?.dataset.edit;if(!op||!editing||!allowed())return;finishInline();try{if(op==='undo'||op==='redo'){historyStep(op==='redo');return;}if(op==='restore'){resetDefault();return;}if(op==='section'){selected=null;applySource(addBlock(source.value,$('hc-section-type').value));return;}if(!selected){status.textContent='請先點擊要操作的小節';return;}if(op==='delete'&&!confirm('刪除目前整排小節？'))return;const next=rowOperation(source.value,selected.line,selected.measure,op);resetSelection();applySource(next);}catch(err){status.textContent=err.message;}});
  panel.addEventListener('pointerdown',e=>{if(editSession&&e.target.closest('.hc-measure-content,.hc-section,#hc-edit-tools,.hc-key-inline,.hc-song-meta,.hc-boundary')&&!e.target.matches('input,select,option'))e.preventDefault();});
- panel.addEventListener('keydown',e=>{if(!editing||e.target.matches('input,textarea,select'))return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();historyStep(e.key.toLowerCase()==='y'||e.shiftKey);}});
+ paper.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-hc-target]');if(!el||e.target.matches('input,textarea'))return;dragging=e.pointerType==='mouse'&&e.button===0;dragMoved=false;chooseTarget(el,e.shiftKey,e.ctrlKey||e.metaKey);});
+ paper.addEventListener('pointerover',e=>{if(!dragging||!(e.buttons&1))return;const el=e.target.closest('[data-hc-target]');if(el&&el.dataset.hcTarget!==cursorKey){dragMoved=true;chooseTarget(el,true);}});
+ window.addEventListener('pointerup',()=>{dragging=false;});
+ paper.addEventListener('copy',e=>{if(!e.target.matches('input,textarea'))copyChosen(e);});
+ paper.addEventListener('paste',e=>{if(!e.target.matches('input,textarea'))pasteChosen(e);});
+ panel.addEventListener('keydown',e=>{if(!editing||e.target.matches('input,textarea,select'))return;
+ if(['Delete','Backspace'].includes(e.key)&&paper.contains(e.target)&&rangeKeys.size){e.preventDefault();try{clearChosen();}catch(err){status.textContent=err.message;}return;}
+ if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&paper.contains(e.target)){const all=targets(),i=all.findIndex(x=>x.dataset.hcTarget===cursorKey);if(i>=0){const dir=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1;const next=all[i+dir];if(next){e.preventDefault();chooseTarget(next,e.shiftKey);next.focus({preventScroll:true});}}return;}
+if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();historyStep(e.key.toLowerCase()==='y'||e.shiftKey);}});
 
  $('hc-import-file').addEventListener('change',e=>importBatch(e.target.files[0]));
  document.querySelector('main.hymn-main').addEventListener('click',async e=>{if(!e.target.closest('#hc-sidebar,#hc-downloads'))return;
@@ -432,7 +504,7 @@ async function exportChart(kind,btn){
   if(kind==='print'){
    const frame=node('iframe');frame.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.append(frame);
    const d=frame.contentDocument;d.open();d.write('<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>和弦譜</title></head><body></body></html>');d.close();
-   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=9',location.href).href;d.head.append(link);
+   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=10',location.href).href;d.head.append(link);
    const style=d.createElement('style');style.textContent='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0} .hc-page{margin:0!important;box-shadow:none!important;break-after:page}.hc-page:last-child{break-after:auto}';d.head.append(style);
    for(const p of pages)d.body.append(d.importNode(p,true));
    await Promise.race([new Promise(resolve=>{link.onload=link.onerror=resolve;}),new Promise(resolve=>setTimeout(resolve,1500))]);await d.fonts?.ready;
