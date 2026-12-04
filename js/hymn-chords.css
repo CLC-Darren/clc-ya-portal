@@ -240,3 +240,8 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-row-ending{padding-top:1em!important}
 #hc-multi[aria-pressed="true"]{background:#007e8a;color:white}
 @media(pointer:coarse){#hc-edit-tools button,#hc-edit-tools select{min-height:44px}.hc-row-handle{width:1.6em}.hc-volta{min-height:1em} .hc-dialog{max-height:80dvh;overflow:auto}}
+
+/* Reserve gear clearance at all viewport sizes. */
+body.hc-active #hymnChordPanel .hc-preview-head{box-sizing:border-box;padding-right:52px!important}
+.hc-original-link{display:inline-flex;align-items:center;white-space:nowrap;font-size:12px;color:#007e8a;border:1px solid #8190a366;border-radius:7px;padding:5px 9px;text-decoration:none}.hc-original-link[hidden]{display:none!important}.dark .hc-original-link{color:#5eead4}
+@media print{.hc-original-link{display:none!important}}
