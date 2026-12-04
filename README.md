@@ -96,3 +96,9 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - 每個拍格改成淡灰底線，移除虛線方框與整格警示底色；提示改淡色底線／文字提示；列印、PDF、JPG 不含編輯底線與 Key 按鈕。固定拍格與個別縮字規則不變。
 - 桌面下載留左欄；1024px 以下下載置於全部 A4 歌譜後，YouTube 留控制區，切換分頁恢復原位置。沿用既有匯出程式。
 - JS v10/CSS v9 入口已提交 main；15 項純函式檢查通過，HTML 差異僅兩個和弦檔案版本。原歌詞、PPT、YouTube 程式及 Firebase 規則／資料未改。正式 Cloudflare 部署、11 首真機／瀏覽器、手機直式下載順序、移調編輯及輸出仍待驗收；GitHub Actions/Playwright 測試環境尚未導入。
+
+### 2026-12-04｜三頁籤搜尋、分享與播放狀態
+- 和弦譜使用原搜尋 DOM 與 currentSong，依既有歌曲 ID 讀取雲端和弦譜，保留每首本次編輯草稿；切換到和弦譜時退出 PPT 歌單模式但保留歌單。未匯入者顯示提示，不以其他歌曲替代。
+- 三頁籤右側分享選單、右鍵複製對應系統連結；已選歌曲帶 song/songId，未選只帶 mode。接收者仍依原權限存取，網址不包含未儲存編輯或登入資料。
+- YouTube 問題：原共用 widget 的非同步 onReady 無取消機制且 iframe 可能跨頁籤重掛載；YA 暫以本地相容版本修正，停止／切換頁籤取消待播放並銷毀 iframe，重新播放需明確點擊。未修改 DX 共用檔。待確認後再評估回併共用元件。
+- JS 語法檢查及分享 URL 基本測試通過；已提交 main，正式部署、登入後搜尋／分享、播放器與 PPT 歌單實際回歸尚待驗收。GitHub Actions/Playwright 尚未建立。
