@@ -234,3 +234,9 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-check-toggle input:checked{background:#007e8a}.hc-check-toggle input:checked::after{left:15px}
 .hc-editing.hc-check-mode .hc-warning .hc-measure-label,.hc-editing.hc-check-mode .hc-warning.hc-beat .hc-measure-label{text-decoration:underline wavy #d33!important;text-underline-offset:3px}
 @media print{.hc-check-toggle{display:none!important}.hc-editing.hc-check-mode .hc-warning .hc-measure-label{text-decoration:none!important}}
+
+/* Volta range brackets and touch selection. */
+.hc-volta{position:absolute;top:0;box-sizing:border-box;border-top:1px solid currentColor;border-left:1px solid currentColor;height:.85em;font-size:.7em;line-height:1;padding-left:.25em;z-index:3;cursor:pointer}
+.hc-row-ending{padding-top:1em!important}
+#hc-multi[aria-pressed="true"]{background:#007e8a;color:white}
+@media(pointer:coarse){#hc-edit-tools button,#hc-edit-tools select{min-height:44px}.hc-row-handle{width:1.6em}.hc-volta{min-height:1em} .hc-dialog{max-height:80dvh;overflow:auto}}
