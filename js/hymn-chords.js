@@ -120,7 +120,9 @@ function addBlock(source,name,line,measure){
  return source.trimEnd()+'\n{key: }';
 }
 function setMeta(source,tag,value){const v=cleanText(value);if(/[{}]/.test(v))throw Error('內容不可包含大括號');const lines=source.split(/\r?\n/);const firstBar=lines.findIndex(l=>/^\s*\|/.test(l));const limit=firstBar<0?lines.length:firstBar;const index=lines.findIndex((l,i)=>i<limit&&new RegExp('^\\s*\\{'+tag+'(?:\\s*:|\\s*\\})').test(l));if(index>=0){if(v)lines[index]='{'+tag+': '+v+'}';else lines.splice(index,1);}else if(v){const title=lines.findIndex(l=>/^\s*\{(?:title|t):/.test(l));lines.splice(title+1,0,'{'+tag+': '+v+'}');}return lines.join('\n');}
-if(typeof module!=='undefined' && module.exports){module.exports={sample,blankChart,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText,rowOperation,notesLine,setNote,addBlock,deleteMeasure,setVolta,voltaRuns};return;}
+function bpmValue(value){const v=String(value??'').trim().replace(/[–—～~]/g,'-').replace(/\s+/g,'');if(!/^\d{1,3}(?:-\d{1,3})?$/.test(v))throw Error('BPM 必須為正整數或速度區間');const n=v.split('-').map(Number);if(n.some(x=>x<=0)||n.length===2&&n[1]<n[0])throw Error('BPM 區間無效');return n.join('-');}
+function patchHeaderBpm(src,value){const v=bpmValue(value);const parsed=parse(src),bar=parsed.rows.find(r=>r.type==='bars');if(!bar)throw Error('既有和弦譜無小節');const lines=src.split(/(\r?\n)/);const first=parsed.rows.find(r=>r.type==='tempo'&&r.lineIndex<bar.lineIndex);if(first){if(first.value===v)return src;lines[first.lineIndex*2]=lines[first.lineIndex*2].replace(/^\s*\{tempo(?::.*)?\}\s*$/,'{tempo: '+v+'}');return lines.join('');}const title=lines.findIndex((l,i)=>i%2===0&&/^\s*\{(?:title|t):/.test(l));if(title<0)throw Error('既有歌譜缺少標題');const key=parsed.rows.find(r=>r.type==='key'&&r.lineIndex<bar.lineIndex);const at=key?key.lineIndex*2:title;const nl=lines[at+1]||'\n';lines[at]+=(nl+'{tempo: '+v+'}');return lines.join('');}
+if(typeof module!=='undefined' && module.exports){module.exports={sample,blankChart,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText,rowOperation,notesLine,setNote,addBlock,deleteMeasure,setVolta,voltaRuns,bpmValue,patchHeaderBpm};return;}
 const $=id=>document.getElementById(id);
 const allowed=()=>window.isSuperuser===true && !!window.auth?.currentUser && window.clcSiteRoleState==='superuser';
 let fontPt=16, spacing=1.25, lastYtTitle='', deepOpened=false, videoHome=null, videoNext=null, observer=null;
@@ -199,7 +201,7 @@ function render(){
  const headerTempo=firstTempo&&(!firstBar||firstTempo.lineIndex<firstBar.lineIndex)?firstTempo:null;
  const header=node('div','hc-song-header'),title=node('h2','hc-title',data.title),meta=node('div','hc-song-meta');
  for(const [tag,name,val] of [['key','Key',headerKey?transpose(headerKey.value,shift):''],['tempo','BPM',headerTempo?.value||'']]){
-  if(val||editing){const e=metaField(name,val,v=>{if(tag==='tempo'){if(v.trim()&&(!Number.isFinite(Number(v))||Number(v)<=0))throw Error('BPM 必須為正數');return setMeta(source.value,tag,v);}return setMeta(source.value,tag,shiftText(normalizeChord(v),-shift));});if(tag==='key'){const line=node('div','hc-key-inline');line.append(e);if(editing){const keys=node('span','hc-key-actions');keys.append(makeAction('＋',()=>changeShift(1)),makeAction('原 Key',()=>changeShift(0)),makeAction('−',()=>changeShift(-1)));line.append(keys);}meta.append(line);}else meta.append(e);}
+  if(val||editing){const e=metaField(name,val,v=>{if(tag==='tempo'){return setMeta(source.value,tag,v.trim()?bpmValue(v):'');}return setMeta(source.value,tag,shiftText(normalizeChord(v),-shift));});if(tag==='key'){const line=node('div','hc-key-inline');line.append(e);if(editing){const keys=node('span','hc-key-actions');keys.append(makeAction('＋',()=>changeShift(1)),makeAction('原 Key',()=>changeShift(0)),makeAction('−',()=>changeShift(-1)));line.append(keys);}meta.append(line);}else meta.append(e);}
  }
  header.append(meta,title);const elements=[header];
  const ytKey=data.title+'|'+selectedSongId;if(ytKey!==lastYtTitle){lastYtTitle=ytKey;window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:{title:data.title,id:selectedSongId}}));}
@@ -355,7 +357,7 @@ function beginMeasure(el,line,measure,value){
 }
 function editMeta(tag){
  finishInline();const parsed=parse(source.value),bar=parsed.rows.find(r=>r.type==='bars');const first=parsed.rows.find(r=>r.type===tag&&(!bar||r.lineIndex<bar.lineIndex));const v=prompt(tag==='key'?'歌曲 Key（可留空）':'BPM（可留空）',first?.value||'');if(v===null)return;
- if(tag==='tempo'&&v.trim()&&(!Number.isFinite(Number(v))||Number(v)<=0)){status.textContent='BPM 必須為正數';return;}try{const next=setMeta(source.value,tag,v);if(tag==='key'&&next!==source.value){remember();source.value=next;shift=0;render();status.textContent='已修改原始 Key，尚未儲存雲端';}else applySource(next);}catch(e){status.textContent=e.message;}
+ try{const next=setMeta(source.value,tag,tag==='tempo'&&v.trim()?bpmValue(v):v);if(tag==='key'&&next!==source.value){remember();source.value=next;shift=0;render();status.textContent='已修改原始 Key，尚未儲存雲端';}else applySource(next);}catch(e){status.textContent=e.message;}
 }
 function restoreVideo(){const v=$('ytSuggestVideo');if(v&&videoHome){videoHome.insertBefore(v,videoNext?.parentNode===videoHome?videoNext:null);videoHome=null;videoNext=null;}}
 function close(restore=true){
@@ -454,12 +456,43 @@ async function loadNamed(title,songId=''){
   status.textContent='已載入雲端和弦譜';
  }catch(e){if(run===loadGeneration&&active&&source.value===original)status.textContent='讀取失敗：'+(e.message||e);}finally{if(run===loadGeneration)loadingSong=false;}
 }
+async function importBpmBatch(batch,user,result){
+ const items=batch.songs;if(!Array.isArray(items)||!items.length||items.length>100)throw Error('請使用 1–100 首 BPM 更新檔');
+ finishInline();
+ const dirty=(a,b)=>!!a&&!!b&&(a.source!==b.source||a.fontPt!==b.fontPt||a.spacing!==b.spacing);
+ if(dirty(snapshot(),defaultState)||[...drafts.values()].some(d=>dirty(d.state,d.baseline)))throw Error('有尚未儲存的歌譜編輯；請先儲存，再匯入 BPM 更新檔。');
+ const seen=new Set();const list=items.map(x=>{if(typeof x.title!=='string'||!x.title.trim()||x.title.length>120||seen.has(chordNameKey(x.title)))throw Error('歌名空白、過長或重複');seen.add(chordNameKey(x.title));return {title:x.title,bpm:bpmValue(x.bpm)};});
+ if(!confirm('更新 '+list.length+' 首的既有歌譜標題 BPM（包含已有速度）；僅修改 BPM，不新增歌曲、不覆蓋和弦、歌詞或排版。確定？')){result.textContent='已取消';return;}
+ const idxRef=window.db.collection('hymn_meta').doc('index');
+ const updated=[],same=[],fail=[],changedIds=new Set();let currentChanged=false;
+ for(const song of list){
+  if(!active||!allowed()||window.auth.currentUser.uid!==user.uid){fail.push('登入狀態已變更，停止剩餘更新');break;}
+  try{
+   const outcome=await window.db.runTransaction(async tx=>{
+    const idx=await tx.get(idxRef);if(!idx.exists||!Array.isArray(idx.data().songs))throw Error('歌曲索引無法讀取');
+    const hits=matchChordEntries(song.title,idx.data().songs);if(hits.length!==1||hits[0].on!==true||!/^[a-f0-9]{24}$/.test(hits[0].i))throw Error('無唯一有效歌曲 ID');
+    const id=hits[0].i,ref=window.db.collection('hymn_chord_layouts').doc(id),snap=await tx.get(ref);
+    if(!snap.exists||typeof snap.data().source!=='string')throw Error('尚無已儲存的歌譜，不建立空白資料');
+    const old=snap.data().source;if(chordNameKey(parse(old).title)!==chordNameKey(song.title)&&!matchChordEntries(parse(old).title,[hits[0]]).length)throw Error('歌譜名稱不一致');
+    const next=patchHeaderBpm(old,song.bpm);if(next.length>50000)throw Error('歌譜過長');
+    if(next!==old)tx.update(ref,{source:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.email});
+    return {id,changed:next!==old};
+   });
+   (outcome.changed?updated:same).push(song.title+'：'+song.bpm);if(outcome.changed){changedIds.add(outcome.id);if(selectedSongId===outcome.id)currentChanged=true;}
+  }catch(e){fail.push(song.title+'：'+e.message);}
+  result.textContent='BPM 已更新 '+updated.length+'；相同 '+same.length+'；未成功 '+fail.length;
+ }
+ // All cached drafts were clean before import. Avoid showing stale tempo after returning to a song.
+ if(changedIds.size){const title=parse(source.value).title,id=selectedSongId;drafts.clear();if(currentChanged){selectedSongKey='';defaultState=null;await loadNamed(title,id);}}
+ result.textContent=['BPM 已更新 '+updated.length+' 首：'+updated.join('、'),'原本相同 '+same.length+' 首：'+same.join('、'),'未成功 '+fail.length+' 項：'+fail.join('\n'),'待查速度：'+(Array.isArray(batch.unresolved)?batch.unresolved.map(x=>x.title).join('、'):'')].join('\n');
+}
 async function importBatch(file){
  if(!file||!active||!allowed()||!window.db)return;
  const user=window.auth.currentUser, input=$('hc-import-file'), result=$('hc-import-result'); input.disabled=true;
  try{
   if(file.size>3000000)throw Error('檔案過大');
   const batch=JSON.parse(await file.text());
+  if(batch.kind==='bpm-update-v1'){await importBpmBatch(batch,user,result);return;}
   if(!Array.isArray(batch.songs)||!batch.songs.length||batch.songs.length>100)throw Error('請使用 1–100 首的批次 JSON');
   const seen=new Set(), ids=new Set(), candidates=[], failures=[];
   const idxRef=window.db.collection('hymn_meta').doc('index');const index=await idxRef.get();if(!index.exists||!Array.isArray(index.data().songs))throw Error('歌曲索引未能讀取，禁止新增');const entries=index.data().songs;
@@ -527,7 +560,7 @@ function build(){
  panel.innerHTML='<div class="hc-preview-head no-print"><div id="hc-edit-tools"><div class="hc-history"><button type="button" data-edit="undo" title="復原（Ctrl+Z）" aria-label="復原" disabled>↶</button><button type="button" data-edit="redo" title="重做（Ctrl+Shift+Z 或 Ctrl+Y）" aria-label="重做" disabled>↷</button><button type="button" data-edit="restore">⟲ 回復預設值</button></div><div class="hc-structure-tools"><select id="hc-add-menu" aria-label="新增"><option value="">＋ 新增</option><option value="insert">四小節</option><option value="notes">備註</option><option>Intro</option><option>Verse</option><option>Chorus</option><option>Bridge</option><option>Ending</option><option>Pray</option><option>轉調</option><option value="other">其他</option></select><button type="button" data-edit="duplicate">複製</button><button type="button" data-edit="delete">刪除</button></div><button type="button" id="hc-multi" aria-pressed="false">多選</button><button type="button" id="hc-edit-selected">編輯</button><button type="button" id="hc-volta-tool">反覆結尾</button><a id="hc-original-link" class="hc-original-link" target="_blank" rel="noopener noreferrer" hidden>原譜資料夾 ↗</a><label class="hc-check-toggle"><input type="checkbox" id="hc-check-mode"> 檢查模式</label><strong id="hc-pages" hidden>A4 直向</strong></div></div><div class="hc-viewport"><article id="hc-paper" class="hc-paper"></article></div>';
  document.querySelector('main.hymn-main').append(panel);
  const side=node('div','hc-sidebar no-print');side.id='hc-sidebar';side.hidden=true;
- side.innerHTML='<div class="hc-controls"><div class="hc-adjust"><label for="hc-font">和弦字級 <span id="hc-font-label">16 pt</span></label><input id="hc-font" type="range" min="10" max="36" value="16" class="hymn-thumb-only w-full accent-[#007E8A]"><label for="hc-spacing">行距 <span id="hc-spacing-label">1.25 倍</span></label><input id="hc-spacing" type="range" min="1" max="2.5" step="0.05" value="1.25" class="hymn-thumb-only w-full accent-[#007E8A]"></div><div class="rounded-xl border border-sky-500/40 p-2 space-y-1"><button data-act="preset-save" type="button" class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">🔒 存為預設排版（A4）</button><p>可儲存已建立歌曲的歌譜；批次匯入可建立待補歌詞歌曲。</p></div><details><summary>管理者｜批次匯入 JSON</summary><p>選擇批次 JSON；同名或已存在的歌譜不覆蓋。</p><input type="file" id="hc-import-file" accept=".json,application/json" class="w-full text-xs"><pre id="hc-import-result" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:12px" role="status"></pre></details><details hidden><summary>編輯 ChordPro</summary><textarea id="hc-source" rows="16" aria-label="ChordPro 原始碼" spellcheck="false"></textarea><div class="hc-buttons"><button data-act="save">儲存本機</button><button data-act="reset">還原範本</button><button data-act="copy">複製原始碼</button></div></details><p id="hc-status" role="status"></p></div><div id="hc-video-home"></div><div id="hc-downloads" class="hc-controls space-y-2"><button data-act="print" class="w-full py-3 rounded-2xl bg-[#007E8A] text-white font-extrabold text-sm">🖨️ 一鍵列印 (可選另存 PDF)</button><button data-act="jpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">🖼️ 下載 JPG（A4 直向）</button><button data-act="pdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">📥 直接下載 PDF</button></div>';
+ side.innerHTML='<div class="hc-controls"><div class="hc-adjust"><label for="hc-font">和弦字級 <span id="hc-font-label">16 pt</span></label><input id="hc-font" type="range" min="10" max="36" value="16" class="hymn-thumb-only w-full accent-[#007E8A]"><label for="hc-spacing">行距 <span id="hc-spacing-label">1.25 倍</span></label><input id="hc-spacing" type="range" min="1" max="2.5" step="0.05" value="1.25" class="hymn-thumb-only w-full accent-[#007E8A]"></div><div class="rounded-xl border border-sky-500/40 p-2 space-y-1"><button data-act="preset-save" type="button" class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">🔒 存為預設排版（A4）</button><p>可儲存已建立歌曲的歌譜；批次匯入可建立待補歌詞歌曲。</p></div><details><summary>管理者｜批次匯入 JSON</summary><p>選擇歌譜批次 JSON（既有歌譜不覆蓋），或 BPM 專用更新 JSON（僅更新速度）。</p><input type="file" id="hc-import-file" accept=".json,application/json" class="w-full text-xs"><pre id="hc-import-result" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:12px" role="status"></pre></details><details hidden><summary>編輯 ChordPro</summary><textarea id="hc-source" rows="16" aria-label="ChordPro 原始碼" spellcheck="false"></textarea><div class="hc-buttons"><button data-act="save">儲存本機</button><button data-act="reset">還原範本</button><button data-act="copy">複製原始碼</button></div></details><p id="hc-status" role="status"></p></div><div id="hc-video-home"></div><div id="hc-downloads" class="hc-controls space-y-2"><button data-act="print" class="w-full py-3 rounded-2xl bg-[#007E8A] text-white font-extrabold text-sm">🖨️ 一鍵列印 (可選另存 PDF)</button><button data-act="jpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">🖼️ 下載 JPG（A4 直向）</button><button data-act="pdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">📥 直接下載 PDF</button></div>';
  $('leftSidebar').append(side);side.prepend($('hc-video-home'));
  downloadMedia=window.matchMedia('(min-width:1024px)');downloadMedia.addEventListener?.('change',moveDownloads);moveDownloads();
  $('hc-font').addEventListener('input',e=>{finishInline();if(!sliderState)sliderState=snapshot();fontPt=Number(e.target.value);$('hc-font-label').textContent=fontPt+' pt';render();});
