@@ -195,8 +195,8 @@ function openBeatEditor(line,measure,meter,beat,value,key,sourceSharp=false){
  const shown=shiftText(value,shift,/[#]|^[GDAEB]m?$/.test(key));const initial=shown==='.'?'':shown;
  editorDialog(meter?'第 '+(beat+1)+' 拍和弦':'小節和弦',(body,save)=>{const input=chordField(body,shown,key);save(()=>{if(input.value.trim()===initial)return;const v=shiftText(normalizeChord(input.value),-shift,sourceSharp);if(meter)applySource(setBeat(source.value,line,measure,meter,beat,v));else applySource(editMeasure(source.value,line,measure,v));});});
 }
-function openLegacyEditor(line,measure,meter,text,key,sourceSharp=false){
- editorDialog('確認舊譜拍子位置',(body,save)=>{body.append(node('p','','目前和弦：'+shiftText(text,shift,/[#]|^[GDAEB]m?$/.test(key))+'。請逐格確認實際拍位。'));const n=meterCount(meter),fields=[];for(let i=0;i<n;i++){const wrap=node('label','hc-dialog-field','第 '+(i+1)+' 拍');const input=node('input','hc-chord-field');input.placeholder='空白／延續';const old=beatData(text,meter).slots;const at=old.findIndex((_,k)=>Math.floor(k*n/old.length)===i);if(old.length<=n&&at>=0){input.value=old[at]==='.'?'':shiftText(old[at],shift,/[#]|^[GDAEB]m?$/.test(key));input.dataset.original=old[at];input.dataset.initial=input.value;}wrap.append(input);body.append(wrap);fields.push(input);}chordKeyboard(body,fields,key);save(()=>{const values=fields.map(x=>x.dataset.original&&x.value.trim()===x.dataset.initial?x.dataset.original:shiftText(normalizeChord(cleanText(x.value)),-shift,sourceSharp)||'.');if(values.some(x=>/[|~]/.test(x)))throw Error('不可輸入分隔符號');if(beatData(text,meter).slots.length>n&&!confirm('原譜內容超出拍格，確認以目前輸入取代原小節？'))throw Error('已取消');if(values.every(x=>x==='.')&&!confirm('確定清空這個小節？'))throw Error('已取消');applySource(changeMeasure(source.value,line,measure,d=>{d.text=values.join(' ~ ');return d;}));});});
+function openLegacyEditor(line,measure,meter,text,key,sourceSharp=false,seed=null){
+ editorDialog('確認舊譜拍子位置',(body,save)=>{body.append(node('p','','目前和弦：'+shiftText(text,shift,/[#]|^[GDAEB]m?$/.test(key))+'。請逐格確認實際拍位。'));const n=meterCount(meter),fields=[];for(let i=0;i<n;i++){const wrap=node('label','hc-dialog-field','第 '+(i+1)+' 拍');const input=node('input','hc-chord-field');input.placeholder='空白／延續';const old=beatData(text,meter).slots;const at=old.findIndex((_,k)=>Math.floor(k*n/old.length)===i);if(old.length<=n&&at>=0){input.value=old[at]==='.'?'':shiftText(old[at],shift,/[#]|^[GDAEB]m?$/.test(key));input.dataset.original=old[at];input.dataset.initial=input.value;}wrap.append(input);body.append(wrap);fields.push(input);}chordKeyboard(body,fields,key);if(seed&&beatData(text,meter).slots.length<=n&&fields[seed.beat]){const field=fields[seed.beat];field.value=seed.first;queueMicrotask(()=>{field.focus();field.setSelectionRange(field.value.length,field.value.length);field.dispatchEvent(new Event('input'));});}save(()=>{const values=fields.map(x=>x.dataset.original&&x.value.trim()===x.dataset.initial?x.dataset.original:shiftText(normalizeChord(cleanText(x.value)),-shift,sourceSharp)||'.');if(values.some(x=>/[|~]/.test(x)))throw Error('不可輸入分隔符號');if(beatData(text,meter).slots.length>n&&!confirm('原譜內容超出拍格，確認以目前輸入取代原小節？'))throw Error('已取消');if(values.every(x=>x==='.')&&!confirm('確定清空這個小節？'))throw Error('已取消');applySource(changeMeasure(source.value,line,measure,d=>{d.text=values.join(' ~ ');return d;}));});});
 }
 function render(){
  if(!active||!allowed())return;
@@ -230,14 +230,14 @@ function render(){
      if(d.meta.hideTime!=='1'&&meterCount(meter)&&(d.meta.time||(idx===0&&i===0&&r===firstBar))){cell.append(meterLabel(meter));cell.classList.add('hc-has-meter');}
      const b=beatData(d.text,meter),localMeter=meter,localKey=currentKey,sharp=preferSharp,originalSharp=sourceSharp;
      const display=t=>t.split(/\s+/).map(c=>c==='.'?'':shiftText(c,shift,sharp)).join(' ');
-     const bind=(el,fn,beat)=>{if(!editing)return;el.tabIndex=0;el.setAttribute('role','button');bindTarget(el,{line:r.lineIndex,measure:idx,kind:beat===undefined?'measure':'beat',beat,meter:localMeter,sourceSharp:originalSharp},fn);};
+     const bind=(el,fn,beat)=>{if(!editing)return;el.tabIndex=0;el.setAttribute('role','button');bindTarget(el,{line:r.lineIndex,measure:idx,kind:beat===undefined?'measure':'beat',beat,meter:localMeter,sourceSharp:originalSharp,key:localKey},fn);};
      if(meterCount(meter)&&!b.legacy){
       content.classList.add('hc-beat-grid');content.style.gridTemplateColumns='repeat('+b.slots.length+',minmax(0,1fr))';
       b.slots.forEach((token,j)=>{const slot=node('div','hc-beat'),label=chordLabel(display(token));slot.append(label);if(editing){markIssues(slot,chordIssues(display(token),localKey),issueLocation+' · 第 '+(j+1)+' 拍');bind(slot,()=>openBeatEditor(r.lineIndex,idx,localMeter,j,token,localKey,originalSharp),j);}content.append(slot);});
      }else{
       if(meterCount(localMeter)&&b.legacy){
       const n=meterCount(localMeter),tokens=b.slots;
-      if(tokens.length<=n){content.classList.add('hc-beat-grid');content.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';for(let j=0;j<n;j++){const slot=node('div','hc-beat');const at=tokens.findIndex((_,k)=>Math.floor(k*n/tokens.length)===j);slot.append(chordLabel(at<0?'':display(tokens[at])));content.append(slot);}}
+      if(tokens.length<=n){content.classList.add('hc-beat-grid');content.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';for(let j=0;j<n;j++){const slot=node('div','hc-beat');slot.dataset.legacyBeat=String(j);const at=tokens.findIndex((_,k)=>Math.floor(k*n/tokens.length)===j);slot.append(chordLabel(at<0?'':display(tokens[at])));content.append(slot);}}
       else content.append(chordLabel(display(d.text.replace(/~/g,' '))));
      }else content.append(chordLabel(display(d.text.replace(/~/g,' '))));
       if(editing){const issues=chordIssues(display(d.text.replace(/~/g,' ')),localKey);if(meterCount(meter)&&b.legacy)issues.unshift({kind:'timing',message:'舊譜未標明拍子位置；目前等距預覽，請雙擊小節核對原譜'});markIssues(content,issues,issueLocation);bind(content,()=>{if(meterCount(localMeter))openLegacyEditor(r.lineIndex,idx,localMeter,d.text,localKey,originalSharp);else openBeatEditor(r.lineIndex,idx,'',0,d.text,localKey,originalSharp);});}
@@ -315,6 +315,7 @@ function beginChordTyping(el,first){
  if(!active||!editing||!allowed()||editSession||multiMode)return;
  const t=el._hcTarget;if(!t||!['beat','measure'].includes(t.kind))return;
  const base=source.value,k=el.dataset.hcTarget,content=el.closest('.hc-measure-content');
+ if(t.kind==='measure'&&meterCount(t.meter)){const r=parse(base).rows.find(x=>x.lineIndex===t.line);const raw=measureData(r.bars[t.measure]).text;openLegacyEditor(t.line,t.measure,t.meter,raw,t.key,t.sourceSharp,{beat:Number(el._hcLegacyBeat||0),first});return;}
  const input=node('input','hc-direct-input');input.type='text';input.autocomplete='off';input.spellcheck=false;input.value=first;input.setAttribute('aria-label','直接輸入和弦');
  const box=content.getBoundingClientRect(),slot=el.getBoundingClientRect(),z=content.clientWidth?box.width/content.clientWidth:1;
  const siblings=[...content.querySelectorAll('.hc-beat')],at=siblings.indexOf(el);
@@ -334,7 +335,7 @@ function beginChordTyping(el,first){
  input.addEventListener('blur',()=>close(true));input.focus();input.setSelectionRange(first.length,first.length);preview();
 }
 function bindTarget(el,t,fn){el._hcTarget=t;el.dataset.hcTarget=targetKey(t);el._hcEdit=fn;
- el.addEventListener('click',e=>{if(multiMode){toggleMeasure(el);return;}if(dragMoved||e.shiftKey||e.ctrlKey||e.metaKey){dragMoved=false;return;}chooseTarget(el);if(t.kind==='bar'){rangeKeys=new Set(targets().filter(x=>x._hcTarget.line===t.line&&x._hcTarget.measure===t.measure).map(x=>x.dataset.hcTarget));wholeMeasure=true;paintSelection();}el.focus({preventScroll:true});});
+ el.addEventListener('click',e=>{if(t.kind==='measure')el._hcLegacyBeat=e.target.closest('[data-legacy-beat]')?.dataset.legacyBeat||'0';if(multiMode){toggleMeasure(el);return;}if(dragMoved||e.shiftKey||e.ctrlKey||e.metaKey){dragMoved=false;return;}chooseTarget(el);if(t.kind==='bar'){rangeKeys=new Set(targets().filter(x=>x._hcTarget.line===t.line&&x._hcTarget.measure===t.measure).map(x=>x.dataset.hcTarget));wholeMeasure=true;paintSelection();}el.focus({preventScroll:true});});
  el.addEventListener('dblclick',e=>{e.preventDefault();if(multiMode)return;chooseTarget(el);fn();});
  el.addEventListener('keydown',e=>{if(e.target!==el)return;if(!multiMode&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&/^[a-gA-GnN.%\-]$/.test(e.key)&&['beat','measure'].includes(t.kind)){e.preventDefault();e.stopPropagation();chooseTarget(el);beginChordTyping(el,e.key);return;}if(e.key==='Enter'||e.key==='F2'){e.preventDefault();e.stopPropagation();chooseTarget(el);if(e.key==='Enter'&&t.kind==='bar'&&t.side==='right'){insertAfterCursor(t.line,t.measure,'insert');}else fn();}});
 }
@@ -451,7 +452,7 @@ async function preset(action,btn){
   const ref=window.db.collection('hymn_chord_layouts').doc(id);
   if(action==='preset-save'){
    if(!parse(original).rows.some(r=>r.type==='bars'))throw Error('歌譜沒有小節');
-   if(original.length>50000)throw Error('歌譜太長');
+   if(payload.source.length>50000)throw Error('歌譜太長');
    await ref.set({...payload,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.email});
    if(active&&allowed()&&source.value===original){source.value=payload.source;defaultState={source:payload.source,fontPt:payload.fontPt,spacing:payload.spacing,shift:0};render();}
    status.textContent='已存為雲端和弦譜預設（A4）';
