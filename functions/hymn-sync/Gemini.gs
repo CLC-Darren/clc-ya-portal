@@ -3,9 +3,10 @@
 const HG_API='https://generativelanguage.googleapis.com/v1beta';
 const HG_FREE=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const HG_REV='v2.2';
+function hgDailyLimit(value){if(value==null||String(value).trim()==='')return 12;const n=Number(value);hsAssert(Number.isInteger(n)&&n>=1&&n<=50,'HYMN_GEMINI_DAILY_SONGS must be 1–50');return n;}
 function hgConfig(){
  const p=PropertiesService.getScriptProperties(),key=(p.getProperty('GEMINI_API_KEY')||'').trim();
- return {enabled:p.getProperty('HYMN_GEMINI_ENABLED')==='true',authorized:p.getProperty('HYMN_FREE_TIER_AUTHORIZED')==='true',key};
+ return {enabled:p.getProperty('HYMN_GEMINI_ENABLED')==='true',authorized:p.getProperty('HYMN_FREE_TIER_AUTHORIZED')==='true',key,dailyLimit:hgDailyLimit(p.getProperty('HYMN_GEMINI_DAILY_SONGS'))};
 }
 function hgChooseModel(models){const available=new Set((models||[]).filter(x=>Array.isArray(x.supportedGenerationMethods)&&x.supportedGenerationMethods.includes('generateContent')).map(x=>String(x.name).replace(/^models\//,'')));return HG_FREE.find(x=>available.has(x))||'';}
 function hgRequest(path,key,body){
@@ -91,16 +92,17 @@ function hgRun(maxAttempts){
   const {folder,actor}=hsQueue(),reports=haReportFolder(folder),it=reports.getFiles(),pending=[],allReports=[],cache=new Map(),attempted=new Set();let groups=null,model='',attempts=0;
   const props=PropertiesService.getScriptProperties(),day=Utilities.formatDate(new Date(),HA_TZ,'yyyy-MM-dd'),budgetKey='HYMN_GEMINI_ATTEMPTS_'+day;
   let daily=Number(props.getProperty(budgetKey)||0);
+  if(Date.now()<Number(props.getProperty('HYMN_GEMINI_COOLDOWN_UNTIL')||0)){console.log('Gemini quota cooldown; pending songs retained');return;}
   for(const k of Object.keys(props.getProperties()))if(k.startsWith('HYMN_GEMINI_ATTEMPTS_')&&k!==budgetKey)props.deleteProperty(k);
   while(it.hasNext()){const f=it.next();if(!/^event-[A-Za-z0-9_-]+\.json$/.test(f.getName()))continue;const report=JSON.parse(f.getBlob().getDataAsString('UTF-8'));allReports.push(report);if(hgPending(report).length)pending.push({f,report});}
   const previous=hgPreviousAttempts(allReports);
   pending.sort((a,b)=>{const today=haToday(),distance=x=>Math.abs(x.report.event.stamp-today);return distance(a)-distance(b)||b.report.event.stamp-a.report.event.stamp;});
   outer:for(const {f,report} of pending){
-   if(Date.now()>deadline||daily>=3||attempts>=maxAttempts)break;
+   if(Date.now()>deadline||daily>=cfg.dailyLimit||attempts>=maxAttempts)break;
    // Do not use a stale document revision; normal scanner must reparse it first.
    try{if(DriveApp.getFileById(report.fileId).getLastUpdated().getTime()!==report.modified)continue;}catch(e){continue;}
    for(const s of hgPending(report)){
-    if(Date.now()>deadline||daily>=3||attempts>=maxAttempts)break outer;
+    if(Date.now()>deadline||daily>=cfg.dailyLimit||attempts>=maxAttempts)break outer;
     if(attempted.has(s.id))continue;attempted.add(s.id);
     try{
      const prior=hsRead('hymn_songs/'+s.id),chart=hsRead('hymn_chord_layouts/'+s.id);
@@ -119,11 +121,11 @@ function hgRun(maxAttempts){
      if(DriveApp.getFileById(report.fileId).getLastUpdated().getTime()!==report.modified)throw Error('Worship source changed; rescan required');
      const item=hsValidateJob({kind:'hymn-sync-v1',songs:[{title,source,bpm:s.bpm,originalFolderUrl:url}]})[0];
      const outcome=hsSyncOne(item,actor);s.pendingChart=outcome.pendingChart;s.aiStatus=outcome.newChart?'imported':'existing-chart';s.aiModel=model;s.aiError='';
-    }catch(e){const err=String(e.message||e).slice(0,160);s.aiStatus=hgRetryable(err)||/HTTP (401|403|404)|No approved/.test(err)?'retry':'review-required';s.aiError=err;f.setContent(JSON.stringify(report,null,2));if(/Gemini HTTP (401|403|404|429)|No approved/.test(err))break outer;continue;}
+    }catch(e){const err=String(e.message||e).slice(0,160);s.aiStatus=hgRetryable(err)||/HTTP (401|403|404)|No approved/.test(err)?'retry':'review-required';s.aiError=err;f.setContent(JSON.stringify(report,null,2));if(/Gemini HTTP (429|503)/.test(err))props.setProperty('HYMN_GEMINI_COOLDOWN_UNTIL',String(Date.now()+4*3600000));if(/Gemini HTTP (401|403|404|429|503)|No approved/.test(err))break outer;continue;}
     f.setContent(JSON.stringify(report,null,2));
    }
   }
   console.log(JSON.stringify({ok:true,attempts,daily,pendingDocuments:pending.length}));
  }finally{lock.releaseLock();}
 }
-if(typeof module!=='undefined'&&module.exports)Object.assign(module.exports,{hgChooseModel,hgSelectScore,hgCanonicalChart,hgValidateAnswer,hgPending,hgRetryable,hgPreviousAttempts,hgAttemptKey});
+if(typeof module!=='undefined'&&module.exports)Object.assign(module.exports,{hgChooseModel,hgSelectScore,hgCanonicalChart,hgValidateAnswer,hgPending,hgRetryable,hgPreviousAttempts,hgAttemptKey,hgDailyLimit});
