@@ -39,3 +39,27 @@ Firestore 更新以單首原子 commit 與 updateTime/exists 前置條件保護�
 ## 測試
 node --test functions/hymn-sync/sync.test.cjs
 GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script、Gemini 額度和雲端寫入仍以步驟 5–7 驗收為準。
+
+
+## 2026-12-05 凌晨交接｜正式環境驗收暫停點（必讀）
+### 架構及不變原則
+- Workspace 帳號 darren.lin@twclc.org 擁有及執行獨立 Apps Script「CLC Hymn AutoSync」，讀取敬拜來源、私人佇列與排程；原 Firebase 管理私人 Google 帳號負責 IAM 管理，兩者不必相同。Gemini key 可來自另一專案，須確認 Free tier、無付費備援及原譜資料處理授權。
+- Apps Script：Code.gs 核心 Firestore REST/OAuth、AutoSync.gs 原生 Drive/Docs 掃描、Gemini.gs 缺譜才轉錄、appsscript.json Asia/Taipei 與 scopes。無 Web App 部署；不重寫、不放寬 Firebase Rules。
+- Gemini 每兩小時檢查，最多兩首/批，預設十二首/日是上限不是固定消耗；無待處理缺譜不呼叫 Gemini；已有譜、無合適原譜或同版本待人工複核跳過。有舊待處理缺譜亦可執行，不必當天有新歌詞。每首最多兩次生成，另有模型查詢；不送歌詞。
+- 第二階段沿用 event reports、Song ID 和現有內容庫，做各分堂每週歌單及合併下載；未開始。
+### 已完成及實際證據
+- [x] GitHub v2.3 tests #20（run 47377381696）及更換佇列 Code.gs/README 後兩輪 Actions success；不是正式入庫驗收。
+- [x] 四個檔案已放進 Workspace Apps Script；使用者回報三項 Gemini Script Properties 已設定，實際 API/免費帳單狀態仍待驗證，不記錄 key。
+- [x] 原佇列誤建在私人 Google 帳號，Workspace 讀取失敗。新 Workspace 私人佇列為上文連結；已更新 main Code.gs、兩份 README，使用者亦已修改 Apps Script HS_FOLDER。
+- [x] diagnoseHymnDrive 實機結果：執行帳號與擁有者相同、Folder ID 正確、資料夾讀取成功、PRIVATE、Editors 0。先前 Drive 錯誤已排除。
+- [x] checkHymnAutoSync 現在通過 hsQueue，停在 Code.gs:83 Firestore REST GET hymn_meta/index；diagnoseHymnFirestore 實機回傳 HTTP 403、PERMISSION_DENIED、Missing or insufficient permissions。IAM 不足為主要假設，尚未確認實際角色，勿稱根因已完全證實。
+- [x] Workspace 進 Google Cloud Console 被 2SV 政策阻擋（畫面稱組織管理者尚未開放）；改由原 Firebase 管理私人帳號登入 Console，已成功進入 clc-ya-portal 專案並打開 Grant access 的 Select a role 選單。尚未收到 Save 成功證據。
+### 下次接續順序（不重做前面）
+1. 現在停在 Google Cloud IAM 選角色畫面：https://console.cloud.google.com/iam-admin/iam?project=clc-ya-portal 。以私人管理帳號先確認 Workspace principal 現有權限；若不足且接受該角色的資料庫級權限，選 Cloud Datastore User (roles/datastore.user)，principal darren.lin@twclc.org，無需 Owner/Editor，按 Save。該角色可讀寫整個資料庫並不限歌譜；若不接受需另議更窄的後端架構。不得用放寬前端 Rules 替代 IAM。
+2. 回 Workspace Apps Script 執行 checkHymnAutoSync（AutoSync.gs）；核對 Execution log 的 index 讀取及來源掃描結果。若仍 403，不重複授權，使用 diagnoseHymnFirestore 並檢查 IAM 生效、有效角色/政策、OAuth scope/API。兩次同問題不成功即停損。兩個 diagnose 函式為本機暫加唯讀工具，未提交 repo，不需重貼。
+3. 執行 checkHymnGemini（Gemini.gs），只查模型，不送譜；核對可用模型及免費方案。
+4. 手動 testHymnAutoSyncOne、testHymnGeminiOne，檢查私人 report、Firestore 回讀、網站歌詞與和弦譜；沒有真正缺譜成功匯入不可視為完成。確認訪客公開讀取亦正常。
+5. 全部驗收後才 installHymnAutoSync 一次；查四個觸發器。未啟用正式排程，沒有已確認的真實歌曲寫入。
+6. 再進第二階段。
+### Problem Solving / Tool-First
+依 DX04L/ideas-incubator DEV-PRINCIPLES.md 1-4/1-5/1-7：以官方原生 OAuth/IAM、唯讀診斷、最小修正優先；AI 判斷，GitHub Actions 跑回歸，使用者只做真機授權。Playwright 留給第二階段網站驗收；不把單元測試當實機成功。後續可改善錯誤摘要顯示，但不為本次授權先改核心。私人帳號的 ChatGPT Drive 連接器不一定可直接提交 Workspace 私人佇列，手動指定歌曲工作流待另驗，勿共享或放寬佇列安全。
