@@ -25,7 +25,7 @@
 - 跨分堂同歌使用同一 Song ID，已存在譜不再送 AI；同一原譜版本需人工確認的項目不再反覆消耗 API，暫時性錯誤次日重試。來源變更時重新比對。不將歌詞送給 Gemini。
 
 ## 來源、結果及第二階段資料
-- 私人佇列：https://drive.google.com/drive/folders/1DcDr4wbWAUotAyu0ql5EJEbwba3UFkrF
+- 私人佇列：https://drive.google.com/drive/folders/1phHzFY6jUKA3e3CPmkNq6dCOpusQIKBL
 - 自動建立 AutoSync v2 reports，每個來源 File ID 一份最新 event-*.json，含分堂、日期、原順序 setlist（包括尚待確認歌曲）、Song ID、Key/BPM、走法、來源、轉錄狀態與原因。歌單修改不重複計數。報告保留在私人 Drive；不把歌詞或原譜送入公開 GitHub。第二階段將建立適當權限的週歌單查詢介面和合併下載，目前尚未上線。
 - 既有六份真實敬拜文件測試：21 個歌曲出現項目，20 個安全解析、一個待確認。未使用正式 API 或寫入資料庫。
 
