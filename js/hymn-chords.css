@@ -129,3 +129,5 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-chord-keyrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
 .hc-chord-keyrow button{min-width:0;padding:9px 2px;font-size:13px;white-space:nowrap}
 @media(max-width:480px){.hc-dialog{padding:12px}.hc-chord-keyrow{gap:2px}.hc-chord-keyrow button{font-size:11px;padding:8px 0}}
+
+.hc-chord-field.hc-active-chord-field{border-color:#007e8a;outline:1px solid #007e8a;outline-offset:0}
