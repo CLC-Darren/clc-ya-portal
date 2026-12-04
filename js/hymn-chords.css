@@ -49,3 +49,27 @@ body.hc-active #workTabs{flex-wrap:wrap}
 .hc-cell-repeat-start{border-left:0;padding-left:1em}
 .hc-row-ending{padding-top:.8em}
 .hc-ending{position:absolute;left:0;right:0;top:-1em;border-top:1px solid #444;border-left:1px solid #444;font-size:.7em;font-weight:500;line-height:1;padding-left:.25em}
+
+/* WYSIWYG P1/P2: global font sets bar height, spacing sets only inter-row gap. */
+.hc-page{line-height:1.25}
+.hc-row{margin:0 0 calc(var(--hc-font,16pt) * var(--hc-spacing,1.25) * .48);padding:0;align-items:stretch}
+.hc-cell{height:calc(var(--hc-font,16pt) * 2.4);padding:0 .35em;overflow:visible;display:flex;align-items:center}
+.hc-cell-repeat-start{padding-left:1em}
+.hc-measure-content{width:100%;min-width:0;display:flex;align-items:center;min-height:1.4em;overflow:hidden}
+.hc-measure-label{display:block;white-space:nowrap;line-height:1.2;font-size:inherit;flex:none}
+.hc-repeat{height:calc(var(--hc-font,16pt) * 2.4);min-height:0}
+.hc-row-ending{padding-top:.85em}
+.hc-ending{top:-.85em}
+.hc-key,.hc-section{margin:.5em 0 .2em}
+.hc-preview-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.hc-edit-action,#hc-edit-tools button,#hc-edit-tools select{font-size:12px;line-height:1.4;border:1px solid #8190a366;border-radius:7px;padding:5px 9px;background:transparent;color:inherit}
+#hc-edit-tools{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+#hc-edit-tools[hidden]{display:none!important}
+.hc-editing .hc-measure-content,.hc-editing .hc-section{cursor:text;min-height:1.5em}
+.hc-editing .hc-measure-content:hover,.hc-editing .hc-section:hover{background:#007e8a0d}
+.hc-editing .hc-measure-content:focus-visible,.hc-editing .hc-section:focus-visible{outline:1px solid #007e8a;outline-offset:2px}
+.hc-editing .hc-selected{outline:1px solid #007e8a;outline-offset:-1px;background:#007e8a0d}
+.hc-inline-input{box-sizing:border-box;display:block;width:100%;min-width:0;border:1px solid #007e8a;border-radius:2px;background:white;color:#161616;font:inherit;line-height:1.2;padding:2px 3px}
+.hc-edit-meta{display:flex;gap:6px;margin:0 0 .4em;color:#007e8a}
+.hc-edit-meta .hc-edit-action{font-size:10px}
+@media print{.hc-edit-meta,#hc-edit-tools,#hc-edit-toggle{display:none!important}.hc-editing .hc-measure-content,.hc-editing .hc-section{background:transparent!important;outline:none!important}}
