@@ -1,5 +1,12 @@
 # Hymn AutoSync v2｜教會敬拜文件自動同步
 
+## 第一階段完整驗收門檻（更新 2026-12-05）
+暫停使用者安裝，直到掃描、Gemini 轉錄、匯入及正式驗收步驟統一。Gemini.gs 已提交，包含免費模型候選動態比對、原譜檔案及 Key 選擇、獨立雙讀、ChordPro 結構驗證與每日最多三首、每次最多兩首。API 失敗不換付費模型，疑難項目留私人報告。原譜多版本不明、只有非和弦譜格式或模糊內容暫不自動入庫。尚未用真實 API key 測試，也未完成 runHymnGemini 的排程整合；不要以舊版安裝指令宣稱全自動啟用。
+既有 QT 的 GEMINI_API_KEY 可沿用同一 Google API 專案及金鑰（確認其允許 Apps Script 呼叫，且 Google AI Studio 為 Free tier），GitHub Secret 無法直接跨至 Apps Script。最後由擁有者在私人 Apps Script 的 Script Properties 設定 GEMINI_API_KEY；HYMN_GEMINI_ENABLED=true、HYMN_FREE_TIER_AUTHORIZED=true 代表確認免費方案及有權將原譜送至 Gemini。免費方案內容可能被用於改善 Google 產品；未授權、未設定、免費額度不足或無適用模型即停止 AI。歌詞純本機解析，不傳入 Gemini，原始樂譜僅於缺譜時送必要原檔。勿將金鑰寫入 repo、前端或日誌。
+第二階段：以第一階段來源 File ID、日期、分堂、歌曲順序、Song ID、Key/BPM/走法及完成狀態建立週歌單查詢頁。使用既有歌詞及和弦譜深連結，不另外複製歌詞版本、不複製同一份歌譜；缺譜可連回有權限的原譜搜尋。週歌單讀取介面、合併歌譜下載及排名更新尚未開發。
+Firebase：和弦譜訪客讀取為獨立前端功能，需將線上 hymn_chord_layouts 的 get 條件改為 active song 可讀（其他寫入仍限 Superuser），GitHub 規則已修復但尚未發布。不要直接覆蓋整份線上規則。Apps Script 使用 Google OAuth/IAM 寫入，不需開放 Firestore 前端寫入規則。正式環境仍未驗收。
+
+
 ## v2 安裝入口（2026-12-04）
 - 同一個 Apps Script 專案（建議名稱 CLC Hymn AutoSync），不是 Cloudflare 或 Firebase Functions。將本目錄 Code.gs（v1 安全寫入與私人佇列）及 AutoSync.gs（v2 掃描與解析）分別貼入兩個指令碼檔；專案設定顯示 appsscript.json 後，使用本目錄新版 manifest。
 - 使用可讀取敬拜歌詞與樂譜資料夾、擁有私人佇列且具 Firestore 適當 IAM 權限的 Google 帳號。勿公開 Apps Script 或佇列。執行 checkHymnAutoSync，先確認唯讀測試結果；再執行 installHymnAutoSync 一次。它會取代 v1 的同名觸發器，安裝每天台北時間 06、18 時段掃描及每 15 分鐘私人匯入佇列。Google 時間觸發器不是精準整點。
