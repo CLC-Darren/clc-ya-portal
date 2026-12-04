@@ -181,13 +181,13 @@ function render(){
  const headerTempo=firstTempo&&(!firstBar||firstTempo.lineIndex<firstBar.lineIndex)?firstTempo:null;
  const header=node('div','hc-song-header'),title=node('h2','hc-title',data.title),meta=node('div','hc-song-meta');
  for(const [tag,name,val] of [['key','Key',headerKey?transpose(headerKey.value,shift):''],['tempo','BPM',headerTempo?.value||'']]){
-  if(val||editing){const e=node(editing?'button':'span','hc-meta-value',name+'：'+(val||'—'));if(editing){e.type='button';e.addEventListener('click',()=>editMeta(tag));}if(tag==='key'){const line=node('div','hc-key-inline');line.append(e);if(editing){const keys=node('span','hc-key-actions');keys.append(makeAction('＋',()=>changeShift(1)),makeAction('原 Key',()=>changeShift(0)),makeAction('−',()=>changeShift(-1)));line.append(keys);}meta.append(line);}else meta.append(e);}
+  if(val||editing){const e=metaField(name,val,v=>{if(tag==='tempo'){if(v.trim()&&(!Number.isFinite(Number(v))||Number(v)<=0))throw Error('BPM 必須為正數');return setMeta(source.value,tag,v);}return setMeta(source.value,tag,shiftText(normalizeChord(v),-shift));});if(tag==='key'){const line=node('div','hc-key-inline');line.append(e);if(editing){const keys=node('span','hc-key-actions');keys.append(makeAction('＋',()=>changeShift(1)),makeAction('原 Key',()=>changeShift(0)),makeAction('−',()=>changeShift(-1)));line.append(keys);}meta.append(line);}else meta.append(e);}
  }
  header.append(meta,title);const elements=[header];
  const ytKey=data.title+'|'+selectedSongId;if(ytKey!==lastYtTitle){lastYtTitle=ytKey;window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:{title:data.title,id:selectedSongId}}));}
  let preferSharp=false,sourceSharp=false,meter='4/4',currentKey='';
  for(const r of data.rows){
-  if(r.type==='key'){const k=transpose(r.value,shift);currentKey=k;sourceSharp=['G','D','A','E','B','F#'].includes(r.value.replace(/m$/,''));preferSharp=['G','D','A','E','B','F#'].includes(k);if(r!==headerKey){const el=node('div','hc-key hc-modulation','轉調 Key：'+(k||'—'));if(editing){el.tabIndex=0;el.addEventListener('click',()=>beginInline(el,k,v=>editTag(source.value,r.lineIndex,'key',shiftText(normalizeChord(v),-shift,sourceSharp))));el.addEventListener('keydown',e=>{if(e.target===el&&e.key==='Enter')el.click();});}elements.push(el);}}
+  if(r.type==='key'){const k=transpose(r.value,shift);currentKey=k;sourceSharp=['G','D','A','E','B','F#'].includes(r.value.replace(/m$/,''));preferSharp=['G','D','A','E','B','F#'].includes(k);if(r!==headerKey){const el=metaField('轉調 Key',k,v=>editTag(source.value,r.lineIndex,'key',shiftText(normalizeChord(v),-shift,sourceSharp)));el.classList.add('hc-key','hc-modulation');elements.push(el);}}
   else if(r.type==='time'){meter=r.value;}
   else if(r.type==='tempo'){if(r!==headerTempo&&r.value)elements.push(node('div','hc-key','BPM：'+r.value));}
   else if(r.type==='notes'){const row=node('div','hc-notes-row');for(const [i,value] of r.cells.entries()){const cell=node('div','hc-note',value);if(editing){cell.tabIndex=0;cell.setAttribute('role','button');bindTarget(cell,{line:r.lineIndex,measure:i,kind:'note'},()=>beginNote(cell,r.lineIndex,i,value));}row.append(cell);}elements.push(row);}
@@ -305,6 +305,11 @@ function changeShift(delta){if(!active||!allowed())return;finishInline();const n
 function resetDefault(){if(!active||!allowed()||!defaultState)return;finishInline();if(!confirm('回復此歌曲的預設值？'))return;remember();restoreState(defaultState);status.textContent='已回復此歌曲預設值';}
 function moveDownloads(){const d=$('hc-downloads');if(!d||!downloadMedia)return;(downloadMedia.matches?$('hc-sidebar'):panel).append(d);}
 function finishInline(){if(editSession)editSession.commit();}
+function metaField(name,value,transform){
+ const el=node('div','hc-meta-value');el.append(node('span','hc-meta-label',name+'：'));const field=node('span','hc-meta-field',value||'—');el.append(field);
+ if(editing){field.tabIndex=0;field.setAttribute('role','button');field.setAttribute('aria-label','編輯 '+name);const edit=()=>beginInline(field,value,transform);field.addEventListener('click',edit);field.addEventListener('keydown',e=>{if(e.target===field&&e.key==='Enter'){e.preventDefault();edit();}});}
+ return el;
+}
 function beginInline(el,value,transform){
  if(!editing||!active||!allowed())return;if(editSession){finishInline();return;}
  const input=node('input','hc-inline-input');input.type='text';input.value=value;input.autocomplete='off';input.spellcheck=false;el.replaceChildren(input);
@@ -505,7 +510,7 @@ async function exportChart(kind,btn){
   if(kind==='print'){
    const frame=node('iframe');frame.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.append(frame);
    const d=frame.contentDocument;d.open();d.write('<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>和弦譜</title></head><body></body></html>');d.close();
-   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=10',location.href).href;d.head.append(link);
+   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=11',location.href).href;d.head.append(link);
    const style=d.createElement('style');style.textContent='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0} .hc-page{margin:0!important;box-shadow:none!important;break-after:page}.hc-page:last-child{break-after:auto}';d.head.append(style);
    for(const p of pages)d.body.append(d.importNode(p,true));
    await Promise.race([new Promise(resolve=>{link.onload=link.onerror=resolve;}),new Promise(resolve=>setTimeout(resolve,1500))]);await d.fonts?.ready;
