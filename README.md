@@ -114,3 +114,9 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - Barline 單擊選取、雙擊編輯；每排右端小節線按 Enter 插入四小節並移動游標；紙張左側留白可選取整行。複製／刪除工具依選取範圍操作，整行複製／刪除、局部複製到剪貼簿或清除內容，不因局部 Delete 移除小節線。保留既有拍號、和弦及 A4 輸出。
 - 新增小節／備註依目前游標插入；目前新段落、轉調及其他文字區塊仍附加於歌曲末尾。八項純函式測試通過，尚未完成瀏覽器／剪貼簿／手機回歸驗收。
 - 待辦：歌譜右側版本選單（原版、聖誕、變奏、自訂名稱、新增版本），Admin 以上可另存新版本、不覆蓋原版；歌譜排版建議與審核須獨立於現有歌詞審核，待確認資料模型與權限。GitHub 內 firestore.rules 的 hymn_chord_layouts 段落出現截斷，不能以此檔直接部署，先取得正式 Firebase Rules 的完整正確版本。現階段不更動正式資料或權限。原有歌詞/PPT 不變。
+
+### 歌譜原始來源與批次轉錄入口
+- Google Drive 樂譜&和聲：[總資料夾](https://drive.google.com/drive/folders/0B9m67CgdlSpeNWg1T29vdk1TUEU?resourcekey=0-TH5W-TW9lyRBSZbubpINoA)；依歌名字數→歌曲資料夾→原始檔案搜尋，不使用全 Drive 全文搜尋作為主要方法。
+- [樂譜索引](https://docs.google.com/spreadsheets/d/17YAuLZSf5LQu-C7vqK9EFeuAwdRdy1Aqmcx-Zc16X2E/edit)；[加樂敬拜調性紀錄](https://docs.google.com/spreadsheets/d/1w9hv33D3a6pDwI5wK0NL1SzKedkLYvKTf40FrsRC_Vc/edit)。
+- 選曲優先常唱、快慢兼顧、手寫和弦譜優於五線譜，同類以最新建立版本優先；先對照 Batch-001 與信心英雄去重。第二批九首尚未完成辨識或匯入，不標記為完成。
+- [Ideas Incubator 批次與規格紀錄](https://github.com/DX04L/ideas-incubator/tree/main/clc-hymn-site)。
