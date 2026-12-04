@@ -199,8 +199,8 @@ async function firestoreLyrics(entry, env, request) {
   const hit = fsState.lyrics.get(key);
   if (hit) return hit;
   const r = await fsDoc('hymn_songs/' + entry.id, env, request);
-  if (r.status !== 200 || !r.data || r.data.active !== true || !good(r.data.lyrics)) return null;
-  const song = { id: entry.id, title: r.data.title || entry.title, lyrics: r.data.lyrics };
+  if (r.status !== 200 || !r.data || r.data.active !== true || typeof r.data.lyrics !== 'string' || (!good(r.data.lyrics) && r.data.lyrics.trim() !== '')) return null;
+  const song = { id: entry.id, title: r.data.title || entry.title, lyrics: r.data.lyrics, lyricsMissing: !r.data.lyrics.trim() };
   if (fsState.lyrics.size > 1000) fsState.lyrics.clear();
   fsState.lyrics.set(key, song);
   return song;
@@ -618,6 +618,7 @@ function prepareIndex(index) {
     category: song.c || '',
     note: String(song.m || ''),
     charCount: Number(song.lc) || 0,
+    lyricsMissing: song.fs === true && Number(song.lc) === 0,
     names: song.n.map((n, k) => {
       const exact = String(song.p?.[k] || '').split(' ').filter(Boolean);
       return { title: n, text: norm(n), exact, fuzzy: exact.map(fuzzySyllable) };
@@ -662,6 +663,7 @@ async function suggestSongs(q, env, request, sort = 'relevance') {
         category: song.category,
         note: song.note,
         charCount: song.charCount,
+        lyricsMissing: song.lyricsMissing,
         score: Math.round(best)
       });
     }
@@ -703,7 +705,7 @@ async function libraryById(id, env, request) {
   if (hit) {
     if (!hit.active) return null;
     const song = await firestoreLyrics(hit, env, request);
-    return song ? { found: true, id: hit.id, lyrics: song.lyrics, title: song.title, note: hit.note || '', source: '教會歌詞庫（後台更新版）' } : null;
+    return song ? { found: true, id: hit.id, lyrics: song.lyrics, lyricsMissing: song.lyricsMissing, title: song.title, note: hit.note || '', source: '教會歌詞庫（後台更新版）' } : null;
   }
   const db = await readCatalog(env, request);
   const song = db?.songs.find(x => x.id === id && x.active !== false && good(x.lyrics));
@@ -732,7 +734,7 @@ async function library(title, env, request) {
     .sort((a, b) => b.v - a.v);
   for (const e of mine) {
     const song = await firestoreLyrics(e, env, request);
-    if (song) return { found: true, id: e.id, title: song.title, lyrics: song.lyrics, source: '教會歌詞庫（後台更新版）' };
+    if (song) return { found: true, id: e.id, title: song.title, lyrics: song.lyrics, lyricsMissing: song.lyricsMissing, source: '教會歌詞庫（後台更新版）' };
   }
   const db = await readCatalog(env, request);
   if (!db) return null;
