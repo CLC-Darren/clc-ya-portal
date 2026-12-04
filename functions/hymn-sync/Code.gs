@@ -1,7 +1,7 @@
 // CLC Hymn Sync v1. Google Apps Script V8. No paid AI API or external write endpoint.
 // Only a private, owner-controlled Drive queue may initiate writes.
 const HS_PROJECT='clc-ya-portal';
-const HS_FOLDER='1DcDr4wbWAUotAyu0ql5EJEbwba3UFkrF';
+const HS_FOLDER='1phHzFY6jUKA3e3CPmkNq6dCOpusQIKBL';
 const HS_ROOT='projects/'+HS_PROJECT+'/databases/(default)/documents';
 const HS_API='https://firestore.googleapis.com/v1/'+HS_ROOT;
 const HS_NORM=t=>String(t||'').normalize('NFKC').toLowerCase().replace(/[祢袮妳]/g,'你').replace(/[【】《》\s]/g,'');
