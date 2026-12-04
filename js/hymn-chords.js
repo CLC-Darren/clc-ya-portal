@@ -370,9 +370,9 @@ function sync(){
  if(!tab)return;
  const ok=allowed();tab.hidden=!ok;
  if(!ok){for(const d of document.querySelectorAll('dialog.hc-dialog'))d.remove();close();deepOpened=false;if(ready){source.value='';paper.replaceChildren();uid='';defaultState=null;sliderState=null;drafts.clear();selectedSongKey='';selectedSongId='';}}
- else if(!deepOpened){const q=new URLSearchParams(location.search),title=q.get('chord');if(q.get('mode')==='chords'||(title&&title.length<=120)){deepOpened=true;open();}}
+ else if(!deepOpened){const initial=window.HymnInitialWorkspace;const q=new URLSearchParams(location.search),title=q.get('chord');if(initial?.mode==='chords'||q.get('mode')==='chords'||(title&&title.length<=120)){deepOpened=true;open(initial?.mode==='chords'?initial:null);}}
 }
-function open(){
+function open(initial=null){
  if(!allowed())return;
  if(active)return;
  if(typeof addSongMode!=='undefined'&&addSongMode)exitAddSongMode();
@@ -387,7 +387,7 @@ function open(){
   const e=$(id);if(e){oldHidden.push([e,e.classList.contains('hc-suppressed')]);e.classList.add('hc-suppressed');}
  }
  $('tabPrint').setAttribute('aria-selected','false');$('tabPpt').setAttribute('aria-selected','false');tab.setAttribute('aria-selected','true');
- document.body.classList.add('hc-active');panel.hidden=false;$('hc-sidebar').hidden=false;const v=$('ytSuggestVideo');if(v){videoHome=v.parentNode;videoNext=v.nextSibling;$('hc-video-home').append(v);}render();const q=new URLSearchParams(location.search);const requested=q.get('song')||q.get('chord');if(requested&&requested.length<=120)loadNamed(requested,q.get('songId')||'');else if(typeof currentSong!=='undefined'&&currentSong._loaded)syncCurrentSong();else loadNamed('神本為大');document.fonts?.ready?.then(()=>{if(active&&!editSession)render();});
+ document.body.classList.add('hc-active');panel.hidden=false;$('hc-sidebar').hidden=false;const v=$('ytSuggestVideo');if(v){videoHome=v.parentNode;videoNext=v.nextSibling;$('hc-video-home').append(v);}const q=new URLSearchParams(location.search);const requested=initial?.title||q.get('song')||q.get('chord');const requestedId=initial?.id||q.get('songId')||'';const u=new URL(location.href);u.searchParams.set('mode','chords');if(requested){u.searchParams.set('song',requested);if(/^[a-f0-9]{24}$/.test(requestedId))u.searchParams.set('songId',requestedId);else u.searchParams.delete('songId');}u.searchParams.delete('chord');history.replaceState(history.state,'',u.href);if(requested&&requested.length<=120)loadNamed(requested,requestedId);else if(typeof currentSong!=='undefined'&&currentSong._loaded)syncCurrentSong();else loadNamed('神本為大');document.fonts?.ready?.then(()=>{if(active&&!editSession)render();});
 }
 // Exact library match only: never attach a preset to an ambiguous version.
 async function librarySongId(title){
@@ -579,13 +579,15 @@ function init(){
  const tabs=$('workTabs');if(!tabs)return;
  tab=node('button','mode-tab rounded-lg border px-2.5 py-1.5 font-bold text-xs','🎸 和弦譜');
  tab.type='button';tab.id='tabChords';tab.hidden=true;tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');tab.setAttribute('aria-controls','hymnChordPanel');tabs.append(tab);
- tab.addEventListener('click',()=>{if(!active){window.dispatchEvent(new Event('hymn-tab-changed'));open();}});
+ tab.addEventListener('click',()=>{if(!active){window.HymnInitialWorkspace=null;window.dispatchEvent(new Event('hymn-tab-changed'));open();}});
  window.addEventListener('hymn-song-selected',syncCurrentSong);
  window.HymnChordView={isActive:()=>active,open,selection:()=>active?{title:parse(source.value).title,id:selectedSongId,selected:!!selectedSongKey}:null};
  // Capture before existing inline handlers; restore original view without altering existing functions.
- for(const id of ['tabPrint','tabPpt'])$(id).addEventListener('click',()=>{if($(id).getAttribute('aria-selected')!=='true')window.dispatchEvent(new Event('hymn-tab-changed'));close(false);},true);
+ for(const id of ['tabPrint','tabPpt'])$(id).addEventListener('click',()=>{if($(id).getAttribute('aria-selected')!=='true')window.dispatchEvent(new Event('hymn-tab-changed'));window.HymnInitialWorkspace=null;close(false);},true);
  window.addEventListener('clc-admin-changed',sync);
  window.auth?.onAuthStateChanged(sync);
+ // Shared SSO can populate role state after Firebase auth fires. Retry only during initial restoration; never bypass allowed().
+ const started=Date.now();const restoreTimer=setInterval(()=>{if(active||Date.now()-started>30000){clearInterval(restoreTimer);return;}if(allowed())sync();},250);
  sync();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
