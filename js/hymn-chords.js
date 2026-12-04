@@ -469,13 +469,13 @@ async function importBatch(file){
    if(typeof song.title!=='string'||!song.title||song.title.length>120||typeof song.source!=='string'||song.source.length>50000||parse(song.source).title!==song.title||!parse(song.source).rows.some(r=>r.type==='bars')||seen.has(chordNameKey(song.title)))throw Error('歌譜格式錯誤或歌名重複');
    seen.add(chordNameKey(song.title));
    result.textContent='比對 '+seen.size+'/'+batch.songs.length+'：'+song.title;
-   try{const matches=matchChordEntries(song.title,entries);if(matches.length>1)throw Error('同名或別名有多筆，請人工選擇');if(matches.length&&(!matches[0].on||!/^[a-f0-9]{24}$/.test(matches[0].i)))throw Error('歌曲停用或 ID 不正確');const create=!matches.length;const id=create?randomSongId():matches[0].i;if(create&&song.title.length>100)throw Error('新歌歌名超過100字');if(ids.has(id))throw Error('歌曲 ID 重複');ids.add(id);const raw=String(song.originalFolderUrl||'');const directive='{clc_original: '+raw+'}';const original=originalLink(directive);if(raw&&!original)throw Error('原譜連結格式不正確');const enriched=original&&!originalLink(song.source)?song.source+'\n'+directive:song.source;if(enriched.length>50000)throw Error('歌譜太長');candidates.push({...song,source:enriched,id,create});}catch(e){failures.push(song.title+'：'+e.message);}
+   try{const matches=matchChordEntries(song.title,entries);if(matches.length>1)throw Error('同名或別名有多筆，請人工選擇');if(matches.length&&(!matches[0].on||!/^[a-f0-9]{24}$/.test(matches[0].i)))throw Error('歌曲停用或 ID 不正確');const create=!matches.length;const id=create?randomSongId():matches[0].i;if(create&&song.title.length>100)throw Error('新歌歌名超過100字');if(ids.has(id))throw Error('歌曲 ID 重複');ids.add(id);const raw=String(song.originalFolderUrl||'');const directive='{clc_original: '+raw+'}';const original=originalLink(directive);if(raw&&!original)throw Error('原譜連結格式不正確');const enriched=original&&!originalLink(song.source)?song.source+'\n'+directive:song.source;if(enriched.length>50000)throw Error('歌譜太長');const lyrics=typeof song.lyrics==='string'&&song.lyrics.trim()?window.HymnCore.analyze(song.title,song.lyrics):null;if(lyrics?.errors.length)throw Error(lyrics.errors.join('；'));candidates.push({...song,source:enriched,id,create,lyrics:lyrics?.normalized||''});}catch(e){failures.push(song.title+'：'+e.message);}
   }
   const review=candidates.filter(x=>x.review&&x.review!=='無');
   if(!candidates.length){result.textContent=failures.join('\n');return;}
-  const newSongs=candidates.filter(x=>x.create);if(!confirm('可匯入 '+candidates.length+' 首，其中 '+newSongs.length+' 首須建立待補歌詞：'+newSongs.map(x=>x.title).join('、')+'。\n'+failures.length+' 首無法比對；'+review.length+' 首有待確認事項。既有和弦譜不覆蓋。確認匯入？')){result.textContent='已取消';return;}
+  const newSongs=candidates.filter(x=>x.create&&!x.lyrics);if(!confirm('可匯入 '+candidates.length+' 首，其中 '+newSongs.length+' 首須建立待補歌詞：'+newSongs.map(x=>x.title).join('、')+'。\n'+failures.length+' 首無法比對；'+review.length+' 首有待確認事項。既有和弦譜不覆蓋。確認匯入？')){result.textContent='已取消';return;}
   if(!active||!allowed()||window.auth.currentUser.uid!==user.uid)throw Error('登入狀態已變更');
-  const imported=[], skipped=[], created=[];
+  const imported=[], skipped=[], created=[], filled=[], lyricsKept=[];
   // One transaction per song: read before write, skip already saved charts even if another admin saves concurrently.
   for(const song of candidates){
    if(!active||!allowed()||window.auth.currentUser.uid!==user.uid){failures.push('登入狀態已變更，停止剩餘匯入');break;}
@@ -487,24 +487,38 @@ async function importBatch(file){
      if(song.create?matches.length:matches.length!==1||matches[0].i!==song.id||matches[0].on!==true)throw Error('歌名比對已變更，請重新匯入');
      const songRef=window.db.collection('hymn_songs').doc(song.id);
      const songSnap=await tx.get(songRef);const snap=await tx.get(ref);
-     if(snap.exists){if(song.create)throw Error('歌曲 ID 衝突');return false;}
+     if(snap.exists&&song.create)throw Error('歌曲 ID 衝突');const ts=()=>firebase.firestore.FieldValue.serverTimestamp();let didFill=false;let kept=false;
      if(song.create){
        if(songSnap.exists)throw Error('歌曲 ID 衝突');
-       const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
        const category=['快歌','慢歌','其他'].includes(song.category)?song.category:'其他';
-       const fields={title:song.title,aliases:[],category,note:'',lyrics:'',active:true};
+       const fields={title:song.title,aliases:[],category,note:'',lyrics:song.lyrics,active:true};
        tx.set(songRef,{...fields,origin:'custom',version:1,createdAt:ts(),createdBy:user.email,updatedAt:ts(),updatedBy:user.email});
-       tx.set(songRef.collection('revisions').doc(),{...fields,action:'create-chord-only',version:1,editedAt:ts(),editedBy:user.email});
-       const songs=[...rows,{i:song.id,t:song.title,a:[],c:category,m:'',lc:0,on:true,b:'',bt:'',v:Date.now()}];
+       tx.set(songRef.collection('revisions').doc(),{...fields,action:song.lyrics?'create-lyrics-and-chords':'create-chord-only',version:1,editedAt:ts(),editedBy:user.email});
+       const songs=[...rows,{i:song.id,t:song.title,a:[],c:category,m:'',lc:window.HymnCore.charCount(song.lyrics),on:true,b:'',bt:'',v:Date.now()}];
        tx.set(idxRef,{songs,rev:Math.max(Date.now(),Number(idx.data().rev||0)+1),count:songs.length,updatedAt:ts(),updatedBy:user.email});
-     }else if(!songSnap.exists||songSnap.data().active!==true)throw Error('歌曲資料不存在或已停用');
-     tx.set(ref,{title:song.title,source:song.source,fontPt:16,spacing:1.25,format:'A4',updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.email});return true;
+     }else{
+       if(!songSnap.exists||songSnap.data().active!==true)throw Error('歌曲資料不存在或已停用');
+       const prior=songSnap.data();
+       if(song.lyrics){
+         if(typeof prior.lyrics!=='string')throw Error('既有歌詞欄位異常');
+         if(!prior.lyrics.trim()){
+           const version=Number(prior.version||0)+1;
+           tx.update(songRef,{lyrics:song.lyrics,version,updatedAt:ts(),updatedBy:user.email});
+           tx.set(songRef.collection('revisions').doc(),{title:prior.title,aliases:prior.aliases||[],category:prior.category||'',note:prior.note||'',lyrics:song.lyrics,active:true,action:'fill-missing-lyrics',version,editedAt:ts(),editedBy:user.email});
+           const songs=rows.map(e=>e.i===song.id?{...e,lc:window.HymnCore.charCount(song.lyrics),v:Date.now()}:e);
+           tx.set(idxRef,{songs,rev:Math.max(Date.now(),Number(idx.data().rev||0)+1),count:songs.length,updatedAt:ts(),updatedBy:user.email});didFill=true;
+         }else kept=true;
+       }
+     }
+     if(song.create&&song.lyrics)didFill=true;
+     if(snap.exists)return {chart:false,filled:didFill,kept};
+     tx.set(ref,{title:song.title,source:song.source,fontPt:16,spacing:1.25,format:'A4',updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.email});return {chart:true,filled:didFill,kept};
     });
-    (saved?imported:skipped).push(song.title);if(saved&&song.create)created.push(song.title);
+    (saved.chart?imported:skipped).push(song.title);if(saved.chart&&song.create&&!song.lyrics)created.push(song.title);if(saved.filled)filled.push(song.title);if(saved.kept)lyricsKept.push(song.title);
    }catch(e){failures.push(song.title+'：'+e.message);}
    result.textContent='已匯入 '+imported.length+'；已存在 '+skipped.length+'；未成功 '+failures.length;
   }
-  result.textContent=['已匯入 '+imported.length+' 首：'+imported.join('、'),'已存在（不覆蓋）'+skipped.length+' 首：'+skipped.join('、'),'未成功 '+failures.length+' 項：'+failures.join('\n'), '新建待補歌詞 '+created.length+' 首：'+created.join('、'),'待確認：\n'+review.map(x=>x.title+'：'+x.review).join('\n')].join('\n');
+  result.textContent=['已匯入 '+imported.length+' 首：'+imported.join('、'),'已存在（不覆蓋）'+skipped.length+' 首：'+skipped.join('、'),'未成功 '+failures.length+' 項：'+failures.join('\n'), '已補入歌詞 '+filled.length+' 首：'+filled.join('、'),'既有歌詞保留 '+lyricsKept.length+' 首：'+lyricsKept.join('、'),'新建待補歌詞 '+created.length+' 首：'+created.join('、'),'待確認：\n'+review.map(x=>x.title+'：'+x.review).join('\n')].join('\n');
   const title=parse(source.value).title;const currentId=selectedSongId;if(imported.includes(title)){drafts.delete(selectedSongKey);selectedSongKey='';defaultState=null;await loadNamed(title,currentId);}
  }catch(e){result.textContent='匯入失敗：'+(e.message||e);}finally{input.disabled=false;input.value='';}
 }
