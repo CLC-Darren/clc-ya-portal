@@ -12,7 +12,7 @@ const sample = [
 ].join('\n');
 function blankChart(title='未命名歌譜'){
  const row='| . | . | . | . |';
- return ['{title: '+String(title).replace(/[{}\r\n]/g,'')+'}','{time: 4/4}','{start_of_grid: Verse}',...Array(4).fill(row),'{end_of_grid}','{start_of_grid: Chorus}',...Array(4).fill(row),'{end_of_grid}'].join('\n');
+ return ['{title: '+String(title).replace(/[{}\r\n]/g,'')+'}','{time: 4/4}','{start_of_grid: Intro}',row,'{end_of_grid}','{start_of_grid: Verse}',...Array(4).fill(row),'{end_of_grid}','{start_of_grid: Chorus}',...Array(4).fill(row),'{end_of_grid}'].join('\n');
 }
 const pitch = {C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11};
 const flat = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
@@ -524,7 +524,7 @@ async function exportChart(kind,btn){
   if(kind==='print'){
    const frame=node('iframe');frame.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.append(frame);
    const d=frame.contentDocument;d.open();d.write('<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>和弦譜</title></head><body></body></html>');d.close();
-   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=13',location.href).href;d.head.append(link);
+   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=14',location.href).href;d.head.append(link);
    const style=d.createElement('style');style.textContent='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0} .hc-page{margin:0!important;box-shadow:none!important;break-after:page}.hc-page:last-child{break-after:auto}';d.head.append(style);
    for(const p of pages)d.body.append(d.importNode(p,true));
    await Promise.race([new Promise(resolve=>{link.onload=link.onerror=resolve;}),new Promise(resolve=>setTimeout(resolve,1500))]);await d.fonts?.ready;
