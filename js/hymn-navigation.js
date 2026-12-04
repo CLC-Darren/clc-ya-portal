@@ -41,7 +41,23 @@
   document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target)&&!menu.contains(e.target))hide();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
   window.addEventListener('resize',hide);
+  // Keep the current workspace in the URL, so browser/PWA refresh restores it.
   const q=new URLSearchParams(location.search),mode=q.get('mode'),title=q.get('song')||q.get('chord')||'',id=q.get('songId')||'';
+  function activeMode(){return window.HymnChordView?.isActive()?'chords':$('tabPpt')?.getAttribute('aria-selected')==='true'?'ppt':'print';}
+  function persist(which,chosen){
+   const u=new URL(location.href);u.searchParams.set('mode',which);u.searchParams.delete('chord');u.searchParams.delete('song');u.searchParams.delete('songId');
+   if(chosen?.selected&&chosen.title){u.searchParams.set('song',chosen.title.slice(0,120));if(/^[a-f0-9]{24}$/.test(chosen.id||''))u.searchParams.set('songId',chosen.id);}
+   if(u.href!==location.href)history.replaceState(history.state,'',u.href);
+  }
+  tabs.addEventListener('click',e=>{
+   const tab=e.target.closest('[role="tab"]');const next=Object.keys(ids).find(m=>ids[m]===tab?.id);if(!next)return;
+   queueMicrotask(()=>{if(activeMode()!==next)return;const chosen=selection();if(!chosen.selected&&next==='chords'){const old=new URLSearchParams(location.search),name=old.get('song')||old.get('chord');if(name){persist(next,{selected:true,title:name,id:old.get('songId')||''});return;}}persist(next,chosen);});
+  });
+  window.addEventListener('hymn-song-selected',()=>{
+   // Do not replace an incoming chord link with the temporary paper tab before authorization.
+   if((q.get('mode')==='chords'||q.has('chord'))&&!window.HymnChordView?.isActive()&&new URLSearchParams(location.search).get('mode')!=='print'&&new URLSearchParams(location.search).get('mode')!=='ppt')return;
+   const chosen=selection();if(chosen.selected&&chosen.title)persist(activeMode(),chosen);
+  });
   if(mode==='ppt')switchLyricsTab('ppt');else if(mode==='print')switchLyricsTab('print');
   if(title&&title.length<=120){(async()=>{try{if(/^[a-f0-9]{24}$/.test(id))await loadLibrarySong({id,title},false);else{$('hymnSearchInput').value=title;await searchAndFetchLyrics();}}catch(e){showStatus('分享歌曲載入失敗：'+e.message,'rose');}})();}
  }
