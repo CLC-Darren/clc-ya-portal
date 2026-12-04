@@ -83,6 +83,11 @@ function editMeasure(source,index,measure,value,operation='edit'){
 }
 function editTag(source,index,tag,value){const v=cleanText(value);if(/[{}]/.test(v))throw Error('名稱不可包含大括號');return patchLine(source,index,'{'+tag+': '+v+'}');}
 function appendSection(source,name){const v=cleanText(name);if(!v||/[{}]/.test(v))throw Error('段落名稱不正確');return source.trimEnd()+'\n{start_of_grid: '+v+'}\n| . | . | . | . |\n{end_of_grid}';}
+function deleteMeasure(source,line,measure){
+ const r=parse(source).rows.find(x=>x.lineIndex===line&&x.type==='bars');if(!r||measure<0||measure>=r.bars.length)throw Error('小節不存在');
+ const bars=r.bars.slice();bars.splice(measure,1);if(!bars.length)return rowOperation(source,line,measure,'delete');
+ return patchLine(source,line,barLine(r,bars));
+}
 function rowOperation(source,line,measure,op){
  const lines=source.split(/\r?\n/),r=parse(source).rows.find(x=>x.lineIndex===line&&['bars','notes'].includes(x.type));
  if(!r)throw Error('請先選取小節');
@@ -106,12 +111,12 @@ function addBlock(source,name,line,measure){
  return source.trimEnd()+'\n{key: }';
 }
 function setMeta(source,tag,value){const v=cleanText(value);if(/[{}]/.test(v))throw Error('內容不可包含大括號');const lines=source.split(/\r?\n/);const firstBar=lines.findIndex(l=>/^\s*\|/.test(l));const limit=firstBar<0?lines.length:firstBar;const index=lines.findIndex((l,i)=>i<limit&&new RegExp('^\\s*\\{'+tag+'(?:\\s*:|\\s*\\})').test(l));if(index>=0){if(v)lines[index]='{'+tag+': '+v+'}';else lines.splice(index,1);}else if(v){const title=lines.findIndex(l=>/^\s*\{(?:title|t):/.test(l));lines.splice(title+1,0,'{'+tag+': '+v+'}');}return lines.join('\n');}
-if(typeof module!=='undefined' && module.exports){module.exports={sample,blankChart,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText,rowOperation,notesLine,setNote,addBlock};return;}
+if(typeof module!=='undefined' && module.exports){module.exports={sample,blankChart,parse,transpose,editMeasure,editTag,appendSection,setMeta,measureData,beatData,setBoundary,setBeat,changeMeasure,chordWarning,normalizeChord,chordParts,shiftText,rowOperation,notesLine,setNote,addBlock,deleteMeasure};return;}
 const $=id=>document.getElementById(id);
 const allowed=()=>window.isSuperuser===true && !!window.auth?.currentUser && window.clcSiteRoleState==='superuser';
 let fontPt=16, spacing=1.25, lastYtTitle='', deepOpened=false, videoHome=null, videoNext=null, observer=null;
 let selectedSongKey='',selectedSongId='',loadGeneration=0,loadingSong=false;const drafts=new Map();
-let wholeRow=false,rangeAnchor=null,rangeKeys=new Set(),cursorKey='',dragging=false,dragMoved=false,clip=null;
+let checkMode=false,wholeMeasure=false,wholeRow=false,rangeAnchor=null,rangeKeys=new Set(),cursorKey='',dragging=false,dragMoved=false,clip=null;
 let editing=false, selected=null, editSession=null, undoStack=[],redoStack=[],defaultState=null,sliderState=null,downloadMedia=null;
 let active=false, ready=false, shift=0, lastMode='print', uid='', panel, tab, source, paper, status, oldHidden=[];
 const key=()=> 'hymn-chords-mvp-01:'+uid;
@@ -177,7 +182,7 @@ function openLegacyEditor(line,measure,meter,text,key,sourceSharp=false){
 function render(){
  if(!active||!allowed())return;
  const data=parse(source.value);paper.replaceChildren();
- paper.classList.toggle('hc-editing',editing);
+ paper.classList.toggle('hc-editing',editing);paper.classList.toggle('hc-check-mode',editing&&checkMode);
  paper.style.setProperty('--hc-font',fontPt+'pt');paper.style.setProperty('--hc-spacing',spacing);
  const firstKey=data.rows.find(r=>r.type==='key'),firstTempo=data.rows.find(r=>r.type==='tempo');
  const firstBar=data.rows.find(r=>r.type==='bars');
@@ -261,9 +266,9 @@ function makeAction(label,fn){const b=node('button','hc-edit-action',label);b.ty
 function targetKey(t){return [t.line,t.measure,t.kind,t.side||'',t.beat??''].join(':');}
 function targets(){return [...paper.querySelectorAll('[data-hc-target]')];}
 function paintSelection(){if(!paper)return;for(const el of targets()){el.classList.toggle('hc-range-selected',rangeKeys.has(el.dataset.hcTarget));el.classList.toggle('hc-caret',el.dataset.hcTarget===cursorKey);}}
-function resetSelection(){wholeRow=false;rangeAnchor=null;rangeKeys.clear();cursorKey='';selected=null;}
+function resetSelection(){wholeMeasure=false;wholeRow=false;rangeAnchor=null;rangeKeys.clear();cursorKey='';selected=null;}
 function chooseTarget(el,extend=false,toggle=false){
- const t=el._hcTarget,k=el.dataset.hcTarget;if(!t)return;wholeRow=false;
+ const t=el._hcTarget,k=el.dataset.hcTarget;if(!t)return;wholeMeasure=false;wholeRow=false;
  if(extend&&rangeAnchor){const all=targets(),a=all.findIndex(x=>x.dataset.hcTarget===rangeAnchor),b=all.indexOf(el);if(a>=0&&b>=0)rangeKeys=new Set(all.slice(Math.min(a,b),Math.max(a,b)+1).map(x=>x.dataset.hcTarget));}
  else if(toggle){if(rangeKeys.has(k))rangeKeys.delete(k);else rangeKeys.add(k);rangeAnchor=k;}
  else{rangeKeys=new Set([k]);rangeAnchor=k;}
@@ -279,7 +284,7 @@ function rowHandle(row,line,measure){
  if(!editing)return;const h=node('button','hc-row-handle');h.type='button';h.title='選取整行';h.setAttribute('aria-label','選取整行');h.addEventListener('click',()=>{const els=[...row.querySelectorAll('[data-hc-target]')];if(!els.length)return;rangeKeys=new Set(els.map(e=>e.dataset.hcTarget));cursorKey=els[0].dataset.hcTarget;rangeAnchor=cursorKey;selected={line,measure};wholeRow=true;paintSelection();els[0].focus({preventScroll:true});});row.append(h);
 }
 function bindTarget(el,t,fn){el._hcTarget=t;el.dataset.hcTarget=targetKey(t);el._hcEdit=fn;
- el.addEventListener('click',e=>{if(dragMoved||e.shiftKey||e.ctrlKey||e.metaKey){dragMoved=false;return;}chooseTarget(el);el.focus({preventScroll:true});});
+ el.addEventListener('click',e=>{if(dragMoved||e.shiftKey||e.ctrlKey||e.metaKey){dragMoved=false;return;}chooseTarget(el);if(t.kind==='bar'){rangeKeys=new Set(targets().filter(x=>x._hcTarget.line===t.line&&x._hcTarget.measure===t.measure).map(x=>x.dataset.hcTarget));wholeMeasure=true;paintSelection();}el.focus({preventScroll:true});});
  el.addEventListener('dblclick',e=>{e.preventDefault();chooseTarget(el);fn();});
  el.addEventListener('keydown',e=>{if(e.target!==el)return;if(e.key==='Enter'||e.key==='F2'){e.preventDefault();e.stopPropagation();chooseTarget(el);if(e.key==='Enter'&&t.kind==='bar'&&t.side==='right'){insertAfterCursor(t.line,t.measure,'insert');}else fn();}});
 }
@@ -305,7 +310,7 @@ function writeTarget(src,t,v,clear=false){
  return changeMeasure(src,t.line,t.measure,d=>{d.text=raw;return d;});
 }
 function chosenTargets(){return targets().filter(e=>rangeKeys.has(e.dataset.hcTarget)).map(e=>e._hcTarget);}
-function clearChosen(){if(wholeRow&&selected){const next=rowOperation(source.value,selected.line,selected.measure,'delete');resetSelection();applySource(next);return;}let next=source.value;for(const t of chosenTargets())next=writeTarget(next,t,{kind:t.kind,text:'.'},true);applySource(next);}
+function clearChosen(){if(wholeMeasure&&selected){const next=deleteMeasure(source.value,selected.line,selected.measure);resetSelection();applySource(next);return;}if(wholeRow&&selected){const next=rowOperation(source.value,selected.line,selected.measure,'delete');resetSelection();applySource(next);return;}let next=source.value;for(const t of chosenTargets())next=writeTarget(next,t,{kind:t.kind,text:'.'},true);applySource(next);}
 function copyChosen(e){const ts=chosenTargets();if(!ts.length)return;const values=ts.map(readTarget).filter(Boolean);clip=values;e.clipboardData.setData('application/x-clc-chords',JSON.stringify(values));e.clipboardData.setData('text/plain',values.map(v=>v.kind==='bar'?'|':v.text==='.'?'':v.text).join('\t'));e.preventDefault();}
 function pasteChosen(e){const all=targets(),start=all.findIndex(x=>x.dataset.hcTarget===cursorKey);if(start<0)return;let values;try{values=JSON.parse(e.clipboardData.getData('application/x-clc-chords'));}catch(_){values=null;}if(!Array.isArray(values)){const txt=e.clipboardData.getData('text/plain');if(!txt)return;const previous=clip?.map(v=>v.kind==='bar'?'|':v.text==='.'?'':v.text).join('\t');values=previous===txt?clip:txt.split(/\t|\r?\n/).map(text=>({kind:'beat',text}));}if(values.length>500)return;e.preventDefault();let next=source.value;try{let pos=start;for(const v of values){while(pos<all.length&&((all[pos]._hcTarget.kind==='bar')!==(v.kind==='bar')||(all[pos]._hcTarget.kind==='note')!==(v.kind==='note')))pos++;if(pos>=all.length)throw Error('貼上位置不足，請先新增小節');next=writeTarget(next,all[pos++]._hcTarget,v);}applySource(next);}catch(err){status.textContent=err.message;}}
 function snapshot(){return {source:source.value,fontPt,spacing,shift};}
@@ -361,7 +366,7 @@ function open(){
  if(typeof addSongMode!=='undefined'&&addSongMode)exitAddSongMode();
  if(!ready)build();
  const nextUid=window.auth.currentUser.uid;
- if(uid!==nextUid){uid=nextUid;try{source.value=localStorage.getItem(key())||blankChart();}catch{source.value=blankChart();}shift=0;fontPt=16;spacing=1.25;defaultState=snapshot();}
+ if(uid!==nextUid){uid=nextUid;source.value=blankChart();shift=0;fontPt=16;spacing=1.25;defaultState=snapshot();}
  lastMode=$('tabPpt').getAttribute('aria-selected')==='true'?'ppt':'print';
  if(typeof isPaperEditorActive==='function'&&isPaperEditorActive())document.activeElement.blur();
  active=true;editing=true;
@@ -370,7 +375,7 @@ function open(){
   const e=$(id);if(e){oldHidden.push([e,e.classList.contains('hc-suppressed')]);e.classList.add('hc-suppressed');}
  }
  $('tabPrint').setAttribute('aria-selected','false');$('tabPpt').setAttribute('aria-selected','false');tab.setAttribute('aria-selected','true');
- document.body.classList.add('hc-active');panel.hidden=false;$('hc-sidebar').hidden=false;const v=$('ytSuggestVideo');if(v){videoHome=v.parentNode;videoNext=v.nextSibling;$('hc-video-home').append(v);}render();syncCurrentSong();document.fonts?.ready?.then(()=>{if(active&&!editSession)render();});
+ document.body.classList.add('hc-active');panel.hidden=false;$('hc-sidebar').hidden=false;const v=$('ytSuggestVideo');if(v){videoHome=v.parentNode;videoNext=v.nextSibling;$('hc-video-home').append(v);}render();const q=new URLSearchParams(location.search);if(q.has('song')||q.has('chord')|| (typeof currentSong!=='undefined'&&currentSong._loaded))syncCurrentSong();document.fonts?.ready?.then(()=>{if(active&&!editSession)render();});
 }
 // Exact library match only: never attach a preset to an ambiguous version.
 async function librarySongId(title){
@@ -473,7 +478,7 @@ async function importBatch(file){
 }
 function build(){
  panel=node('section','hc-panel');panel.id='hymnChordPanel';panel.hidden=true;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','tabChords');
- panel.innerHTML='<div class="hc-preview-head no-print"><div id="hc-edit-tools"><div class="hc-history"><button type="button" data-edit="undo" title="復原（Ctrl+Z）" aria-label="復原" disabled>↶</button><button type="button" data-edit="redo" title="重做（Ctrl+Shift+Z 或 Ctrl+Y）" aria-label="重做" disabled>↷</button><button type="button" data-edit="restore">⟲ 回復預設值</button></div><div class="hc-structure-tools"><select id="hc-add-menu" aria-label="新增"><option value="">＋ 新增</option><option value="insert">四小節</option><option value="notes">備註</option><option>Intro</option><option>Verse</option><option>Chorus</option><option>Bridge</option><option>Ending</option><option>轉調</option><option value="other">其他</option></select><button type="button" data-edit="duplicate">複製</button><button type="button" data-edit="delete">刪除</button></div><strong id="hc-pages" hidden>A4 直向</strong></div></div><div class="hc-viewport"><article id="hc-paper" class="hc-paper"></article></div>';
+ panel.innerHTML='<div class="hc-preview-head no-print"><div id="hc-edit-tools"><div class="hc-history"><button type="button" data-edit="undo" title="復原（Ctrl+Z）" aria-label="復原" disabled>↶</button><button type="button" data-edit="redo" title="重做（Ctrl+Shift+Z 或 Ctrl+Y）" aria-label="重做" disabled>↷</button><button type="button" data-edit="restore">⟲ 回復預設值</button></div><div class="hc-structure-tools"><select id="hc-add-menu" aria-label="新增"><option value="">＋ 新增</option><option value="insert">四小節</option><option value="notes">備註</option><option>Intro</option><option>Verse</option><option>Chorus</option><option>Bridge</option><option>Ending</option><option>Pray</option><option>轉調</option><option value="other">其他</option></select><button type="button" data-edit="duplicate">複製</button><button type="button" data-edit="delete">刪除</button></div><label class="hc-check-toggle"><input type="checkbox" id="hc-check-mode"> 檢查模式</label><strong id="hc-pages" hidden>A4 直向</strong></div></div><div class="hc-viewport"><article id="hc-paper" class="hc-paper"></article></div>';
  document.querySelector('main.hymn-main').append(panel);
  const side=node('div','hc-sidebar no-print');side.id='hc-sidebar';side.hidden=true;
  side.innerHTML='<div class="hc-controls"><div class="hc-adjust"><label for="hc-font">和弦字級 <span id="hc-font-label">16 pt</span></label><input id="hc-font" type="range" min="10" max="36" value="16" class="hymn-thumb-only w-full accent-[#007E8A]"><label for="hc-spacing">行距 <span id="hc-spacing-label">1.25 倍</span></label><input id="hc-spacing" type="range" min="1" max="2.5" step="0.05" value="1.25" class="hymn-thumb-only w-full accent-[#007E8A]"></div><div class="rounded-xl border border-sky-500/40 p-2 space-y-1"><button data-act="preset-save" type="button" class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">🔒 存為預設排版（A4）</button><p>只有教會歌詞庫中可唯一比對的歌曲可以存預設。</p></div><details hidden><summary>管理者｜批次匯入</summary><p>選擇批次 JSON；同名或已存在的歌譜不覆蓋。</p><input type="file" id="hc-import-file" accept=".json,application/json" class="w-full text-xs"><pre id="hc-import-result" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:12px" role="status"></pre></details><details hidden><summary>編輯 ChordPro</summary><textarea id="hc-source" rows="16" aria-label="ChordPro 原始碼" spellcheck="false"></textarea><div class="hc-buttons"><button data-act="save">儲存本機</button><button data-act="reset">還原範本</button><button data-act="copy">複製原始碼</button></div></details><p id="hc-status" role="status"></p></div><div id="hc-video-home"></div><div id="hc-downloads" class="hc-controls space-y-2"><button data-act="print" class="w-full py-3 rounded-2xl bg-[#007E8A] text-white font-extrabold text-sm">🖨️ 一鍵列印 (可選另存 PDF)</button><button data-act="jpg" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">🖼️ 下載 JPG（A4 直向）</button><button data-act="pdf" class="w-full py-2.5 rounded-2xl border border-teal-500/50 bg-teal-500/10 text-[#007E8A] dark:text-teal-300 font-bold text-xs">📥 直接下載 PDF</button></div>';
@@ -487,6 +492,7 @@ function build(){
  source.addEventListener('input',()=>{resetSelection();undoStack=[];redoStack=[];render();});
  
  $('hc-edit-tools').addEventListener('click',e=>{const op=e.target.closest('button[data-edit]')?.dataset.edit;if(!op||!editing||!allowed())return;finishInline();try{if(op==='undo'||op==='redo'){historyStep(op==='redo');return;}if(op==='restore'){resetDefault();return;}if(!wholeRow){if(op==='delete'){clearChosen();return;}if(op==='duplicate'){const values=chosenTargets().map(readTarget).filter(Boolean);if(!values.length)throw Error('請先選取內容');const focus=targets().find(el=>el.dataset.hcTarget===cursorKey);focus?.focus({preventScroll:true});if(document.execCommand?.('copy')){status.textContent='已複製，請選取貼上位置';return;}const txt=values.map(v=>v.kind==='bar'?'|':v.text==='.'?'':v.text).join('\t');clip=values;navigator.clipboard.writeText(txt).then(()=>{status.textContent='已複製，請選取貼上位置';}).catch(()=>{status.textContent='無法存取剪貼簿，請使用 Ctrl+C';});return;}}if(!selected){status.textContent='請先點擊要操作的小節';return;}if(op==='delete'&&!confirm('刪除目前整行？'))return;const next=rowOperation(source.value,selected.line,selected.measure,op);resetSelection();applySource(next);}catch(err){status.textContent=err.message;}});
+ $('hc-check-mode').addEventListener('change',e=>{checkMode=e.target.checked;paper.classList.toggle('hc-check-mode',checkMode);});
  $('hc-add-menu').addEventListener('change',e=>{const op=e.target.value;e.target.value='';if(!op||!active||!allowed())return;finishInline();try{let next;if(op==='insert'||op==='notes'){if(selected){insertAfterCursor(selected.line,selected.measure,op);return;}else if(op==='insert')next=appendSection(source.value,'Verse');else throw Error('請先選取一行');}else if(op==='other'){next=source.value.trimEnd()+'\n{comment: }';}else next=addBlock(source.value,op);resetSelection();applySource(next);}catch(err){status.textContent=err.message;}});
  panel.addEventListener('pointerdown',e=>{if(editSession&&e.target.closest('.hc-measure-content,.hc-section,#hc-edit-tools,.hc-key-inline,.hc-song-meta,.hc-boundary')&&!e.target.matches('input,select,option'))e.preventDefault();});
  paper.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-hc-target]');if(!el||e.target.matches('input,textarea'))return;dragging=e.pointerType==='mouse'&&e.button===0;dragMoved=false;chooseTarget(el,e.shiftKey,e.ctrlKey||e.metaKey);});
@@ -524,7 +530,7 @@ async function exportChart(kind,btn){
   if(kind==='print'){
    const frame=node('iframe');frame.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.append(frame);
    const d=frame.contentDocument;d.open();d.write('<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>和弦譜</title></head><body></body></html>');d.close();
-   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=14',location.href).href;d.head.append(link);
+   const link=d.createElement('link');link.rel='stylesheet';link.href=new URL('js/hymn-chords.css?v=15',location.href).href;d.head.append(link);
    const style=d.createElement('style');style.textContent='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0} .hc-page{margin:0!important;box-shadow:none!important;break-after:page}.hc-page:last-child{break-after:auto}';d.head.append(style);
    for(const p of pages)d.body.append(d.importNode(p,true));
    await Promise.race([new Promise(resolve=>{link.onload=link.onerror=resolve;}),new Promise(resolve=>setTimeout(resolve,1500))]);await d.fonts?.ready;
