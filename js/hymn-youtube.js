@@ -26,11 +26,12 @@
   const findDefaultId = title => title in ids ? Promise.resolve(ids[title])
     : fetch('api/hymn-suggest?q=' + encodeURIComponent(title)).then(r => r.ok ? r.json() : {}).catch(() => ({}))
       .then(j => (ids[title] = ((j.items || []).find(it => String(it.title || '').replace(/[【】\s]/g, '') === title) || {}).id || ''));
-  let chordTitle = '', generation = 0;
+  let chordTitle = '', chordId = '', generation = 0;
   const sync = () => {
     const run = ++generation;
     if (chordTitle) {
       const title = chordTitle;
+      if(chordId) return ys.setSong({id:chordId,title});
       return findDefaultId(title.replace(/\s/g, '')).then(id => { if (run === generation) ys.setSong({ id: id || null, title }); });
     }
     const s = typeof currentSong !== 'undefined' && currentSong;
@@ -42,8 +43,9 @@
     });
   };
   const orig = window.renderAll;
-  if (typeof orig === 'function') renderAll = function () { const r = orig.apply(this, arguments); try { sync(); } catch (_) {} return r; };
-  window.addEventListener('hymn-chord-song', e => { chordTitle = String(e.detail?.title || '').trim(); sync(); });
+  if (typeof orig === 'function') renderAll = function () { const r = orig.apply(this, arguments); try { window.dispatchEvent(new Event('hymn-song-selected')); sync(); } catch (_) {} return r; };
+  window.addEventListener('hymn-chord-song', e => { chordTitle = String(e.detail?.title || '').trim(); chordId=e.detail?.id||''; sync(); });
   window.addEventListener('clc-admin-changed', () => ys.refresh());
+  window.addEventListener('hymn-tab-changed',()=>{ys.stop?.(); sync();});
   sync();
 })();
