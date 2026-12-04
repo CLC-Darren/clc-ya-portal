@@ -16,6 +16,12 @@
   <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
+  <script>
+    (function(){const q=new URLSearchParams(location.search);let mode=q.get('mode')||(q.has('chord')?'chords':'');let title=q.get('song')||q.get('chord')||'',id=q.get('songId')||'';
+      if(!mode&&!title&&performance.getEntriesByType('navigation')[0]?.type==='reload'){try{const saved=JSON.parse(sessionStorage.getItem('clc:hymn:workspace')||'null');if(saved&&['print','ppt','chords'].includes(saved.mode)){mode=saved.mode;title=saved.title||'';id=saved.id||'';}}catch(_){}}
+      window.HymnInitialWorkspace={mode,title,id};
+    })();
+  </script>
   <!-- 中性模式（預設）：直接打開網址＝沒有 YA Header；從 YA 網站內點進來（同網域來源、?app=ya）才顯示 Header。
        同一分頁之後重新整理或站內切換仍保留 Header；?neutral=1 一律中性。保留原站功能與 Firebase 初始化。 -->
   <script>
@@ -450,10 +456,10 @@
   <script src="js/hymn-lyrics-layout.js?v=2"></script>
   <script src="js/hymn-lyrics-export.js?v=1"></script>
   <script src="js/hymn-lyrics-app.js?v=3"></script>
-  <script src="js/hymn-chords.js?v=20" defer></script>
+  <script src="js/hymn-chords.js?v=21" defer></script>
   <script src="js/hymn-yt-player.js?v=1"></script>
   <script src="js/hymn-youtube.js?v=8"></script>
-  <script src="js/hymn-navigation.js?v=4" defer></script>
+  <script src="js/hymn-navigation.js?v=5" defer></script>
   
   <div id="songFileModal" class="upl-modal hidden fixed inset-0 z-[90] items-center justify-center bg-black/40 backdrop-blur-sm p-4" onclick="if(event.target===this)closeUploadModal('songFileModal')">
     <div role="dialog" aria-modal="true" aria-label="上傳 Word 歌詞檔" class="relative w-full max-w-md rounded-2xl bg-white/95 dark:bg-[#1A1D27]/95 shadow-2xl p-5 space-y-3">
