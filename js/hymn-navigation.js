@@ -12,15 +12,35 @@
  function init(){
   const tabs=$('workTabs');if(!tabs)return;
   const wrap=document.createElement('div');wrap.className='relative shrink-0 ml-auto';wrap.id='hymnShareWrap';
-  const button=document.createElement('button');button.type='button';button.className='mode-tab rounded-lg border px-2 py-1.5 font-bold text-xs';button.title='分享系統';button.setAttribute('aria-label','分享系統');button.setAttribute('aria-expanded','false');button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/></svg>';
-  const menu=document.createElement('div');menu.className='absolute right-0 top-full mt-2 z-50 min-w-[190px] rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161924] p-1 shadow-xl';menu.hidden=true;menu.setAttribute('role','menu');
-  const status=document.createElement('span');status.className='sr-only';status.setAttribute('role','status');wrap.append(button,menu,status);tabs.append(wrap);
+  const button=document.createElement('button');button.type='button';button.className='p-2 text-[#007E8A] dark:text-teal-400 hover:opacity-75';button.style.cssText='border:0;background:transparent;box-shadow:none;display:grid;place-items:center';button.title='分享系統';button.setAttribute('aria-label','分享系統');button.setAttribute('aria-expanded','false');button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/></svg>';
+  const menu=document.createElement('div');menu.className='';menu.style.cssText='position:fixed;z-index:10000;background:#2b2b2b;color:#f5f5f5;border:1px solid #454545;border-radius:10px;box-shadow:0 8px 24px #0005;padding:5px 0;min-width:220px;max-width:calc(100vw - 16px);font:14px Arial,sans-serif';menu.hidden=true;menu.setAttribute('role','menu');
+  const status=document.createElement('span');status.className='sr-only';status.setAttribute('role','status');wrap.append(button,status);tabs.append(wrap);document.body.append(menu);
   const hide=()=>{menu.hidden=true;button.setAttribute('aria-expanded','false');};
   async function copy(mode){const url=shareUrl(mode,selection());hide();try{await navigator.clipboard.writeText(url);status.textContent='已複製'+modes[mode]+'連結';button.title=status.textContent;button.animate?.([{opacity:.4},{opacity:1}],{duration:450});}catch(_){prompt('複製'+modes[mode]+'連結',url);}}
-  function show(mode){menu.replaceChildren();for(const m of mode?[mode]:Object.keys(modes)){if(m==='chords'&&$('tabChords')?.hidden)continue;const b=document.createElement('button');b.type='button';b.className='block w-full text-left whitespace-nowrap px-3 py-2 text-xs rounded-lg hover:bg-teal-500/10';b.textContent='複製'+modes[m]+'連結';b.setAttribute('role','menuitem');b.onclick=()=>copy(m);menu.append(b);}menu.hidden=false;button.setAttribute('aria-expanded','true');}
+  function show(mode,event){
+   menu.replaceChildren();
+   function item(label,action,url){
+    const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
+    b.style.cssText='display:flex;align-items:center;gap:12px;width:100%;padding:10px 16px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;white-space:nowrap;cursor:pointer';
+    b.append(document.createTextNode(label));
+    if(url){const hint=document.createElement('span');hint.style.cssText='color:#aaa;font-size:11px;overflow:hidden;text-overflow:ellipsis;max-width:180px';hint.textContent=url.replace(/^https:\/\//,'').split('?')[0];b.append(hint);}
+    b.onpointerenter=()=>b.style.background='#414141';b.onpointerleave=()=>b.style.background='transparent';b.onfocus=()=>b.style.background='#414141';b.onblur=()=>b.style.background='transparent';b.onclick=action;menu.append(b);
+   }
+   for(const m of mode?[mode]:Object.keys(modes)){
+    if(m==='chords'&&$('tabChords')?.hidden)continue;
+    item('複製'+modes[m]+'連結',()=>copy(m),mode?shareUrl(m,selection()):null);
+    if(mode)item('在新視窗開啟',()=>{const url=shareUrl(m,selection());hide();window.open(url,'_blank','noopener,noreferrer');});
+   }
+   menu.hidden=false;button.setAttribute('aria-expanded','true');
+   const r=button.getBoundingClientRect(),x=event?.clientX??(r.right-menu.offsetWidth),y=event?.clientY??(r.bottom+6);
+   menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';
+   menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px';
+  }
   button.onclick=()=>menu.hidden?show():hide();
-  tabs.addEventListener('contextmenu',e=>{const t=e.target.closest('[role="tab"]');const mode=Object.keys(ids).find(m=>ids[m]===t?.id);if(mode){e.preventDefault();show(mode);}});
-  document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target))hide();});document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+  tabs.addEventListener('contextmenu',e=>{const t=e.target.closest('[role="tab"]');const mode=Object.keys(ids).find(m=>ids[m]===t?.id);if(mode){e.preventDefault();show(mode,e);}});
+  document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target)&&!menu.contains(e.target))hide();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+  window.addEventListener('resize',hide);
   const q=new URLSearchParams(location.search),mode=q.get('mode'),title=q.get('song')||q.get('chord')||'',id=q.get('songId')||'';
   if(mode==='ppt')switchLyricsTab('ppt');else if(mode==='print')switchLyricsTab('print');
   if(title&&title.length<=120){(async()=>{try{if(/^[a-f0-9]{24}$/.test(id))await loadLibrarySong({id,title},false);else{$('hymnSearchInput').value=title;await searchAndFetchLyrics();}}catch(e){showStatus('分享歌曲載入失敗：'+e.message,'rose');}})();}
