@@ -112,3 +112,20 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-dialog-foot{justify-content:flex-end;margin-top:14px}
 .hc-dialog-error{color:#a16207;font-size:12px}
 @media print{.hc-dialog{display:none!important}}
+
+/* Chord Beta: centered dialog, engraved meter and chord notation. */
+.hc-dialog{inset:0;margin:auto;width:min(calc(100% - 24px),760px);max-height:85dvh;border-radius:16px}
+.hc-meter-label{position:absolute;left:-.85em;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;width:.72em;font-size:.82em;line-height:.85;font-weight:700;white-space:nowrap}
+.hc-row:has(.hc-has-meter){padding-top:0}
+.hc-row-ending:has(.hc-has-meter){padding-top:.85em}
+.hc-row-ending .hc-meter-label{left:-.85em}
+.hc-measure-label{white-space:nowrap;flex:none;max-width:none}
+.hc-beat{overflow:visible;position:relative}
+.hc-beat .hc-measure-label{position:relative;z-index:1;pointer-events:none}
+.hc-chord-acc{font-size:.78em}
+.hc-chord-ext{font-size:.68em;vertical-align:super;line-height:0;position:static}
+.hc-chord-live{font-size:24px;font-weight:600;min-height:1.5em;text-align:center}
+.hc-chord-keyboard{display:flex;flex-direction:column;gap:6px}
+.hc-chord-keyrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.hc-chord-keyrow button{min-width:0;padding:9px 2px;font-size:13px;white-space:nowrap}
+@media(max-width:480px){.hc-dialog{padding:12px}.hc-chord-keyrow{gap:2px}.hc-chord-keyrow button{font-size:11px;padding:8px 0}}
