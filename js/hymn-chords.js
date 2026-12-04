@@ -80,8 +80,9 @@ function editMeasure(source,index,measure,value,operation='edit'){
 function editTag(source,index,tag,value){const v=cleanText(value);if(/[{}]/.test(v))throw Error('名稱不可包含大括號');return patchLine(source,index,'{'+tag+': '+v+'}');}
 function appendSection(source,name){const v=cleanText(name);if(!v||/[{}]/.test(v))throw Error('段落名稱不正確');return source.trimEnd()+'\n{start_of_grid: '+v+'}\n| . | . | . | . |\n{end_of_grid}';}
 function rowOperation(source,line,measure,op){
- const lines=source.split(/\r?\n/),r=parse(source).rows.find(x=>x.lineIndex===line&&x.type==='bars');
+ const lines=source.split(/\r?\n/),r=parse(source).rows.find(x=>x.lineIndex===line&&['bars','notes'].includes(x.type));
  if(!r)throw Error('請先選取小節');
+ if(r.type==='notes'){if(op==='notes'||op==='duplicate')lines.splice(line+1,0,op==='notes'?notesLine(['','','','']):lines[line]);else if(op==='delete')lines.splice(line,1);else if(op==='insert')lines.splice(line+1,0,'| . | . | . | . |');return lines.join('\n');}
  const offset=Math.floor(measure/4)*4,chunk=r.bars.slice(offset,offset+4);
  if(!chunk.length)throw Error('小節不存在');
  const pieces=[];for(let i=0;i<r.bars.length;i+=4)pieces.push(barLine({startRepeat:i===0&&r.startRepeat,repeat:i+4>=r.bars.length&&r.repeat},r.bars.slice(i,i+4)));
@@ -130,7 +131,7 @@ function boundaryNode(style,line,measure,side,explicitMeter,effectiveMeter){
 function editorDialog(title,build){
  if(!active||!allowed()||!editing)return;finishInline();
  const dialog=node('dialog','hc-dialog');const head=node('h3','',title);dialog.append(head);const body=node('div','hc-dialog-body');dialog.append(body);const foot=node('div','hc-dialog-foot');dialog.append(foot);
- const close=()=>{dialog.close();dialog.remove();};const cancel=makeAction('取消',close);foot.append(cancel);
+ const close=()=>{dialog.close();dialog.remove();targets().find(el=>el.dataset.hcTarget===cursorKey)?.focus({preventScroll:true});};const cancel=makeAction('取消',close);foot.append(cancel);
  const save=fn=>foot.append(makeAction('完成',()=>{try{fn();close();}catch(e){const err=dialog.querySelector('.hc-dialog-error')||node('p','hc-dialog-error');err.textContent=e.message;body.append(err);}}));
  build(body,save);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
 }
@@ -265,8 +266,8 @@ function chooseTarget(el,extend=false,toggle=false){
  cursorKey=k;selected={line:t.line,measure:t.measure};paintSelection();
 }
 function bindTarget(el,t,fn){el._hcTarget=t;el.dataset.hcTarget=targetKey(t);el._hcEdit=fn;
- el.addEventListener('click',e=>{if(dragMoved||e.shiftKey||e.ctrlKey||e.metaKey){dragMoved=false;return;}chooseTarget(el);el.focus({preventScroll:true});});
- el.addEventListener('dblclick',e=>{e.preventDefault();chooseTarget(el);fn();});
+ el.addEventListener('click',e=>{if(dragMoved||e.shiftKey||e.ctrlKey||e.metaKey){dragMoved=false;return;}chooseTarget(el);el.focus({preventScroll:true});if(t.kind==='bar')fn();});
+ el.addEventListener('dblclick',e=>{if(t.kind==='bar')return;e.preventDefault();chooseTarget(el);fn();});
  el.addEventListener('keydown',e=>{if(e.target!==el)return;if(e.key==='Enter'||e.key==='F2'){e.preventDefault();e.stopPropagation();chooseTarget(el);fn();}});
 }
 function beginNote(el,line,index,value){
@@ -279,14 +280,14 @@ function readTarget(t){
  const r=parse(source.value).rows.find(x=>x.lineIndex===t.line);if(!r)return null;
  if(t.kind==='note')return {kind:'note',text:r.cells[t.measure]};
  const d=measureData(r.bars[t.measure]);if(t.kind==='bar')return {kind:'bar',style:t.style,time:t.explicitMeter,side:t.side};
- if(t.kind==='beat'){const b=beatData(d.text,t.meter);return {kind:'beat',text:b.slots[t.beat]||'.'};}
- return {kind:'measure',text:d.text};
+ if(t.kind==='beat'){const b=beatData(d.text,t.meter);return {kind:'beat',text:shiftText(b.slots[t.beat]||'.',shift,true)};}
+ return {kind:'measure',text:shiftText(d.text,shift,true)};
 }
 function writeTarget(src,t,v,clear=false){
  if(t.kind==='bar'){if(clear||v.kind!=='bar')return src;return setBoundary(src,t.line,t.measure,t.side,t.side==='left'?v.time||'':'',v.style);}
  if(t.kind==='note')return setNote(src,t.line,t.measure,clear?'':v.text||'');
  if(v.kind==='bar'||v.kind==='note')return src;
- const raw=clear?'.':String(v.text||'.');if(/[|\r\n]/.test(raw))throw Error('貼上內容含不支援的小節分隔符');
+ const raw=clear?'.':shiftText(normalizeChord(String(v.text||'.')),-shift,t.sourceSharp);if(/[|\r\n]/.test(raw))throw Error('貼上內容含不支援的小節分隔符');
  if(t.kind==='beat'){if(raw.includes('~'))throw Error('不能將多拍內容貼入單拍');return setBeat(src,t.line,t.measure,t.meter,t.beat,raw);}
  return changeMeasure(src,t.line,t.measure,d=>{d.text=raw;return d;});
 }
@@ -298,7 +299,7 @@ function snapshot(){return {source:source.value,fontPt,spacing,shift};}
 function remember(before=snapshot()){undoStack.push(before);if(undoStack.length>100)undoStack.shift();redoStack=[];}
 function updateHistoryButtons(){for(const [op,stack] of [['undo',undoStack],['redo',redoStack]]){const b=panel?.querySelector('[data-edit="'+op+'"]');if(b)b.disabled=!stack.length;}const restore=panel?.querySelector('[data-edit="restore"]');if(restore)restore.disabled=!defaultState;}
 function restoreState(d){source.value=d.source;fontPt=d.fontPt;spacing=d.spacing;shift=d.shift;resetSelection();sliderState=null;$('hc-font').value=fontPt;$('hc-font-label').textContent=fontPt+' pt';$('hc-spacing').value=spacing;$('hc-spacing-label').textContent=spacing.toFixed(2)+' 倍';render();}
-function applySource(next){if(!active||!allowed()||next===source.value)return;remember();source.value=next;render();status.textContent='已修改，尚未儲存雲端';}
+function applySource(next){if(!active||!allowed()||next===source.value)return;remember();source.value=next;render();status.textContent='已修改，尚未儲存雲端';if(!document.querySelector('dialog.hc-dialog[open]'))targets().find(el=>el.dataset.hcTarget===cursorKey)?.focus({preventScroll:true});}
 function historyStep(redo){if(!active||!allowed())return;finishInline();const from=redo?redoStack:undoStack,to=redo?undoStack:redoStack;if(!from.length)return;to.push(snapshot());restoreState(from.pop());status.textContent=redo?'已重做':'已復原';}
 function changeShift(delta){if(!active||!allowed())return;finishInline();const next=delta===0?0:Math.max(-11,Math.min(11,shift+delta));if(next===shift)return;remember();shift=next;render();}
 function resetDefault(){if(!active||!allowed()||!defaultState)return;finishInline();if(!confirm('回復此歌曲的預設值？'))return;remember();restoreState(defaultState);status.textContent='已回復此歌曲預設值';}
@@ -400,7 +401,7 @@ async function loadNamed(title,songId=''){
  cacheDraft();const run=++loadGeneration;loadingSong=false;selectedSongKey=identity;selectedSongId=/^[a-f0-9]{24}$/.test(songId)?songId:'';
  const cached=drafts.get(identity);if(cached){defaultState=cached.baseline;undoStack=cached.undo.slice();redoStack=cached.redo.slice();restoreState(cached.state);status.textContent='已載入本次編輯';return;}
  const user=window.auth.currentUser.uid;
- source.value='{title: '+title.replace(/[{}\r\n]/g,'')+'}';shift=0;defaultState=null;undoStack=[];redoStack=[];selected=null;fontPt=16;spacing=1.25;restoreState(snapshot());
+ resetSelection();source.value='{title: '+title.replace(/[{}\r\n]/g,'')+'}';shift=0;defaultState=null;undoStack=[];redoStack=[];selected=null;fontPt=16;spacing=1.25;restoreState(snapshot());
  loadingSong=true;status.textContent='讀取和弦譜…';
  const original=source.value;
  try{
@@ -465,7 +466,7 @@ function build(){
  for(const id of ['hc-font','hc-spacing'])$(id).addEventListener('change',()=>{if(sliderState){remember(sliderState);sliderState=null;updateHistoryButtons();}});
  if(window.ResizeObserver){observer=new ResizeObserver(fit);observer.observe(panel);}else window.addEventListener('resize',fit);
  source=$('hc-source');paper=$('hc-paper');status=$('hc-status');
- source.addEventListener('input',()=>{selected=null;undoStack=[];redoStack=[];render();});
+ source.addEventListener('input',()=>{resetSelection();undoStack=[];redoStack=[];render();});
  
  $('hc-edit-tools').addEventListener('click',e=>{const op=e.target.closest('button[data-edit]')?.dataset.edit;if(!op||!editing||!allowed())return;finishInline();try{if(op==='undo'||op==='redo'){historyStep(op==='redo');return;}if(op==='restore'){resetDefault();return;}if(op==='section'){selected=null;applySource(addBlock(source.value,$('hc-section-type').value));return;}if(!selected){status.textContent='請先點擊要操作的小節';return;}if(op==='delete'&&!confirm('刪除目前整排小節？'))return;const next=rowOperation(source.value,selected.line,selected.measure,op);resetSelection();applySource(next);}catch(err){status.textContent=err.message;}});
  panel.addEventListener('pointerdown',e=>{if(editSession&&e.target.closest('.hc-measure-content,.hc-section,#hc-edit-tools,.hc-key-inline,.hc-song-meta,.hc-boundary')&&!e.target.matches('input,select,option'))e.preventDefault();});
