@@ -131,3 +131,42 @@ button.hc-boundary{cursor:pointer;z-index:2}
 @media(max-width:480px){.hc-dialog{padding:12px}.hc-chord-keyrow{gap:2px}.hc-chord-keyrow button{font-size:11px;padding:8px 0}}
 
 .hc-chord-field.hc-active-chord-field{border-color:#007e8a;outline:1px solid #007e8a;outline-offset:0}
+
+/* Simplified always-editable chord workspace; controls stay out of exported sheets. */
+#hc-sidebar [hidden],#hc-edit-tools [hidden]{display:none!important}
+#hc-sidebar .hc-adjust{margin:0 0 12px}
+#hc-video-home:empty{display:none}
+#hc-video-home:not(:empty){min-width:0}
+#hc-edit-tools{align-items:center;gap:10px}
+#hc-edit-tools .hc-history,#hc-edit-tools .hc-structure-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#hc-edit-tools .hc-history{padding-right:10px;border-right:1px solid #8190a344}
+#hc-edit-tools button,#hc-edit-tools select{height:32px;box-sizing:border-box;background:rgba(128,128,128,.06);border-radius:8px}
+#hc-edit-tools button[data-edit="undo"],#hc-edit-tools button[data-edit="redo"]{width:36px;font-size:16px;font-weight:700;padding:0}
+#hc-edit-tools button:disabled{opacity:.3;cursor:default}
+.hc-key-inline{display:flex;align-items:center;gap:.3em;flex-wrap:wrap}
+.hc-key-actions{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.hc-key-actions .hc-edit-action{padding:2px 4px;font-size:clamp(8px,.78em,12px);line-height:1.25;border:1px solid #bfc7cc;border-radius:4px;color:#52616b;background:#fff}
+.hc-key-actions .hc-edit-action:hover{color:#007e8a;border-color:#007e8a}
+.hc-song-meta{min-width:0}
+.hc-editing .hc-beat,.hc-editing .hc-measure-content,.hc-editing .hc-selected{outline:none;background:transparent}
+.hc-editing .hc-beat::after{content:"";position:absolute;left:2px;right:3px;bottom:0;height:1px;background:#d9dde0;pointer-events:none}
+.hc-editing .hc-beat:hover,.hc-editing .hc-beat:focus-visible{outline:none;background:transparent}
+.hc-editing .hc-beat:hover::after,.hc-editing .hc-beat:focus-visible::after{background:#007e8a}
+.hc-editing .hc-measure-content:not(.hc-beat-grid){border-bottom:1px solid #d9dde0}
+.hc-editing .hc-measure-content:hover,.hc-editing .hc-section:hover{background:transparent}
+.hc-editing .hc-measure-content:focus-visible,.hc-editing .hc-section:focus-visible{outline:none;text-decoration:underline dotted;text-underline-offset:4px}
+.hc-editing .hc-warning{background:transparent;color:inherit;text-decoration:underline dotted #a16207;text-underline-offset:3px}
+.hc-editing .hc-warning::after{background:#c5a36a}
+.hc-editing .hc-selected .hc-beat::after{background:#91b5b8}
+@media screen and (max-width:1023px){
+ #hymnChordPanel{padding-top:0}
+ #hymnChordPanel .hc-preview-head{padding-right:0}
+ #hymnChordPanel #hc-downloads{width:100%;box-sizing:border-box}
+ #hc-edit-tools .hc-history{border-right:0;padding-right:0}
+}
+@media print{
+ #hc-downloads,.hc-key-actions,#hc-edit-tools{display:none!important}
+ .hc-editing .hc-beat::after{display:none!important}
+ .hc-editing .hc-measure-content:not(.hc-beat-grid){border:0!important}
+ .hc-editing .hc-warning,.hc-editing .hc-measure-content,.hc-editing .hc-section{text-decoration:none!important;outline:none!important;color:inherit!important}
+}
