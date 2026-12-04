@@ -42,12 +42,12 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
   window.addEventListener('resize',hide);
   // Keep the current workspace in the URL, so browser/PWA refresh restores it.
-  const q=new URLSearchParams(location.search),mode=q.get('mode'),title=q.get('song')||q.get('chord')||'',id=q.get('songId')||'';
+  const q=new URLSearchParams(location.search),initial=window.HymnInitialWorkspace,mode=initial?.mode||q.get('mode'),title=initial?.title||q.get('song')||q.get('chord')||'',id=initial?.id||q.get('songId')||'';
   function activeMode(){return window.HymnChordView?.isActive()?'chords':$('tabPpt')?.getAttribute('aria-selected')==='true'?'ppt':'print';}
   function persist(which,chosen){
    const u=new URL(location.href);u.searchParams.set('mode',which);u.searchParams.delete('chord');u.searchParams.delete('song');u.searchParams.delete('songId');
    if(chosen?.selected&&chosen.title){u.searchParams.set('song',chosen.title.slice(0,120));if(/^[a-f0-9]{24}$/.test(chosen.id||''))u.searchParams.set('songId',chosen.id);}
-   if(u.href!==location.href)history.replaceState(history.state,'',u.href);
+   if(u.href!==location.href)history.replaceState(history.state,'',u.href);try{sessionStorage.setItem('clc:hymn:workspace',JSON.stringify({mode:which,title:u.searchParams.get('song')||'',id:u.searchParams.get('songId')||''}));}catch(_){}
   }
   tabs.addEventListener('click',e=>{
    const tab=e.target.closest('[role="tab"]');const next=Object.keys(ids).find(m=>ids[m]===tab?.id);if(!next)return;
@@ -56,11 +56,11 @@
   window.addEventListener('hymn-chord-song',e=>{if(window.HymnChordView?.isActive()&&e.detail?.title&&e.detail.title!=='未命名歌譜'){const pending=new URLSearchParams(location.search);if((pending.get('song')||pending.get('chord'))&&e.detail.title==='神本為大'&& (pending.get('song')||pending.get('chord'))!=='神本為大')return;persist('chords',{selected:true,title:e.detail.title,id:e.detail.id||''});}});
   window.addEventListener('hymn-song-selected',()=>{
    // Do not replace an incoming chord link with the temporary paper tab before authorization.
-   if((q.get('mode')==='chords'||q.has('chord'))&&!window.HymnChordView?.isActive()&&new URLSearchParams(location.search).get('mode')!=='print'&&new URLSearchParams(location.search).get('mode')!=='ppt')return;
+   if(window.HymnInitialWorkspace?.mode==='chords'&&!window.HymnChordView?.isActive())return;
    const chosen=selection();if(chosen.selected&&chosen.title)persist(activeMode(),chosen);
   });
   if(mode==='ppt')switchLyricsTab('ppt');else if(mode==='print')switchLyricsTab('print');
-  if(title&&title.length<=120){(async()=>{try{if(/^[a-f0-9]{24}$/.test(id))await loadLibrarySong({id,title},false);else{$('hymnSearchInput').value=title;await searchAndFetchLyrics();}}catch(e){showStatus('分享歌曲載入失敗：'+e.message,'rose');}})();}
+  if(mode!=='chords'&&title&&title.length<=120){(async()=>{try{if(/^[a-f0-9]{24}$/.test(id))await loadLibrarySong({id,title},false);else{$('hymnSearchInput').value=title;await searchAndFetchLyrics();}}catch(e){showStatus('分享歌曲載入失敗：'+e.message,'rose');}})();}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
