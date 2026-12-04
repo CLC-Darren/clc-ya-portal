@@ -53,6 +53,7 @@
    const tab=e.target.closest('[role="tab"]');const next=Object.keys(ids).find(m=>ids[m]===tab?.id);if(!next)return;
    queueMicrotask(()=>{if(activeMode()!==next)return;const chosen=selection();if(!chosen.selected&&next==='chords'){const old=new URLSearchParams(location.search),name=old.get('song')||old.get('chord');if(name){persist(next,{selected:true,title:name,id:old.get('songId')||''});return;}}persist(next,chosen);});
   });
+  window.addEventListener('hymn-chord-song',e=>{if(window.HymnChordView?.isActive()&&e.detail?.title&&e.detail.title!=='未命名歌譜'){const pending=new URLSearchParams(location.search);if((pending.get('song')||pending.get('chord'))&&e.detail.title==='神本為大'&& (pending.get('song')||pending.get('chord'))!=='神本為大')return;persist('chords',{selected:true,title:e.detail.title,id:e.detail.id||''});}});
   window.addEventListener('hymn-song-selected',()=>{
    // Do not replace an incoming chord link with the temporary paper tab before authorization.
    if((q.get('mode')==='chords'||q.has('chord'))&&!window.HymnChordView?.isActive()&&new URLSearchParams(location.search).get('mode')!=='print'&&new URLSearchParams(location.search).get('mode')!=='ppt')return;
