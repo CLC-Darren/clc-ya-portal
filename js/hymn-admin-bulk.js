@@ -18,6 +18,8 @@ function bulkCheck(item) {
   if (exact.length > 1) return { error: '資料庫中已有多筆相同歌名與備註，無法安全判定覆蓋對象；請先到歌曲清單整理。', mode: 'error' };
   if (exact.length === 1) {
     const target = exact[0];
+    const prior=S.fs.get(target.id);
+    if(prior?.origin==='custom' && typeof prior.lyrics==='string' && !prior.lyrics.trim())return {error:'',mode:'fill',target};
     if (item.mode === 'overwrite') {
       if (item.overwriteId && item.overwriteId !== target.id) return { error: '原本指定的覆蓋對象已改變，請取消覆蓋後重新選擇。', mode: 'error' };
       return { error: '', mode: 'overwrite', target };
@@ -37,7 +39,7 @@ function bulkCheck(item) {
 // 「一次移除所有重複」：與資料庫同歌名＋同備註（且未選擇覆蓋），或本次清單內較晚出現的同名同備註。
 function bulkDuplicates() {
   return S.bulk.filter((item, i) => !item.done && item.title && item.mode !== 'overwrite' && (
-    S.rows.some(r => sameVersion(r, item)) ||
+    S.rows.some(r => sameVersion(r, item) && !(S.fs.get(r.id)?.origin==='custom' && S.fs.get(r.id)?.lyrics==='')) ||
     S.bulk.slice(0, i).some(x => !x.done && x.title && sameVersion(x, item))));
 }
 function dropBulkDuplicates() {
@@ -68,7 +70,7 @@ function renderBulk() {
     else if (check.error) invalid++;
     else if (check.mode === 'overwrite') overwrite++;
     else create++;
-    const status = item.done ? '✅ 已匯入' : check.mode === 'overwrite' && !check.error ? '🟠 待覆蓋' : check.error ? '⚠️ 需處理' : '✅ 可新增';
+    const status = item.done ? '✅ 已匯入' : check.mode === 'fill' ? '✅ 補入空白歌詞' : check.mode === 'overwrite' && !check.error ? '🟠 待覆蓋' : check.error ? '⚠️ 需處理' : '✅ 可新增';
     const statusClass = item.done || (!check.error && check.mode === 'create') ? 'text-emerald-600' : check.mode === 'overwrite' && !check.error ? 'text-amber-600' : 'text-rose-600';
     const shownCategory = item.mode === 'overwrite' && check.target ? check.target.category : item.category;
     const categoriesForRow = [...new Set([...CATS, shownCategory].filter(Boolean))];
@@ -173,17 +175,18 @@ async function saveBulk() {
   const ready = S.bulk.filter(x => !x.done && !validateBulkItem(x));
   if (!ready.length) { alert('沒有合格的歌曲可以匯入。請按「✕ 不匯入」移除重複歌曲，或選擇覆蓋／修改備註。'); return; }
   const toOverwrite = ready.filter(x => bulkCheck(x).mode === 'overwrite');
-  const toCreate = ready.length - toOverwrite.length;
+  const toFill=ready.filter(x=>bulkCheck(x).mode==='fill');
+  const toCreate = ready.length - toOverwrite.length - toFill.length;
   const names = toOverwrite.slice(0, 12).map(x => `「${x.title}${x.note ? '｜' + x.note : ''}」`).join('、');
   // 第一次確認：清楚列出新歌與即將取代的既有歌詞。
-  if (!confirm(`即將新增 ${toCreate} 首，覆蓋既有歌詞 ${toOverwrite.length} 首。\n${toOverwrite.length ? '覆蓋對象：' + names + (toOverwrite.length > 12 ? ' 等' : '') + '\n' : ''}\n覆蓋會取代原歌詞，保留原歌曲 ID、分類與修改紀錄。確定繼續？`)) return;
+  if (!confirm(`即將新增 ${toCreate} 首，補入空白歌詞 ${toFill.length} 首，覆蓋既有歌詞 ${toOverwrite.length} 首。\n${toOverwrite.length ? '覆蓋對象：' + names + (toOverwrite.length > 12 ? ' 等' : '') + '\n' : ''}\n覆蓋會取代原歌詞，保留原歌曲 ID、分類與修改紀錄。確定繼續？`)) return;
   // 第二次確認：有任何覆蓋時必須手動輸入指定文字；取消即整批不寫入。
   if (toOverwrite.length) {
     const ok = await typeToConfirm(`即將取代 ${toOverwrite.length} 首既有歌曲的歌詞。`, `覆蓋 ${toOverwrite.length}`);
     if (!ok) { alert('已取消本次匯入，原有資料沒有被更動。'); return; }
   }
   S.busy = true;
-  let created = 0, replaced = 0;
+  let created = 0, replaced = 0, filled = 0;
   const failures = [];
   $('bulkSave').disabled = true;
   try {
@@ -193,7 +196,11 @@ async function saveBulk() {
         if (check.error) throw new Error(check.error);
         const a = H.analyze(item.title, item.lyrics);
         if (a.errors.length) throw new Error(a.errors[0]);
-        if (check.mode === 'overwrite') {
+        if(check.mode==='fill'){
+          const target=check.target,prior=S.fs.get(target.id);
+          await writeSong({id:target.id,title:target.title,aliases:prior.aliases||[],category:prior.category||'其他',note:prior.note||'',lyrics:a.normalized,active:prior.active!==false,origin:'custom',action:'fill-missing-lyrics',expectedFill:true,expectedVersion:Number(prior.version||0)});
+          filled++;
+        }else if (check.mode === 'overwrite') {
           await overwriteBulkSong(item, check.target, a);
           replaced++;
         } else {
@@ -203,11 +210,11 @@ async function saveBulk() {
         }
         item.done = true;
       } catch (e) { item.error = friendly(e); failures.push(item.fileName + '：' + item.error); }
-      $('bulkStatus').textContent = `已儲存 ${created + replaced}/${ready.length} 首…`;
+      $('bulkStatus').textContent = `已儲存 ${created + replaced + filled}/${ready.length} 首…`;
     }
     await loadAll(); verifySync();
     renderBulk();
-    alert(`完成：新增 ${created} 首、覆蓋 ${replaced} 首。${failures.length ? '另有 ' + failures.length + ' 首未完成，仍留在清單。' : ''}`);
+    alert(`完成：新增 ${created} 首、補入歌詞 ${filled} 首、覆蓋 ${replaced} 首。${failures.length ? '另有 ' + failures.length + ' 首未完成，仍留在清單。' : ''}`);
   } finally { S.busy = false; renderBulk(); }
 }
 
