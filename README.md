@@ -138,3 +138,9 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 ### Hymn Sync v1｜自動補齊（2026-12-04）
 - [安裝與交接文件](functions/hymn-sync/README.md)；[私人 Drive 匯入佇列](https://drive.google.com/drive/folders/1DcDr4wbWAUotAyu0ql5EJEbwba3UFkrF)。Google Apps Script + Firebase OAuth/IAM，不新增付費 AI API；GitHub Actions 只做回歸測試。每次使用者指定歌曲，必須同步查歌詞、原譜、BPM、來源，優先教會 Workspace；安裝驗收後由 AI 直接送私人佇列，讀回執行結果，不要求使用者手動匯入 JSON。保護所有既有內容；不同版本列出、不靜默覆蓋。
 - 程式及測試已提交 main；Google Apps Script 一次性授權、觸發器安裝及正式 Firebase 寫入尚未驗收。現階段不更動既有網站/Firestore rules，不新增公開 HTTP 寫入 API。排班表及每週歌單自動製作為下一階段。
+
+### 和弦譜除錯、智慧輸入及原譜完整性（2026-12-04）
+- JS v27/CSS v19：除錯模式分紅色語法、橙色舊譜拍位、藍色非調內根音；顯示具體原因與可定位說明，非調內和弦僅提示、不視為錯誤。關閉不顯示診斷，輸出不含診斷線。
+- 升降記號縮小上移；每一和弦量測到下一個非空拍格或小節右界，優先使用後續空拍、必要才縮小該和弦組，不讓整頁縮小。選格後直接鍵盤輸入，Enter/Tab 提交並移到下一格，Esc 取消；自動正規化根音、slash bass、升降號、m/maj 等，保留大小調含義；舊譜拍位不明時進入保留原和弦的拍位確認，不自動猜測或清空同小節。
+- [50 首原譜登錄](https://github.com/DX04L/ideas-incubator/blob/main/clc-hymn-site/hymn-import-registry.json) 已補完最初十一首資料夾。`js/hymn-original-folders.js` 為網站來源對照表，既有歌譜優先使用自己的 clc_original，缺少時顯示對照表連結；正常儲存時補入，批次匯入遇既有歌譜僅補缺失原譜連結；管理者可一次同步 50 首，保留既有內容、排版及已有連結。未實際寫入正式 Firebase，需登入執行同步按鈕或完成 Hymn Sync 安裝。
+- 每次新增/更新歌曲都應同步維護歌詞、和弦譜、BPM、原譜連結及來源登錄；增加來源連結時更新對照表，禁止公開歌詞全文。13 項鍵盤及連結基本測試、16 項診斷及字體測試通過；已建立 GitHub Actions Playwright mock-Firebase 回歸測試，正式站登入後驗收另行確認。
