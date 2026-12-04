@@ -213,3 +213,11 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-row-handle:hover{background:#007e8a22}
 .hc-comment:empty{min-height:1.3em}
 @media print{.hc-row-handle{display:none!important}}
+
+/* Explicit shared typography: avoid inherited font shorthand on modulation rows. */
+.hc-page .hc-song-meta,.hc-page .hc-section,.hc-page .hc-key,.hc-page .hc-key.hc-meta-value{
+ font-size:calc(var(--hc-font,16pt)*.75);font-weight:700;line-height:1.3;
+}
+.hc-page .hc-song-meta .hc-meta-value,.hc-page .hc-meta-label,.hc-page .hc-meta-field{
+ font-size:inherit;font-weight:inherit;line-height:inherit;
+}
