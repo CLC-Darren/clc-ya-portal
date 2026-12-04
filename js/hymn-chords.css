@@ -257,3 +257,11 @@ body.hc-active #hymnChordPanel .hc-preview-head{box-sizing:border-box;padding-ri
 .hc-editing.hc-check-mode .hc-issue-syntax .hc-measure-label{text-decoration:underline wavy #d33!important;text-underline-offset:3px}
 .hc-debug-item{text-align:left;white-space:normal;overflow-wrap:anywhere;width:100%}
 @media print{.hc-editing.hc-check-mode .hc-warning .hc-measure-label{text-decoration:none!important}}
+
+/* v19 keyboard entry stays anchored within the selected measure. */
+.hc-measure-content{position:relative}
+.hc-direct-open .hc-measure-label{visibility:hidden}
+.hc-direct-input{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:5;max-width:none;box-sizing:border-box;height:1.5em;min-height:22px;padding:1px 2px;background:#fff;color:#161616;border:1px solid #007e8a;border-radius:2px;outline:none;line-height:1.1;font-family:Arial,sans-serif;font-weight:600;user-select:text}
+.hc-direct-open.hc-measure-content .hc-direct-input{height:100%;min-height:0}
+#hc-sync-folders{display:block;margin:6px 0;width:100%}
+@media print{.hc-direct-input{display:none!important}.hc-direct-open .hc-measure-label{visibility:visible!important}}
