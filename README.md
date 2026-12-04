@@ -76,3 +76,9 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - P2：Superuser 編輯／預覽切換，直接點小節輸入，段落改名，新增 Verse／Chorus／Bridge 等段落，插入／複製／刪除選定小節，基本 Undo/Redo，Key/BPM 可留空。移調後須回到原 Key 才能編輯；不自動寫 Firebase。
 - 使用者確認 P0–P2 直接上 main，不改原歌詞/PPT。原生 JS/CSS，無新增依賴。入口啟用 JS v7 / CSS v6，commit `73f1ef42cbb5685a99404dc24e2bf6c89633e326`；JS `5b6b203`，CSS `515647e`。13 項純程式測試通過，尚未完成 Cloudflare 正式部署確認、瀏覽器/手機/11 首回歸、列印 PDF/JPG 驗收；GitHub Actions/Playwright 尚未建立。
 - 下一步 P3：小節線與內容獨立點擊區；點 barline 才顯示拍號與小節線選擇，拍號可留空、只在設定處顯示，不推算原始拍數。P4：自由輸入＋選單、和弦／調性／拍數提示（不阻擋合法非調內和弦）。P5：完整鍵盤、手機與回歸測試。暫不增加歌譜批次。
+
+### 2026-12-04｜P3/P4 Beta
+- Key/BPM 與歌名同列，直接點數值設定；自原譜讀取，不猜測缺值；中途轉調仍保留。
+- 點 Barline 設定拍號及單線、雙線、終止線、反覆線或不顯示；拍號可不標示，沿用前一有效拍號。小節內依拍號等分；舊譜多和弦未標拍位時等距預覽，需人工確認，不自動寫回。超出格數時保留原文待確認。
+- 自由和弦輸入與調內常用和弦選單、非調內根音及語法提示；提示不阻擋輸入，不出現在輸出。逐拍編輯使用 `~` 分隔，局部拍號與小節線使用 `[clc:time=4/4;left=single]` 等本站擴充語法，非標準 ChordPro；外部工具互通尚待驗證。Firebase schema 不變。
+- JS v8/CSS v7 已提交 main；純函式測試 12 項及後續 10 項通過。正式部署、手機、11 首瀏覽器及輸出回歸、GitHub Actions/Playwright 尚待驗證。無新增依賴，不改歌詞/PPT或 Firebase 資料。下一步：P5 驗收及修正。
