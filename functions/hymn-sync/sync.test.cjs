@@ -21,3 +21,13 @@ test('reject malformed sources and duplicate songs',()=>{for(const songs of [[{t
 test('never create a metadata-only song',()=>assert.throws(()=>hsPlan({...item,source:'',lyrics:''},{songs:[]},null,null,id,actor,now),/metadata-only/));
 test('normalize name variants',()=>assert.equal(hsMatches('祢愛我',[{t:'你愛我'}]).length,1));
 test('BPM validates range',()=>{assert.equal(hsBpm('68–70'),'68-70');for(const x of ['0','70-60','abc'])assert.throws(()=>hsBpm(x));});
+
+const auto={exports:{}};
+new Function('module',fs.readFileSync(__dirname+'/Code.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/AutoSync.gs','utf8'))(auto);
+const {haEvent,haHeader,haParse,haNeedsWork}=auto.exports;
+const fixture='【測試歌曲】(背) F升G，138\n走法：1-C-B\n1.這是測試的第一段歌詞文字，不是正式詩歌\n第二行測試文字保留原來的字元\n(C1)測試的副段內容在此\n(B)最後一段測試內容';
+test('AutoSync accepts three branches and youth Sunday, rejects invalid dates and other events',()=>{assert.equal(haEvent('261213林口青崇主日').service,'青崇主日');assert.equal(haEvent('261206新莊主日').branch,'新莊');assert.equal(haEvent('261206江翠主日').date,'2026-12-06');assert.equal(haEvent('261202禱告會'),null);assert.equal(haEvent('261331江翠主日'),null);});
+test('AutoSync preserves transposition and BPM ranges',()=>{assert.deepEqual(haHeader('【測試】(背) D/Eb/F，68–70'),{title:'測試',key:'D/Eb/F',bpm:'68-70'});assert.ok(haHeader('【測試】任意格式').error);});
+test('AutoSync strips walk and heading, preserves actual lines and section structure',()=>{const p=haParse(fixture);assert.equal(p.issues.length,0);assert.equal(p.songs.length,1);assert.equal(p.songs[0].key,'F升G');assert.match(p.songs[0].lyrics,/^Verse 1\n/);assert.match(p.songs[0].lyrics,/\nChorus 1\n/);assert.match(p.songs[0].lyrics,/\nBridge\n/);assert.ok(!p.songs[0].lyrics.includes('走法'));});
+test('AutoSync does not guess missing metadata, ambiguous labels, or duplicate titles',()=>{assert.equal(haParse(fixture.replace('F升G，138','')).songs.length,0);assert.equal(haParse(fixture.replace('走法：1-C-B','')).songs.length,0);assert.equal(haParse(fixture+'\n(X)未知段落').songs.length,0);assert.equal(haParse(fixture+'\n'+fixture).songs.length,0);});
+test('AutoSync only revisits changed or incomplete records',()=>{assert.equal(haNeedsWork({modified:100,complete:true},100),false);assert.equal(haNeedsWork({modified:100,complete:true},101),true);assert.equal(haNeedsWork({modified:100,complete:false},100),true);assert.equal(haNeedsWork(null,100),true);});
