@@ -68,3 +68,11 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 **下次第一步：** 比較 Leadsheet Editor 與 ChordCharts 的實際原始碼、授權、依賴與資料模型，評估是否能抽取最小編輯層；必要時再看 Free Chords 的雙向轉換。以現有原生 JS、A4 預覽、四欄固定寬度、ChordPro、Firebase 權限及 11 首測試歌為基礎。不預設一定要新增函式庫，若自行實作薄層更簡單則採用。先提最小測試方案（純 JS／GitHub Actions／Playwright），再分階段開發：雙擊編輯 → 小節增刪 → 反覆/結尾/轉調 → Undo/Redo 與手機 → 段落移動。保留歌詞/PPT、YouTube 與列印下載，避免覆寫正式資料。暫停新增歌曲批次，11 首原譜複核與正式環境驗收仍待完成。
 
 本輪只做交接紀錄，不修改網站程式、不安裝依賴、不寫 Firebase。
+
+### 2026-12-04｜P0–P2 Beta 已提交 main
+
+- P0：保留 ChordPro 為唯一資料來源，逐行定位修改小節／段落、保留未支援指令及既有反覆／結尾記號；支援 time、tempo 讀取。
+- P1：固定四欄，小節線高度為全譜字級 2.4 倍；行距獨立控制留白，單一小節文字超寬自動縮字，不換行。
+- P2：Superuser 編輯／預覽切換，直接點小節輸入，段落改名，新增 Verse／Chorus／Bridge 等段落，插入／複製／刪除選定小節，基本 Undo/Redo，Key/BPM 可留空。移調後須回到原 Key 才能編輯；不自動寫 Firebase。
+- 使用者確認 P0–P2 直接上 main，不改原歌詞/PPT。原生 JS/CSS，無新增依賴。入口啟用 JS v7 / CSS v6，commit `73f1ef42cbb5685a99404dc24e2bf6c89633e326`；JS `5b6b203`，CSS `515647e`。13 項純程式測試通過，尚未完成 Cloudflare 正式部署確認、瀏覽器/手機/11 首回歸、列印 PDF/JPG 驗收；GitHub Actions/Playwright 尚未建立。
+- 下一步 P3：小節線與內容獨立點擊區；點 barline 才顯示拍號與小節線選擇，拍號可留空、只在設定處顯示，不推算原始拍數。P4：自由輸入＋選單、和弦／調性／拍數提示（不阻擋合法非調內和弦）。P5：完整鍵盤、手機與回歸測試。暫不增加歌譜批次。
