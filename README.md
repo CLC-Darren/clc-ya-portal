@@ -102,3 +102,9 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - 三頁籤右側分享選單、右鍵複製對應系統連結；已選歌曲帶 song/songId，未選只帶 mode。接收者仍依原權限存取，網址不包含未儲存編輯或登入資料。
 - YouTube 問題：原共用 widget 的非同步 onReady 無取消機制且 iframe 可能跨頁籤重掛載；YA 暫以本地相容版本修正，停止／切換頁籤取消待播放並銷毀 iframe，重新播放需明確點擊。未修改 DX 共用檔。待確認後再評估回併共用元件。
 - JS 語法檢查及分享 URL 基本測試通過；已提交 main，正式部署、登入後搜尋／分享、播放器與 PPT 歌單實際回歸尚待驗收。GitHub Actions/Playwright 尚未建立。
+
+### 和弦譜 Word 式操作（開發測試）
+- JS v12/CSS v10：閃爍定位游標、拖曳與 Shift/Ctrl 多選、Ctrl+C/V（含小節線設定）、Delete 清除內容不刪小節線；單擊定位，雙擊和弦或備註編輯，單擊小節線開設定。
+- 新增／複製／刪除以目前視覺列為單位，新列四小節，原本不足四小節不補拍；新增備註列四欄獨立，字級約 2/3，Shift+Enter 換行、自動增高。備註以 clc_notes 擴充指令保存。
+- 新增轉調區塊使用獨立 key 指令，後續 Key 顯示「轉調 Key：」，全曲移調同步；不批次重寫 Firebase。既有十一首共用新版渲染器，實際歌曲逐首驗收待做。
+- 兩輪純 JS 測試 8/8、10/10；正式瀏覽器多選、剪貼簿、手機、輸出及原有歌詞/PPT 回歸尚待驗證。保留原權限及資料；不新增依賴。
