@@ -83,6 +83,7 @@ if(typeof module!=='undefined' && module.exports){module.exports={sample,parse,t
 const $=id=>document.getElementById(id);
 const allowed=()=>window.isSuperuser===true && !!window.auth?.currentUser && window.clcSiteRoleState==='superuser';
 let fontPt=16, spacing=1.25, lastYtTitle='', deepOpened=false, videoHome=null, videoNext=null, observer=null;
+let selectedSongKey='',selectedSongId='',loadGeneration=0;const drafts=new Map();
 let editing=false, selected=null, editSession=null, undoStack=[],redoStack=[],defaultState=null,sliderState=null,downloadMedia=null;
 let active=false, ready=false, shift=0, lastMode='print', uid='', panel, tab, source, paper, status, oldHidden=[];
 const key=()=> 'hymn-chords-mvp-01:'+uid;
@@ -259,7 +260,7 @@ function editMeta(tag){
 function restoreVideo(){const v=$('ytSuggestVideo');if(v&&videoHome){videoHome.insertBefore(v,videoNext?.parentNode===videoHome?videoNext:null);videoHome=null;videoNext=null;}}
 function close(restore=true){
  if(!active)return;
- if(editSession){if(allowed())finishInline();else editSession.cancel();}editing=false;selected=null;undoStack=[];redoStack=[];sliderState=null;
+ if(editSession){if(allowed())finishInline();else editSession.cancel();}cacheDraft();++loadGeneration;editing=false;selected=null;undoStack=[];redoStack=[];sliderState=null;
  active=false;document.body.classList.remove('hc-active');panel.hidden=true;$('hc-sidebar').hidden=true;restoreVideo();lastYtTitle='';window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:null}));
  for(const [e,was] of oldHidden)e.classList.toggle('hc-suppressed',was);
  oldHidden=[];tab.setAttribute('aria-selected','false');
@@ -268,23 +269,24 @@ function close(restore=true){
 function sync(){
  if(!tab)return;
  const ok=allowed();tab.hidden=!ok;
- if(!ok){for(const d of document.querySelectorAll('dialog.hc-dialog'))d.remove();close();deepOpened=false;if(ready){source.value='';paper.replaceChildren();uid='';defaultState=null;sliderState=null;}}
- else if(!deepOpened){const title=new URLSearchParams(location.search).get('chord');if(title&&title.length<=120){deepOpened=true;open();loadNamed(title);}}
+ if(!ok){for(const d of document.querySelectorAll('dialog.hc-dialog'))d.remove();close();deepOpened=false;if(ready){source.value='';paper.replaceChildren();uid='';defaultState=null;sliderState=null;drafts.clear();selectedSongKey='';selectedSongId='';}}
+ else if(!deepOpened){const q=new URLSearchParams(location.search),title=q.get('chord');if(q.get('mode')==='chords'||(title&&title.length<=120)){deepOpened=true;open();if(title&&!q.get('song'))loadNamed(title);}}
 }
 function open(){
  if(!allowed())return;
  if(active)return;
+ if(typeof addSongMode!=='undefined'&&addSongMode)exitAddSongMode();
  if(!ready)build();
  const nextUid=window.auth.currentUser.uid;
  if(uid!==nextUid){uid=nextUid;try{source.value=localStorage.getItem(key())||sample;}catch{source.value=sample;}shift=0;fontPt=16;spacing=1.25;defaultState=snapshot();}
  lastMode=$('tabPpt').getAttribute('aria-selected')==='true'?'ppt':'print';
  if(typeof isPaperEditorActive==='function'&&isPaperEditorActive())document.activeElement.blur();
  active=true;editing=true;
- for(const id of ['searchModeBody','addSongBody','backToSearchRow','printWorkspace','pptWorkspace','rightPreview']){
+ for(const id of ['addSongBody','backToSearchRow','addSongLinkRow','pptExtraSongs','printWorkspace','pptWorkspace','rightPreview']){
   const e=$(id);if(e){oldHidden.push([e,e.classList.contains('hc-suppressed')]);e.classList.add('hc-suppressed');}
  }
  $('tabPrint').setAttribute('aria-selected','false');$('tabPpt').setAttribute('aria-selected','false');tab.setAttribute('aria-selected','true');
- document.body.classList.add('hc-active');panel.hidden=false;$('hc-sidebar').hidden=false;const v=$('ytSuggestVideo');if(v){videoHome=v.parentNode;videoNext=v.nextSibling;$('hc-video-home').append(v);}render();document.fonts?.ready?.then(()=>{if(active&&!editSession)render();});
+ document.body.classList.add('hc-active');panel.hidden=false;$('hc-sidebar').hidden=false;const v=$('ytSuggestVideo');if(v){videoHome=v.parentNode;videoNext=v.nextSibling;$('hc-video-home').append(v);}render();syncCurrentSong();document.fonts?.ready?.then(()=>{if(active&&!editSession)render();});
 }
 // Exact library match only: never attach a preset to an ambiguous version.
 async function librarySongId(title){
@@ -302,7 +304,7 @@ async function preset(action,btn){
  if(action==='preset-save'&&!confirm('將「'+title+'」的原 Key 和弦譜及目前 A4 字級、行距存為雲端預設？'+(shift?'（本次移調僅供預覽／下載，不覆寫原 Key。）':'')))return;
  btn.disabled=true;status.textContent='處理中…';
  try{
-  const id=await librarySongId(title);
+  const id=selectedSongId||await librarySongId(title);
   if(!active||!allowed()||window.auth.currentUser.uid!==user.uid||source.value!==original)throw Error('歌曲或登入狀態已變更，請重試');
   const ref=window.db.collection('hymn_chord_layouts').doc(id);
   if(action==='preset-save'){
@@ -324,22 +326,29 @@ async function preset(action,btn){
  finally{btn.disabled=false;}
 }
 // Use existing song IDs and Superuser Firestore rules; never overwrite an existing chart during batch import.
-async function loadNamed(title){
+function songIdentity(title,id){return id||String(title).normalize('NFKC').replace(/[【】《》\s]/g,'');}
+function cacheDraft(){if(active&&selectedSongKey&&defaultState&&source)drafts.set(selectedSongKey,{state:snapshot(),baseline:defaultState,undo:undoStack.slice(),redo:redoStack.slice()});}
+function syncCurrentSong(){if(!active||!allowed()||typeof currentSong==='undefined'||!currentSong._loaded)return;const title=String(currentSong.title||'').replace(/[【】]/g,'').trim();if(title)loadNamed(title,currentSong._id||'');}
+async function loadNamed(title,songId=''){
  if(!active||!allowed())return;
+ const identity=songIdentity(title,songId);if(identity===selectedSongKey&&defaultState)return;
+ cacheDraft();const run=++loadGeneration;selectedSongKey=identity;selectedSongId=/^[a-f0-9]{24}$/.test(songId)?songId:'';
+ const cached=drafts.get(identity);if(cached){defaultState=cached.baseline;undoStack=cached.undo.slice();redoStack=cached.redo.slice();restoreState(cached.state);status.textContent='已載入本次編輯';return;}
  const user=window.auth.currentUser.uid;
- source.value='{title: '+title.replace(/[{}\r\n]/g,'')+'}';shift=0;defaultState=null;undoStack=[];redoStack=[];render();
+ source.value='{title: '+title.replace(/[{}\r\n]/g,'')+'}';shift=0;defaultState=null;undoStack=[];redoStack=[];selected=null;fontPt=16;spacing=1.25;restoreState(snapshot());
  status.textContent='讀取和弦譜…';
  const original=source.value;
  try{
-  const id=await librarySongId(title);
+  const id=selectedSongId||await librarySongId(title);
   const snap=await window.db.collection('hymn_chord_layouts').doc(id).get();
-  if(!active||!allowed()||window.auth.currentUser.uid!==user||source.value!==original)return;
-  if(!snap.exists){status.textContent='尚未匯入這首歌的和弦譜。';return;}
+  if(run!==loadGeneration||!active||!allowed()||window.auth.currentUser.uid!==user||source.value!==original)return;
+  selectedSongId=id;
+  if(!snap.exists){if(title==='信心英雄'){source.value=sample;defaultState=snapshot();render();status.textContent='原始測試範本';return;}defaultState=snapshot();status.textContent='尚未匯入這首歌的和弦譜，可新增段落。';return;}
   const d=snap.data();if(typeof d.source!=='string'||!parse(d.source).rows.some(r=>r.type==='bars'))throw Error('和弦譜資料不完整');
   undoStack=[];redoStack=[];selected=null;source.value=d.source;fontPt=Math.max(10,Math.min(36,Number(d.fontPt)||16));spacing=Math.max(1,Math.min(2.5,Number(d.spacing)||1.25));
   defaultState=snapshot();restoreState(defaultState);
   status.textContent='已載入雲端和弦譜';
- }catch(e){if(active&&source.value===original)status.textContent='讀取失敗：'+(e.message||e);}
+ }catch(e){if(run===loadGeneration&&active&&source.value===original)status.textContent='讀取失敗：'+(e.message||e);}
 }
 async function importBatch(file){
  if(!file||!active||!allowed()||!window.db)return;
@@ -455,6 +464,8 @@ function init(){
  tab=node('button','mode-tab rounded-lg border px-2.5 py-1.5 font-bold text-xs','🎸 和弦譜');
  tab.type='button';tab.id='tabChords';tab.hidden=true;tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');tab.setAttribute('aria-controls','hymnChordPanel');tabs.append(tab);
  tab.addEventListener('click',open);
+ window.addEventListener('hymn-song-selected',syncCurrentSong);
+ window.HymnChordView={isActive:()=>active,open,selection:()=>active?{title:parse(source.value).title,id:selectedSongId,selected:!!selectedSongKey}:null};
  // Capture before existing inline handlers; restore original view without altering existing functions.
  for(const id of ['tabPrint','tabPpt'])$(id).addEventListener('click',()=>close(false),true);
  window.addEventListener('clc-admin-changed',sync);
