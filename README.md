@@ -136,7 +136,7 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 新增或更新歌詞／歌譜時，同步擷取教會 Workspace 敬拜歌詞標題行 Key 後的 BPM；優先同一演奏版本的教會文件，其次既有歷年歌單指路標與教會原譜明確速度。保留速度區間及來源，不猜測、不以轉調或拍號推算 BPM。BPM 專用 JSON `kind: bpm-update-v1` 由現有管理者批次匯入入口讀取，僅更新唯一匹配且已存在歌譜的標題 tempo，保留和弦、歌詞、Key、段落及排版，不新建空白歌譜。v24 八項純函式測試通過；未完成正式站寫入及瀏覽器回歸。BPM-001 五十首核對：45 首敬拜歌詞、4 首原譜，活出愛待查。
 
 ### Hymn Sync v1｜自動補齊（2026-12-04）
-- [安裝與交接文件](functions/hymn-sync/README.md)；[私人 Drive 匯入佇列](https://drive.google.com/drive/folders/1DcDr4wbWAUotAyu0ql5EJEbwba3UFkrF)。Google Apps Script + Firebase OAuth/IAM，不新增付費 AI API；GitHub Actions 只做回歸測試。每次使用者指定歌曲，必須同步查歌詞、原譜、BPM、來源，優先教會 Workspace；安裝驗收後由 AI 直接送私人佇列，讀回執行結果，不要求使用者手動匯入 JSON。保護所有既有內容；不同版本列出、不靜默覆蓋。
+- [安裝與交接文件](functions/hymn-sync/README.md)；[私人 Drive 匯入佇列](https://drive.google.com/drive/folders/1phHzFY6jUKA3e3CPmkNq6dCOpusQIKBL)。Google Apps Script + Firebase OAuth/IAM，不新增付費 AI API；GitHub Actions 只做回歸測試。每次使用者指定歌曲，必須同步查歌詞、原譜、BPM、來源，優先教會 Workspace；安裝驗收後由 AI 直接送私人佇列，讀回執行結果，不要求使用者手動匯入 JSON。保護所有既有內容；不同版本列出、不靜默覆蓋。
 - 程式及測試已提交 main；Google Apps Script 一次性授權、觸發器安裝及正式 Firebase 寫入尚未驗收。現階段不更動既有網站/Firestore rules，不新增公開 HTTP 寫入 API。排班表及每週歌單自動製作為下一階段。
 
 ### 和弦譜除錯、智慧輸入及原譜完整性（2026-12-04）
