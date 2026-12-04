@@ -3,10 +3,10 @@ const HA_LYRICS='0B9m67CgdlSpeV29kS19QUTlJcGc',HA_LYRICS_KEY='0-TrTkxvvxBogy61a4
 const HA_SCORE='0B9m67CgdlSpeNWg1T29vdk1TUEU',HA_SCORE_KEY='0-TH5W-TW9lyRBSZbubpINoA';
 const HA_TZ='Asia/Taipei',HA_DAY=86400000;
 function haEvent(name){
- const m=String(name).normalize('NFKC').match(/^(\d{2})(\d{2})(\d{2})\s*(江翠|新莊|林口)(青崇)?主日\s*$/);
+ const m=String(name).normalize('NFKC').match(/^(\d{2})(\d{2})(\d{2})\s*(江翠|新莊|林口)(青崇|晚崇)?主日\s*$/);
  if(!m)return null;const y=2000+Number(m[1]),mo=Number(m[2]),d=Number(m[3]),stamp=Date.UTC(y,mo-1,d),date=new Date(stamp);
  if(date.getUTCFullYear()!==y||date.getUTCMonth()!==mo-1||date.getUTCDate()!==d)return null;
- return {date:date.toISOString().slice(0,10),stamp,branch:m[4],service:m[5]?'青崇主日':'主日'};
+ return {date:date.toISOString().slice(0,10),stamp,branch:m[4],service:m[5]?m[5]+'主日':'主日'};
 }
 function haHeader(line){
  const m=line.match(/^【([^】]+)】\s*(.*)$/);if(!m)return null;
@@ -80,7 +80,7 @@ function checkHymnAutoSync(){
 }
 function haTriggerPlan(){return [
  {handler:'runHymnAutoSync',hour:6},{handler:'runHymnAutoSync',hour:18},
- {handler:'runHymnGemini',hour:7},{handler:'runHymnGemini',hour:19},
+ {handler:'runHymnGemini',hours:2},
  {handler:'runHymnSync',minutes:15}
 ];}
 function installHymnAutoSync(){
@@ -88,7 +88,7 @@ function installHymnAutoSync(){
  checkHymnAutoSync();checkHymnGemini();
  const plan=haTriggerPlan(),names=new Set(plan.map(x=>x.handler)),old=ScriptApp.getProjectTriggers().filter(t=>names.has(t.getHandlerFunction())),created=[];
  try{
-  for(const x of plan){const b=ScriptApp.newTrigger(x.handler).timeBased();created.push(x.minutes?b.everyMinutes(x.minutes).create():b.atHour(x.hour).everyDays(1).inTimezone(HA_TZ).create());}
+  for(const x of plan){const b=ScriptApp.newTrigger(x.handler).timeBased();created.push(x.minutes?b.everyMinutes(x.minutes).create():x.hours?b.everyHours(x.hours).create():b.atHour(x.hour).everyDays(1).inTimezone(HA_TZ).create());}
  }catch(e){for(const t of created)ScriptApp.deleteTrigger(t);throw e;}
  for(const t of old)ScriptApp.deleteTrigger(t);
  console.log(JSON.stringify({ok:true,installed:plan}));
