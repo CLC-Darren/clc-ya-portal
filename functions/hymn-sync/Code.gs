@@ -64,7 +64,13 @@ function hsPlan(item,index,prior,chart,id,actor,now){
   nextIndex={...index,songs:nextRows,rev:Math.max(Date.parse(now),Number(index.rev||0)+1),count:nextRows.length,updatedAt:now,updatedBy:actor};
  }
  if(chart)hsAssert(typeof chart.source==='string'&&chart.format==='A4','invalid existing chart');
- const patched=hsPatchChart(chart?.source||'',item);
+ const canonical=prior?.title||item.title;
+ // Match existing chart and new source against the verified identity, not only its query alias.
+ const accepted=hits.length?[hits[0]]:[{t:canonical,a:[]}];
+ if(chart)hsAssert(hsMatches(hsTitle(chart.source),accepted).length===1,'existing chart title mismatch');
+ if(item.source)hsAssert(hsMatches(hsTitle(item.source),accepted).length===1,'incoming chart title mismatch');
+ const src=chart?.source||item.source;
+ const patched=src?hsPatchChart(chart?.source||'',{...item,title:hsTitle(src)}):'';
  const newChart=!chart&&!!patched;
  const chartChange=patched&&patched!==chart?.source?{...(chart||{title:item.title,fontPt:16,spacing:1.25,format:'A4'}),source:patched,updatedAt:now,updatedBy:actor}:null;
  const chartConflict=!!chart&&!!item.source&&chart.source!==item.source;
@@ -82,6 +88,7 @@ function hsUuid(){return Utilities.getUuid().replace(/-/g,'').slice(0,24);}
 function hsSyncOne(item,actor){
  const idx=hsRead('hymn_meta/index');hsAssert(idx&&Array.isArray(idx.data.songs),'existing index unavailable');
  const matches=hsMatches(item.title,idx.data.songs);hsAssert(matches.length<=1,'ambiguous title');
+ if(!matches.length)hsAssert(idx.data.songs.length<3000,'song index capacity reached; administrator review required');
  const id=matches.length?matches[0].i:hsUuid();hsAssert(HS_ID.test(id),'invalid song ID');
  const songPath='hymn_songs/'+id,chartPath='hymn_chord_layouts/'+id;
  const prior=hsRead(songPath),chart=hsRead(chartPath),now=new Date().toISOString();
