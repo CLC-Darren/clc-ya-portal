@@ -160,7 +160,7 @@ function render(){
   if(val||editing){const e=node(editing?'button':'span','hc-meta-value',name+'：'+(val||'—'));if(editing){e.type='button';e.addEventListener('click',()=>editMeta(tag));}if(tag==='key'){const line=node('div','hc-key-inline');line.append(e);if(editing){const keys=node('span','hc-key-actions');keys.append(makeAction('＋',()=>changeShift(1)),makeAction('原 Key',()=>changeShift(0)),makeAction('−',()=>changeShift(-1)));line.append(keys);}meta.append(line);}else meta.append(e);}
  }
  header.append(meta,title);const elements=[header];
- if(data.title!==lastYtTitle){lastYtTitle=data.title;window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:{title:data.title}}));}
+ const ytKey=data.title+'|'+selectedSongId;if(ytKey!==lastYtTitle){lastYtTitle=ytKey;window.dispatchEvent(new CustomEvent('hymn-chord-song',{detail:{title:data.title,id:selectedSongId}}));}
  let preferSharp=false,sourceSharp=false,meter='4/4',currentKey='';
  for(const r of data.rows){
   if(r.type==='key'){const k=transpose(r.value,shift);currentKey=k;sourceSharp=['G','D','A','E','B','F#'].includes(r.value.replace(/m$/,''));preferSharp=['G','D','A','E','B','F#'].includes(k);if(r!==headerKey)elements.push(node('div','hc-key','Key：'+k));}
@@ -343,7 +343,7 @@ async function loadNamed(title,songId=''){
   const snap=await window.db.collection('hymn_chord_layouts').doc(id).get();
   if(run!==loadGeneration||!active||!allowed()||window.auth.currentUser.uid!==user||source.value!==original)return;
   selectedSongId=id;
-  if(!snap.exists){if(title==='信心英雄'){source.value=sample;defaultState=snapshot();render();status.textContent='原始測試範本';return;}defaultState=snapshot();status.textContent='尚未匯入這首歌的和弦譜，可新增段落。';return;}
+  if(!snap.exists){if(title==='信心英雄'){source.value=sample;defaultState=snapshot();render();status.textContent='原始測試範本';return;}defaultState=snapshot();render();status.textContent='尚未匯入這首歌的和弦譜，可新增段落。';return;}
   const d=snap.data();if(typeof d.source!=='string'||!parse(d.source).rows.some(r=>r.type==='bars'))throw Error('和弦譜資料不完整');
   undoStack=[];redoStack=[];selected=null;source.value=d.source;fontPt=Math.max(10,Math.min(36,Number(d.fontPt)||16));spacing=Math.max(1,Math.min(2.5,Number(d.spacing)||1.25));
   defaultState=snapshot();restoreState(defaultState);
@@ -463,11 +463,11 @@ function init(){
  const tabs=$('workTabs');if(!tabs)return;
  tab=node('button','mode-tab rounded-lg border px-2.5 py-1.5 font-bold text-xs','🎸 和弦譜');
  tab.type='button';tab.id='tabChords';tab.hidden=true;tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');tab.setAttribute('aria-controls','hymnChordPanel');tabs.append(tab);
- tab.addEventListener('click',open);
+ tab.addEventListener('click',()=>{if(!active){window.dispatchEvent(new Event('hymn-tab-changed'));open();}});
  window.addEventListener('hymn-song-selected',syncCurrentSong);
  window.HymnChordView={isActive:()=>active,open,selection:()=>active?{title:parse(source.value).title,id:selectedSongId,selected:!!selectedSongKey}:null};
  // Capture before existing inline handlers; restore original view without altering existing functions.
- for(const id of ['tabPrint','tabPpt'])$(id).addEventListener('click',()=>close(false),true);
+ for(const id of ['tabPrint','tabPpt'])$(id).addEventListener('click',()=>{if($(id).getAttribute('aria-selected')!=='true')window.dispatchEvent(new Event('hymn-tab-changed'));close(false);},true);
  window.addEventListener('clc-admin-changed',sync);
  window.auth?.onAuthStateChanged(sync);
  sync();
