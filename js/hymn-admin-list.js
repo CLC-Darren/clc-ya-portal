@@ -91,6 +91,7 @@ async function writeSong(d) {
     const songSnap = await tx.get(songRef);
     const idxSnap = await tx.get(idxRef);
     const prev = songSnap.exists ? songSnap.data() : null;
+    if(d.expectedFill && (!prev||prev.origin!=='custom'||typeof prev.lyrics!=='string'||prev.lyrics.trim()||Number(prev.version||0)!==d.expectedVersion||H.normKey(prev.title)!==H.normKey(d.title)||H.normKey(prev.note||'')!==H.normKey(d.note||'')))throw new Error('待補歌詞資料已變更，請重新載入；不覆蓋現有歌詞。');
     // 批次覆蓋只可更新使用者剛剛指定的既有歌曲；若其他管理員已修改，停止覆蓋。
     if (d.expectedOverwrite) {
       if (d.origin === 'static-override' && !prev && d.expectedVersion === 0) {
