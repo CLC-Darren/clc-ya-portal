@@ -16,19 +16,19 @@ function haHeader(line){
  try{return {title:m[1].trim(),key:h[1],bpm:hsBpm(h[2])};}catch(e){return {title:m[1].trim(),error:e.message};}
 }
 function haParse(text){
- const songs=[],issues=[];let cur=null;
+ const songs=[],issues=[],setlist=[];let cur=null;
  function close(){
   if(!cur)return;
   const lines=cur.sections.filter(x=>x.lines.length).map(x=>x.label+'\n'+x.lines.join('\n')).join('\n\n');
   const plain=cur.sections.flatMap(x=>x.lines).join('\n');
   if(cur.error||!cur.walk||plain.length<25||plain.split('\n').filter(x=>x.trim().length>=3).length<2||lines.length>20000||cur.bad.length){
-   issues.push({title:cur.title,reason:cur.error||(!cur.walk?'缺少走法':cur.bad.length?'未辨識提示或段落':'歌詞不完整'),details:cur.bad});cur=null;return;
+   issues.push({title:cur.title,position:cur.position,reason:cur.error||(!cur.walk?'缺少走法':cur.bad.length?'未辨識提示或段落':'歌詞不完整'),details:cur.bad});cur=null;return;
   }
-  songs.push({title:cur.title,key:cur.key,bpm:cur.bpm,walk:cur.walk,lyrics:lines});cur=null;
+  songs.push({title:cur.title,position:cur.position,key:cur.key,bpm:cur.bpm,walk:cur.walk,lyrics:lines});cur=null;
  }
  for(const raw of String(text).replace(/^\uFEFF/,'').split(/\r\n?|\n/)){
   const l=raw.trim();if(!l)continue;
-  if(l.startsWith('【')){close();const h=haHeader(l);if(!h){issues.push({reason:'不完整歌名標題'});continue;}cur={...h,walk:'',sections:[],bad:[]};continue;}
+  if(l.startsWith('【')){close();const h=haHeader(l);if(!h){issues.push({reason:'不完整歌名標題'});continue;}const position=setlist.length+1;setlist.push({title:h.title,position,key:h.key||'',bpm:h.bpm||''});cur={...h,position,walk:'',sections:[],bad:[]};continue;}
   if(!cur)continue;
   if(/^走法\s*[:：]/.test(l)){if(cur.walk)cur.bad.push('重複走法');cur.walk=l.replace(/^走法\s*[:：]\s*/,'');continue;}
   if(!cur.walk){cur.bad.push('走法前有未辨識內容');continue;}
@@ -41,9 +41,9 @@ function haParse(text){
   if(label||!cur.sections.length)cur.sections.push({label:label||'Verse',lines:[]});
   if(body)cur.sections[cur.sections.length-1].lines.push(body);
  }
- close();const counts=new Map();for(const s of songs){const k=HS_NORM(s.title);counts.set(k,(counts.get(k)||0)+1);}const unique=[];
- for(const s of songs){if(counts.get(HS_NORM(s.title))>1){issues.push({title:s.title,reason:'同一文件重複歌名，暫不匯入'});continue;}unique.push(s);}
- return {songs:unique,issues};
+ close();const counts=new Map();for(const s of setlist){const k=HS_NORM(s.title);counts.set(k,(counts.get(k)||0)+1);}const unique=[];
+ for(const s of songs){if(counts.get(HS_NORM(s.title))>1){issues.push({title:s.title,position:s.position,reason:'同一文件重複歌名，暫不匯入'});continue;}unique.push(s);}
+ return {songs:unique,issues,setlist};
 }
 function haOpen(id,key){return DriveApp.getFolderByIdAndResourceKey(id,key);}
 function haToday(){return Date.parse(Utilities.formatDate(new Date(),HA_TZ,'yyyy-MM-dd')+'T00:00:00Z');}
@@ -94,14 +94,16 @@ function installHymnAutoSync(){
  console.log(JSON.stringify({ok:true,installed:plan}));
 }
 function stopHymnAutoSync(){const names=new Set(haTriggerPlan().map(x=>x.handler));for(const t of ScriptApp.getProjectTriggers())if(names.has(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);}
-function runHymnAutoSync(){
+function runHymnAutoSync(){return haRun(6);}
+function testHymnAutoSyncOne(){checkHymnAutoSync();return haRun(1);}
+function haRun(maxDocuments){
  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
  const deadline=Date.now()+240000;
  try{
   const {folder,actor}=hsQueue(),reports=haReportFolder(folder),docs=haCandidates(haOpen(HA_LYRICS,HA_LYRICS_KEY),haToday()),cache=new Map();let groups=null,count=0;
   const pending=docs.map(d=>({d,old:haPrior(reports,d.id)})).filter(x=>haNeedsWork(x.old?.data,x.d.modified)).sort((a,b)=>(Date.parse(a.old?.data?.processedAt||'')||0)-(Date.parse(b.old?.data?.processedAt||'')||0)||b.d.event.stamp-a.d.event.stamp);
   for(const {d,old} of pending){
-   if(count>=6||Date.now()>deadline)break;
+   if(count>=maxDocuments||Date.now()>deadline)break;
    count++;const parsed=haParse(haReadText(d.file)),results=[];
    let retry=false;
    if(!parsed.songs.length)parsed.issues.push({reason:'沒有可安全匯入的歌曲'});
@@ -113,12 +115,13 @@ function runHymnAutoSync(){
      const score=haFindScore(s.title,groups,cache);
      const item=hsValidateJob({kind:'hymn-sync-v1',songs:[{title:s.title,lyrics:s.lyrics,bpm:s.bpm,originalFolderUrl:score.url,lyricsSourceUrl:docUrl,category:'其他'}]})[0];
      const outcome=hsSyncOne(item,actor);
-     results.push({...outcome,key:s.key,bpm:s.bpm,walk:s.walk,scoreStatus:score.status,review:outcome.pendingChart?'待辨識原譜，禁止自動猜測':outcome.lyricsConflict?'既有歌詞不同，待確認':''});
-    }catch(e){retry=true;results.push({title:s.title,key:s.key,bpm:s.bpm,error:String(e.message||e).slice(0,160)});}
+     const previous=(old?.data?.songs||[]).find(x=>x.id===outcome.id&&x.aiFingerprint);const preserved=previous&&outcome.pendingChart?Object.fromEntries(Object.entries(previous).filter(([k])=>k.startsWith('ai')||k==='originalFileId')):{};
+     results.push({...outcome,...preserved,position:s.position,key:s.key,bpm:s.bpm,walk:s.walk,scoreStatus:score.status,review:outcome.pendingChart?'待辨識原譜，禁止自動猜測':outcome.lyricsConflict?'既有歌詞不同，待確認':''});
+    }catch(e){retry=true;results.push({title:s.title,position:s.position,key:s.key,bpm:s.bpm,error:String(e.message||e).slice(0,160)});}
    }
    const complete=!retry&&results.length===parsed.songs.length&&d.file.getLastUpdated().getTime()===d.modified;
    // One latest record per Drive file, so a revision never counts as a new service.
-   haSave(reports,d.id,old,{kind:'hymn-autosync-report-v2',fileId:d.id,document:d.file.getName(),sourceUrl:docUrl,modified:d.modified,event:d.event,processedAt:new Date().toISOString(),complete,issues:parsed.issues,songs:results});
+   haSave(reports,d.id,old,{kind:'hymn-autosync-report-v2',fileId:d.id,document:d.file.getName(),sourceUrl:docUrl,modified:d.modified,event:d.event,processedAt:new Date().toISOString(),complete,setlist:parsed.setlist,issues:parsed.issues,songs:results});
   }
   console.log(JSON.stringify({ok:true,candidates:docs.length,processed:count}));
  }finally{lock.releaseLock();}
