@@ -41,8 +41,8 @@ function haParse(text){
   if(label||!cur.sections.length)cur.sections.push({label:label||'Verse',lines:[]});
   if(body)cur.sections[cur.sections.length-1].lines.push(body);
  }
- close();const seen=new Set();const unique=[];
- for(const s of songs){const k=HS_NORM(s.title);if(seen.has(k)){issues.push({title:s.title,reason:'同一文件重複歌名'});continue;}seen.add(k);unique.push(s);}
+ close();const counts=new Map();for(const s of songs){const k=HS_NORM(s.title);counts.set(k,(counts.get(k)||0)+1);}const unique=[];
+ for(const s of songs){if(counts.get(HS_NORM(s.title))>1){issues.push({title:s.title,reason:'同一文件重複歌名，暫不匯入'});continue;}unique.push(s);}
  return {songs:unique,issues};
 }
 function haOpen(id,key){return DriveApp.getFolderByIdAndResourceKey(id,key);}
@@ -90,9 +90,9 @@ function runHymnAutoSync(){
  const deadline=Date.now()+240000;
  try{
   const {folder,actor}=hsQueue(),reports=haReportFolder(folder),docs=haCandidates(haOpen(HA_LYRICS,HA_LYRICS_KEY),haToday()),cache=new Map();let groups=null,count=0;
-  for(const d of docs){
+  const pending=docs.map(d=>({d,old:haPrior(reports,d.id)})).filter(x=>haNeedsWork(x.old?.data,x.d.modified)).sort((a,b)=>(Date.parse(a.old?.data?.processedAt||'')||0)-(Date.parse(b.old?.data?.processedAt||'')||0)||b.d.event.stamp-a.d.event.stamp);
+  for(const {d,old} of pending){
    if(count>=6||Date.now()>deadline)break;
-   const old=haPrior(reports,d.id);if(!haNeedsWork(old?.data,d.modified))continue;
    count++;const parsed=haParse(haReadText(d.file)),results=[];
    let retry=false;
    if(!parsed.songs.length)parsed.issues.push({reason:'沒有可安全匯入的歌曲'});
