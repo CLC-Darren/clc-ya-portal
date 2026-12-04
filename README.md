@@ -125,3 +125,9 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - [教會 Workspace 原始敬拜歌詞](https://drive.google.com/drive/folders/0B9m67CgdlSpeV29kS19QUTlJcGc?resourcekey=0-TrTkxvvxBogy61a4BRqiJg)：使用者指定自有歌詞來源，一檔可能多首。現有連線回傳 404，待恢復存取。
 - [歷年歌單排名](https://clc-ya-portal.pages.dev/reference/hymn-ranking/) 及 [樂譜索引](https://docs.google.com/spreadsheets/d/17YAuLZSf5LQu-C7vqK9EFeuAwdRdy1Aqmcx-Zc16X2E/edit) 優先作指路標，可能與原始歌詞庫略有出入；不重建全量 Catalog，找不到或有異動才增量修正原索引。
 - [統一 Reference／來源與工作流程](https://github.com/DX04L/ideas-incubator/blob/main/clc-hymn-site/reference/README.md)；[轉錄登錄檔](https://github.com/DX04L/ideas-incubator/blob/main/clc-hymn-site/hymn-import-registry.json)。歌詞原文留在授權來源及既有資料庫，不將私人歌詞檔公開至靜態站。
+
+### 歌詞與歌譜雙向同步｜永久開發原則（2026-12-04）
+- 任何新增、匯入或更新歌詞／歌譜的任務，都必須主動同步搜尋另一種資料，即使使用者沒有再提醒；缺少才補入，同一 Song ID，找不到則記錄待補及來源。
+- 歌詞來源優先順序：教會 Workspace 原始敬拜歌詞（https://drive.google.com/drive/folders/0B9m67CgdlSpeV29kS19QUTlJcGc?resourcekey=0-TrTkxvvxBogy61a4BRqiJg） > 舊歌詞庫 > 外部來源。教會版本較完整，遇版本差異以教會版本為優先比對及更新依據；已有不同內容先比較及保留，不能靜默覆蓋。
+- 沿用既有歷年歌單索引及樂譜索引定位年度、日期、原始文件；有缺漏或異動才增量更新原索引，不重建全量 Catalog。
+- 2026-12-04 已成功讀取 Workspace 2016–2026 年度資料夾，並從七份敬拜文件取得 Batch 002 八首缺少的歌詞。整合 JSON 包含十九首和弦譜及八首歌詞、原譜資料夾及歌詞來源；JS v23 單一歌曲交易新增／補齊，不覆蓋既有歌詞與歌譜。正式 Firebase 寫入及 Cloudflare 部署仍需使用者驗收；沒有發布損壞的 firestore.rules。You Are My All In All 已找到歌詞，但原譜尚待核對，暫不納入此批。
