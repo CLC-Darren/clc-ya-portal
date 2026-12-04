@@ -221,3 +221,8 @@ button.hc-boundary{cursor:pointer;z-index:2}
 .hc-page .hc-song-meta .hc-meta-value,.hc-page .hc-meta-label,.hc-page .hc-meta-field{
  font-size:inherit;font-weight:inherit;line-height:inherit;
 }
+
+/* Keep chord warnings in editor dialogs/tooltips, not the score surface. Align toolbar with paper lyrics. */
+.hc-editing .hc-warning,.hc-editing .hc-warning .hc-measure-label{background:transparent;color:inherit;text-decoration:none!important}
+.hc-editing .hc-warning::after,.hc-editing .hc-warning .hc-beat::after{background:#d9dde0}
+@media screen and (min-width:1024px){.hc-panel{padding-top:0}.hc-preview-head{padding-left:8px;padding-right:8px}}
