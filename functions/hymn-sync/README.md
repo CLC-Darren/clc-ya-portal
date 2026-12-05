@@ -63,3 +63,9 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 6. 再進第二階段。
 ### Problem Solving / Tool-First
 依 DX04L/ideas-incubator DEV-PRINCIPLES.md 1-4/1-5/1-7：以官方原生 OAuth/IAM、唯讀診斷、最小修正優先；AI 判斷，GitHub Actions 跑回歸，使用者只做真機授權。Playwright 留給第二階段網站驗收；不把單元測試當實機成功。後續可改善錯誤摘要顯示，但不為本次授權先改核心。私人帳號的 ChatGPT Drive 連接器不一定可直接提交 Workspace 私人佇列，手動指定歌曲工作流待另驗，勿共享或放寬佇列安全。
+
+## 2026-12-05 上午驗收更新（優先於凌晨交接）
+- 09:10 實機已讀 Firestore index：ok:true、songs:1023、writeTest:false。先前 HTTP 403 已排除，讀取通過，寫入仍待驗收。
+- DocumentApp.openById 拒絕 documents.readonly；使用者修正本機 manifest 為 auth/documents 後，09:32 checkHymnAutoSync 完成，mode:read-only、candidates:15、scoreGroups:14，樣本歌名/Key/BPM 解析成功。同步 GitHub manifest；程式仍僅讀來源 Docs，不寫來源文件。授權範圍較原先大。
+- 下一步 checkHymnGemini，再 testHymnAutoSyncOne、testHymnGeminiOne，查實際入庫及網站回讀，驗收後才啟用排程。尚無真實寫入或 Gemini 轉錄成功證據。
+- 新需求：快歌10首、慢歌10首，四批各5首，先比對既有歌曲並補齊缺項。ChatGPT Drive connector 查 Workspace 私人佇列回404，不能直接提交工作；保持私人佇列安全，待另驗工作流。每日12首及每批2首的 Gemini 自動轉錄限制不變。尚未確認任何一首新需求已入庫。
