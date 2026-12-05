@@ -155,3 +155,9 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - [安裝及維護](functions/hymn-sync/README.md)：Apps Script 主動掃描江翠、新莊、林口主日 Google Docs，每日兩次，增量同步歌詞及缺少的 BPM/原譜連結。沿用 v1 安全寫入；待辨識和弦譜進私人報告，不自動猜測、不使用付費 AI。正式授權及排程尚未啟用。
 - 未來新增歌曲仍須雙向搜尋；AI 只處理原譜轉錄及格式疑難，不重掃已處理文件。原始歌詞以教會 Workspace 為準，差異不靜默覆蓋。
 - 另：和弦譜公開讀取規則已修復 GitHub 檔案，正式 Firebase 規則尚未發布；僅需更新和弦譜讀取條件，不應整份覆蓋未核對的線上規則。
+
+
+### 2026-12-05｜歌詞管理完整度及站內分享短網址
+- 紙本歌詞 `/h/l`、PPT 製作 `/h/p`、和弦譜 `/h/c`：原頁籤右鍵與 Share 共用短網址；選定資料庫歌曲時附原 Song ID，Worker 從現有索引解析歌名及版本；無 ID 則以短參數 `s` 傳歌名。不串 94s、不新增短網址資料庫或寫入權限；舊長網址仍可用，原權限不變。
+- 歌詞管理後台新增啟用歌曲數、歌詞、歌譜、兩者皆有、缺譜與讀取未知統計，以及全部／歌詞／歌譜篩選；歌詞與歌譜可重疊。空白格及 N.C. 不算有效和弦譜；與完整度稽核共用判定。每頁工作階段快取歌譜結果，可按更新統計重新讀取；讀取失敗不當作缺譜。未修改正式資料或 Firestore Rules。
+- 已重新讀取修改後七個 JS 檔並通過語法檢查，14 項實際函式與 mock 篩選斷言通過。追加 `node --test tests/hymn-share-completeness.test.cjs`（含 Worker 模擬轉址）；完整 Node 測試、GitHub Actions／Playwright 與 Cloudflare 正式部署後右鍵／Share、手機、登入角色及統計回讀仍待驗證。沿用既有測試方向，未新增安裝或付費依賴。
