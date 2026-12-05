@@ -56,9 +56,9 @@ test('configurable daily score budget',()=>{const f=gem.exports.hgDailyLimit;ass
 const ranked={exports:{}};
 new Function('module',['Code.gs','AutoSync.gs','Gemini.gs','RankedBatch.gs'].map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n'))(ranked);
 const {rbClassify,rbState,rbRunnable,RB_RANK,RB_PRIOR}=ranked.exports;
-test('Ranked batch snapshot is the actual three-year 536-title ranking and 50-title prior registry',()=>{
- assert.equal(RB_RANK.length,536);assert.equal(RB_RANK.reduce((n,r)=>n+r[1],0),3790);assert.equal(RB_PRIOR.length,50);
- assert.equal(new Set(RB_PRIOR).size,50);assert.deepEqual(RB_RANK[0].slice(0,2),['在祢沒有難成的事',73]);
+test('Ranked batch snapshot is the actual one-year 352-title ranking and 50-title prior registry',()=>{
+ assert.equal(RB_RANK.length,352);assert.equal(RB_RANK.reduce((n,r)=>n+r[1],0),1293);assert.equal(RB_PRIOR.length,50);
+ assert.equal(new Set(RB_PRIOR).size,50);assert.deepEqual(RB_RANK[0].slice(0,2),['耶和華是應當稱頌的',23]);
 });
 test('Ranked batch trusts database categories, excludes prior Song IDs and never guesses unknown categories',()=>{
  const e=(i,t,c,a=[])=>({i:i.repeat(24),t,c,a,on:true});
