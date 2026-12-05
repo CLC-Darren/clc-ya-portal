@@ -296,6 +296,12 @@ service cloud.firestore {
     }
 
     // 每分頁 session、歌曲、事件類別各一筆。訪客可新增，僅管理員可查詢。
+    // 聚會歌單同步快照：僅管理員讀取；Apps Script 使用既有 IAM，不允許前端寫入。
+    match /hymn_setlists/{docId} {
+      allow get: if isAdmin();
+      allow list, write: if false;
+    }
+
     match /hymn_usage/{eventId} {
       function validUsage(data) {
         return data.keys().hasAll(['songId', 'title', 'kind', 'action', 'createdAt'])

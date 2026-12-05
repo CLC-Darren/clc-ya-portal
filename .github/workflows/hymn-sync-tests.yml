@@ -3,6 +3,14 @@ on:
   push:
     paths:
       - 'functions/hymn-sync/**'
+      - 'js/hymn-admin-setlists.js'
+      - 'js/hymn-admin-core.js'
+      - 'js/hymn-admin-tabs.js'
+      - '_worker.js'
+      - 'firestore.rules'
+      - 'admin-hymns.html'
+      - 'reference/hymn-ranking/**'
+      - 'lyrics-db/hymn-ranking-snapshot.html'
       - '.github/workflows/hymn-sync-tests.yml'
   workflow_dispatch:
 permissions:

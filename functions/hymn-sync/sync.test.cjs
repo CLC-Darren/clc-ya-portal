@@ -87,3 +87,82 @@ test('Ranked batch does not repeat a same-day failed AI attempt or completed tas
  assert.equal(rbRunnable({status:'review-required'},'2026-12-05'),false);
  assert.equal(rbRunnable({status:'pending'},'2026-12-05'),true);
 });
+
+test('setlist date parser rejects ambiguous ranges and carries merged date',()=>{
+ const x={exports:{}};new Function('module',fs.readFileSync(__dirname+'/AutoSync.gs','utf8'))(x);
+ assert.equal(x.exports.slDateCell('12月6日','2026'),'2026-12-06');
+ assert.equal(x.exports.slDateCell('2026/02/30',''),'');
+ assert.equal(x.exports.slDateCell('12/6.12/7','2026'),'');
+ const parsed=x.exports.slParseRows([['年份','日期','','','','詩歌'],['2026','12月6日','','','1','甲','D，70','1-C'],['','','','','2','乙','E，140','C'],['','12/6.12/7','','','1','不明'],['','','','','2','不得沿用日期']], '江翠主日',1396603695);
+ assert.deepEqual(parsed.records.map(r=>[r[0],r[2],r[4],r[5]]),[['甲','2026-12-06',70,'1'],['乙','2026-12-06',140,'2']]);
+});
+test('setlist week groups Saturday and Sunday; ranking does not count future plans',()=>{
+ const x={exports:{}};new Function('module',fs.readFileSync(__dirname+'/../../js/hymn-admin-setlists.js','utf8'))(x);
+ assert.deepEqual(x.exports.slBounds('2026-12-06'),['2026-11-30','2026-12-06']);
+ assert.equal(x.exports.slMatches('@江翠','江翠青晚崇'),true);
+ assert.deepEqual(x.exports.slRank([['甲','江翠主日','2026-12-06','2026-12-06'],['甲','江翠主日','2026-12-13','2026-12-13']], '2026-12-06'),[{title:'甲',count:1,last:'2026-12-06',rank:1}]);
+});
+test('setlist private entry is admin-gated and legacy asset relocated',()=>{
+ const worker=fs.readFileSync(__dirname+'/../../_worker.js','utf8');
+ assert.match(worker,/api\/hymn-admin-setlists[\s\S]{0,250}adminRole\(request, env\)\) !== 'admin'/);
+ assert.match(worker,/lyrics-db\/hymn-ranking-snapshot/);
+ const old=fs.readFileSync(__dirname+'/../../reference/hymn-ranking/index.html','utf8');
+ assert.doesNotMatch(old,/"records":/);assert.match(old,/admin-hymns\.html#setlists/);
+ const rules=fs.readFileSync(__dirname+'/../../firestore.rules','utf8');
+ assert.match(rules,/match \/hymn_setlists\/\{docId\} \{\s*allow get: if isAdmin\(\);\s*allow list, write: if false;/);
+});
+
+test('rolling rank starts with original 1293 occurrences; old period expires and previews never count',()=>{
+ const x=auto.exports;
+ const base=x.slRollingRank(x.SL_RANK_SEED,[],'2026-12-04');
+ assert.equal(base.records,1293);assert.equal(base.ranking.length,352);
+ assert.deepEqual(base.period,['2025-12-05','2026-12-04']);
+ const live=[['甲','江翠主日','2026-12-06','2026-12-06',70],['乙','林口主日','2026-12-06','2026-12-06',80,'','','',null,'',null,'docs-only'],['丙','林口主日','2026-12-13','2026-12-13',90]];
+ const rank=x.slRollingRank(x.SL_RANK_SEED,live,'2026-12-06');
+ assert.deepEqual(rank.period,['2025-12-07','2026-12-06']);assert.ok(rank.ranking.some(r=>r[0]==='甲'));assert.ok(!rank.ranking.some(r=>['乙','丙'].includes(r[0])));
+ assert.equal(x.slRollingRank(x.SL_RANK_SEED,[],'2027-12-05').records,0);
+});
+test('same service Sheet and Docs are not double counted; docs-only preview kept',()=>{
+ const x=ranked.exports;
+ const sheet=[['甲','江翠主日','2026-12-06','2026-12-06',70,'1','D','1-C',2,'',1]];
+ const doc=[['甲','江翠主日','2026-12-06','2026-12-06',70,'1','D','1-C',null,'https://docs.google.com/document/d/abc/edit',null,'docs-only']];
+ const other=[['乙','林口青崇','2026-12-13','2026-12-13',120,'1','A','1-C',null,'https://docs.google.com/document/d/def/edit',null,'docs-only']];
+ const notes=[],out=x.slMergeDocs(sheet,[doc,other],notes);
+ assert.equal(out.length,2);assert.equal(out[0][9],doc[0][9]);assert.equal(out[1][11],'docs-only');assert.equal(notes.length,0);
+ const duplicate=x.slMergeDocs([], [doc,doc], []);assert.equal(duplicate.length,0);
+});
+test('Worker rejects unauthorized and viewer requests before reading protected historical assets',async()=>{
+ const source=fs.readFileSync(__dirname+'/../../_worker.js','utf8');
+ const project='clc-ya-portal',jwt=role=>['x',Buffer.from(JSON.stringify({email:role+'@example.invalid',email_verified:true,aud:project,iss:'https://securetoken.google.com/'+project,exp:Math.floor(Date.now()/1000)+1000})).toString('base64url'),'x'].join('.');
+ const mockFetch=async(url,opts)=>{const token=opts?.headers?.authorization||'';const email=JSON.parse(Buffer.from(token.split('.')[1],'base64url')).email;const role=email.split('@')[0];return new Response(JSON.stringify({fields:{role:{stringValue:role},active:{booleanValue:true},email:{stringValue:email}}}),{status:200});};
+ const app=new Function('fetch',source.replace(/export default\s*\{/,'const exportedWorker = {')+'\nreturn exportedWorker;')(mockFetch);
+ const snapshot=fs.readFileSync(__dirname+'/../../lyrics-db/hymn-ranking-snapshot.html','utf8');let reads=0;
+ const env={ASSETS:{fetch:async()=>{reads++;return new Response(snapshot);}}};
+ const origin='https://example.invalid';
+ for(const auth of ['', 'Bearer '+jwt('viewer')]){const r=await app.fetch(new Request(origin+'/api/hymn-admin-setlists',{headers:{authorization:auth}}),env);assert.equal(r.status,401);}
+ assert.equal(reads,0);assert.equal((await app.fetch(new Request(origin+'/lyrics-db/hymn-ranking-snapshot.html'),env)).status,404);assert.equal(reads,0);
+ const r=await app.fetch(new Request(origin+'/api/hymn-admin-setlists',{headers:{authorization:'Bearer '+jwt('admin')}}),env);
+ assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal((await r.json()).records.length,14449);assert.ok(reads>0);
+});
+
+test('source-specific new zhuang youth year rollover and sacrament / ending cues',()=>{
+ const x=auto.exports;
+ const dates=[['2022/12/17','','','1','甲','A，120'],['12月24日','','','1','甲','A，120'],['1月7日','','','1','甲','A，120'],['12月30日','','','1','甲','A，120'],['1月6日','','','1','甲','A，120'],['12月28日','','','1','甲','A，120'],['1月4日','','','1','甲','A，120'],['12月27日','','','1','甲','A，120'],['1月3日','','','1','甲','A，120'],['12月5日','','','1','尊貴全能神','F，146'],['','','','2','勝過這世界','G，144'],['','','','3','穿越時空的愛','F，63'],['','','','4','Ending worship 第1首','F，146']];
+ const rows=x.slParseRows(dates,'新莊青崇',1).records;
+ assert.equal(rows.length,4);assert.equal(rows[0][2],'2026-12-05');assert.equal(rows[3][0],'尊貴全能神');assert.equal(rows[3][11],'cue-only');
+ const sr=x.slParseRows([['2026','12月5日','','','聖','你愛永不變','D，72']], '江翠青晚崇',1);assert.equal(sr.records.length,1);
+ const rank=x.slRollingRank([],rows,'2026-12-06');assert.equal(rank.records,3);
+});
+test('source filename 林口青崇主日 matches unique same-branch 林口主日 song list',()=>{
+ const x=ranked.exports;
+ const names=['一同齊聲宣揚','願讚美充滿','耶穌基督'];
+ const sheet=names.map((n,i)=>[n,'林口主日','2026-12-13','2026-12-13',null,String(i+1),'','',i+10,'',1270186868,'sheet']);
+ const doc=names.map((n,i)=>[n,'林口青崇','2026-12-13','2026-12-13',null,String(i+1),'','',null,'https://docs.google.com/document/d/abc/edit',null,'docs-only']);
+ const notes=[],out=x.slMergeDocs(sheet,[doc],notes);
+ assert.equal(out.length,3);assert.ok(out.every(r=>r[9]===doc[0][9]&&r[1]==='林口主日'));assert.equal(notes.length,1);
+});
+test('all historical unknown ranges stay available while future live songs are excluded',()=>{
+ const x={exports:{}};new Function('module',fs.readFileSync(__dirname+'/../../js/hymn-admin-setlists.js','utf8'))(x);
+ const rows=[['歷史','活動','2026-01-01','2026-12-31',null,null,null,null,null,null,null,'historical'],['預排','江翠主日','2026-12-13','2026-12-13',null]];
+ assert.deepEqual(x.exports.slRank(rows,'2026-12-06').map(r=>r.title),['歷史']);
+});

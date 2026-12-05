@@ -109,6 +109,7 @@
             <li tabindex="0" data-nav="songs" class="lfa-nav-item lfa-on" onclick="HymnAdmin.navTo('songs')"><div class="lfa-nav-left"><span class="ha-nav-label">🎼 歌詞清單</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
             <li tabindex="0" data-nav="subs" class="lfa-nav-item" onclick="HymnAdmin.navTo('subs')"><div class="lfa-nav-left"><span class="ha-nav-label">📥 待審核</span></div><div class="lfa-nav-right"><span id="subsCount" class="hidden ha-badge"></span><span class="lfa-chev">›</span></div></li>
             <li tabindex="0" id="tabBtnUsage" data-nav="usage" class="lfa-nav-item hidden" onclick="HymnAdmin.navTo('usage')"><div class="lfa-nav-left"><span class="ha-nav-label">📊 使用紀錄</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+            <li tabindex="0" id="tabBtnSetlists" data-nav="setlists" class="lfa-nav-item hidden" onclick="HymnAdmin.navTo('setlists')"><div class="lfa-nav-left"><span class="ha-nav-label">🎵 聚會歌單</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
             <li tabindex="0" data-nav="trash" class="lfa-nav-item" onclick="HymnAdmin.navTo('trash')"><div class="lfa-nav-left"><span class="ha-nav-label">🗑️ 回收桶</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
           </ul>
           <div class="lfa-side-title">設定</div>
@@ -233,6 +234,40 @@
         </div>
       </div>
 
+      <!-- ===== 聚會歌單（Admin only） ===== -->
+      <div id="tabSetlists" class="hidden">
+        <div class="lfa-card">
+          <div class="lfa-card-head"><div class="lfa-card-title">聚會歌單</div><div class="lfa-card-sub">全教會歷年活動歌單｜僅管理員可讀取</div></div>
+          <div class="lfa-tools flex flex-wrap gap-2">
+            <button type="button" class="lfa-btn lfa-btn-primary" data-sl-mode="weekly" aria-pressed="true">每週歌單</button>
+            <button type="button" class="lfa-btn lfa-btn-secondary" data-sl-mode="ranking" aria-pressed="false">常用歌曲</button>
+            <button type="button" class="lfa-btn lfa-btn-secondary" data-sl-mode="history" aria-pressed="false">歌曲歷史</button>
+            <button type="button" id="slRefresh" class="lfa-btn lfa-btn-secondary">重新讀取</button>
+          </div>
+          <div class="lfa-tools flex flex-wrap gap-2">
+            <label class="lfa-field"><span class="lfa-field-label">分堂／聚會</span><select id="slScope" class="lfa-input"><option value="">全教會</option></select></label>
+            <label class="lfa-field flex-1 min-w-48"><span class="lfa-field-label">歌曲搜尋</span><input id="slSearch" type="search" class="lfa-input" placeholder="輸入歌名" autocomplete="off"></label>
+          </div>
+          <div id="slWeekTools" class="lfa-tools flex flex-wrap items-end gap-2">
+            <button id="slPrev" class="lfa-btn lfa-btn-secondary" type="button">‹ 上一週</button>
+            <label class="lfa-field"><span class="lfa-field-label">選擇日期（週一至週日）</span><input id="slWeek" class="lfa-input" type="date"></label>
+            <button id="slNext" class="lfa-btn lfa-btn-secondary" type="button">下一週 ›</button>
+            <button id="slThisWeek" class="lfa-btn lfa-btn-secondary" type="button">本週</button>
+          </div>
+          <div id="slRankTools" class="lfa-tools hidden flex flex-wrap gap-2">
+            <label class="lfa-field"><span class="lfa-field-label">期間</span><select id="slPeriod" class="lfa-input"><option value="1">近一年</option><option value="3">近三年</option><option value="all">歷年</option><option value="custom">自訂</option></select></label>
+            <label class="lfa-field"><span class="lfa-field-label">開始日期</span><input id="slFrom" class="lfa-input" type="date"></label>
+            <label class="lfa-field"><span class="lfa-field-label">結束日期</span><input id="slTo" class="lfa-input" type="date"></label>
+          </div>
+          <div class="lfa-card-body">
+            <p id="slStatus" class="lfa-hint" role="status"></p>
+            <p id="slSummary" class="lfa-label"></p>
+            <div id="slResults"></div>
+            <button id="slMore" type="button" class="lfa-btn lfa-btn-secondary hidden">顯示更多</button>
+          </div>
+        </div>
+      </div>
+
       <!-- ===== 回收桶：刪除的歌保留 30 天 ===== -->
       <div id="tabTrash" class="hidden">
         <div class="lfa-card">
@@ -344,11 +379,12 @@
   <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
   <script src="js/hymn-core.js?v=20261205-completeness"></script>
   <script src="js/hymn-autolabel.js?v=20261111"></script>
-  <script src="js/hymn-admin-core.js?v=20261205-completeness"></script>
+  <script src="js/hymn-admin-core.js?v=20261206-setlists"></script>
   <script src="js/hymn-admin-list.js?v=20261205-completeness"></script>
   <script src="js/hymn-admin-editor.js?v=20261130-yt"></script>
   <script src="js/hymn-admin-bulk.js?v=20261204-fill"></script>
   <script src="js/hymn-admin-tools.js?v=20261129-shell"></script>
-  <script src="js/hymn-admin-tabs.js?v=20261205-completeness"></script>
+  <script src="js/hymn-admin-setlists.js?v=20261206"></script>
+  <script src="js/hymn-admin-tabs.js?v=20261206-setlists"></script>
 </body>
 </html>
