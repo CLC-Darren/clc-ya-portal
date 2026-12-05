@@ -1,0 +1,58 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {shareUrl}=require('../js/hymn-navigation.js');
+const H=require('../js/hymn-core.js');
+const id='0123456789abcdef01234567';
+test('three short share routes and exact version identity',()=>{
+  assert.equal(shareUrl('print'),'https://clc-ya-portal.pages.dev/h/l');
+  assert.equal(shareUrl('ppt'),'https://clc-ya-portal.pages.dev/h/p');
+  assert.equal(shareUrl('chords',{selected:true,title:'同名歌曲',id}),'https://clc-ya-portal.pages.dev/h/c/'+id);
+  assert.equal(shareUrl('ppt',{selected:true,title:'愛 & 盼望'}),'https://clc-ya-portal.pages.dev/h/p?s='+encodeURIComponent('愛 & 盼望'));
+  assert.equal(shareUrl('print',{selected:false,title:'Private draft',id}),'https://clc-ya-portal.pages.dev/h/l');
+});
+test('empty templates and comments are not saved chords',()=>{
+  assert.equal(H.hasChordSource('{start_of_grid: V}\n| [clc:left=repeatStart] . | N.C. | . | . |\n{end_of_grid}'),false);
+  assert.equal(H.hasChordSource('{comment: A C D}'),false);
+  assert.equal(H.hasChordSource('{start_of_grid: V}\n| C | . | F#m7 | Bsus4 :|\n{end_of_grid}'),true);
+  assert.equal(H.hasChordSource('{sog: C}\n|: 1. [clc:time=4/4] B♭maj7/D ~ . |\n{eog}'),true);
+});
+test('short routes resolve using mocked index without writing data',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../_worker.js'),'utf8');
+  const from=source.indexOf('    const hymnShort ='),to=source.indexOf('    // 場地查詢短網址',from);
+  assert.ok(from>=0&&to>from);
+  const run=new Function('request','env','firestoreIndex','fsState','response','return (async()=>{const url=new URL(request.url);'+source.slice(from,to)+'})()');
+  const fakeIndex=async()=>({songs:[{id,title:'同名歌曲',active:true}]});
+  const req=p=>new Request('https://clc-ya-portal.pages.dev'+p);
+  const json=(v,status)=>new Response(JSON.stringify(v),{status});
+  const r=await run(req('/h/c/'+id),{},fakeIndex,{},json);
+  assert.equal(r.status,302);
+  const dest=new URL(r.headers.get('location'));
+  assert.equal(dest.pathname,'/hymn-lyrics.html');
+  assert.equal(dest.searchParams.get('mode'),'chords');
+  assert.equal(dest.searchParams.get('song'),'同名歌曲');
+  assert.equal(dest.searchParams.get('songId'),id);
+  const p=await run(req('/h/p'),{},fakeIndex,{},json);
+  assert.equal(new URL(p.headers.get('location')).searchParams.get('mode'),'ppt');
+  const missing=await run(req('/h/l/'+id),{},async()=>({songs:[]}),{},json);
+  assert.equal(missing.status,404);
+  const unavailable=await run(req('/h/l/'+id),{},async()=>null,{},json);
+  assert.equal(unavailable.status,503);
+  const post=await run(new Request(req('/h/l'),{method:'POST'}),{},fakeIndex,{},json);
+  assert.equal(post.status,405);
+});
+test('content filters overlap and unknown chord read is not missing',()=>{
+  const S={rows:[{id:'1',active:true,hasLyrics:true,title:'甲',category:'快歌',aliases:[]},{id:'2',active:true,hasLyrics:false,title:'乙',category:'快歌',aliases:[]},{id:'3',active:true,hasLyrics:true,title:'丙',category:'慢歌',aliases:[]},{id:'4',active:false,hasLyrics:true,title:'丁',category:'慢歌',aliases:[]}],chordMap:new Map([['1',true],['2',true],['3',false]]),f:{},chordScanning:false};
+  const nodes={fSearch:{value:''},hymnCompleteness:{textContent:''},refreshCompleteness:{disabled:false}};
+  const source=fs.readFileSync(path.join(__dirname,'../js/hymn-admin-list.js'),'utf8');
+  const a=new Function('S','H','$',source+'\nreturn {filtered,renderCompleteness};')(S,H,k=>nodes[k]);
+  assert.equal(a.filtered().length,4);
+  S.f.content='lyrics';assert.equal(a.filtered().length,3);
+  S.f.content='chords';assert.equal(a.filtered().length,2);
+  S.f.cat='慢歌';assert.equal(a.filtered().length,0);
+  a.renderCompleteness();
+  assert.match(nodes.hymnCompleteness.textContent,/啟用歌曲 3｜歌詞 2｜歌譜 2｜兩者皆有 1｜缺歌譜 1/);
+  S.chordMap.delete('3');a.renderCompleteness();
+  assert.match(nodes.hymnCompleteness.textContent,/缺歌譜 0｜未知 1/);
+});
