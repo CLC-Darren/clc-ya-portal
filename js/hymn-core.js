@@ -288,7 +288,21 @@
     });
   }
 
-  const api = { normKey, good, isLabelLine, frontendMisreads, canonicalLabel, stripBrackets, parseLyrics, serialize, normalizeLyrics,
+  function hasChordSource(source){
+ if(typeof source!=='string'||!source.trim())return false;
+ let inGrid=false;
+ for(const raw of source.split(/\r?\n/)){
+  const line=raw.trim();
+  if(/^\{(?:start_of_grid|sog)(?::[^}]*)?\}$/i.test(line)){inGrid=true;continue;}
+  if(/^\{(?:end_of_grid|eog)\}$/i.test(line)){inGrid=false;continue;}
+  if(!inGrid||!line.startsWith('|'))continue;
+  const tokens=line.replace(/\[clc:[^\]]*\]/g,'').normalize('NFKC').replace(/♭/g,'b').replace(/♯/g,'#').replace(/♮/g,'').split(/[\s|:~]+/);
+  if(tokens.some(t=>/^[A-G][#b]?(?:(?:maj|min|m|dim|aug|sus|add|no|alt|[0-9+#b°øΔ()-])*)(?:\/[A-G][#b]?)?$/i.test(t)))return true;
+ }
+ return false;
+}
+
+  const api = { hasChordSource, normKey, good, isLabelLine, frontendMisreads, canonicalLabel, stripBrackets, parseLyrics, serialize, normalizeLyrics,
     dedupeSections, analyze, parseAliases, findSimilar, versionConflict, charCount, docxParagraphs, fromParagraphs, readDocx, readWord, sectionKind, orderSections };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HymnCore = api;
