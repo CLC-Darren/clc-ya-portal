@@ -42,6 +42,8 @@
     }
 
     function hideSuggestions() {
+      clearTimeout(suggestTimer);
+      ++suggestSeq;
       const box = document.getElementById('hymnSuggest');
       if (!box) return;
       box.classList.add('hidden');
@@ -57,7 +59,6 @@
       const words = (v.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, ' ').match(/[A-Za-z0-9]+(?:[,.'’][A-Za-z0-9]+)*/g) || []).length;
       return cjk + words;
     }
-    const isDesktopSearch = () => window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches;
 
     function renderSuggestions(items) {
       const box = document.getElementById('hymnSuggest');
@@ -76,7 +77,7 @@
           ${it.category ? `<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escapeSongText(it.category)}</span>` : ''}
         </button>`).join('');
       box.classList.remove('hidden');
-      if (isDesktopSearch() && items.length) setSuggestActive(0);
+      setSuggestActive(0);
     }
 
     function setSuggestActive(index) {
@@ -353,10 +354,10 @@
       input.addEventListener('input', syncHymnSearchClear);
       initHymnVoice();
       input.addEventListener('input', () => {
-        clearTimeout(suggestTimer);
+        hideSuggestions();
         const q = input.value.trim();
-        if (!q) { hideSuggestions(); return; }
-        const seq = ++suggestSeq;
+        if (!q) return;
+        const seq = suggestSeq;
         suggestTimer = setTimeout(async () => {
           try {
             const items = await fetchSuggestions(q);
@@ -379,29 +380,26 @@
         else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setSuggestActive((suggestActive - 1 + n) % n); }
         else if (e.key === 'Enter') {
           e.preventDefault();
-          if (suggestActive >= 0) {
-            pickSuggestion(suggestActive);
-          } else if (isDesktopSearch()) {
-            if (n > 0) {
-              pickSuggestion(0);
-            } else {
-              const q = input.value.trim();
-              if (!q) { fetchAllSongs(); return; }
-              clearTimeout(suggestTimer);
-              const seq = ++suggestSeq;
-              try {
-                const items = await fetchSuggestions(q);
-                if (seq === suggestSeq && items.length) {
-                  suggestItems = items;
-                  await pickSuggestion(0);
-                  return;
-                }
-              } catch (_) {}
-              fetchAllSongs();
-            }
-          } else {
-            fetchAllSongs();
+          if (n > 0) {
+            await pickSuggestion(suggestActive >= 0 ? suggestActive : 0);
+            return;
           }
+          const q = input.value.trim();
+          hideSuggestions();
+          if (!q) { fetchAllSongs(); return; }
+          const seq = suggestSeq;
+          try {
+            const items = await fetchSuggestions(q);
+            if (seq !== suggestSeq || input.value.trim() !== q) return;
+            if (items.length) {
+              suggestItems = items;
+              await pickSuggestion(0);
+              return;
+            }
+          } catch (_) {
+            if (seq !== suggestSeq || input.value.trim() !== q) return;
+          }
+          if (seq === suggestSeq && input.value.trim() === q) fetchAllSongs();
         }
         else if (e.key === 'Escape') hideSuggestions();
       });
