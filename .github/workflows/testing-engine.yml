@@ -1,0 +1,57 @@
+name: Testing Engine v1
+on:
+  pull_request:
+    paths: ['testing-engine/**', '.github/workflows/testing-engine.yml']
+  push:
+    branches: [main]
+    paths: ['testing-engine/**', '.github/workflows/testing-engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testing-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node testing-engine/runner.mjs unit L3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testing-engine-unit
+          path: testing-engine/report-unit.json
+          if-no-files-found: warn
+          retention-days: 14
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated pinned browser dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/testing-engine-deps" --no-save --ignore-scripts playwright@1.58.2
+          ln -s "$RUNNER_TEMP/testing-engine-deps/node_modules" node_modules
+          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Run browser fixtures
+        run: |
+          node testing-engine/runner.mjs browser L3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testing-engine-browser
+          path: testing-engine/report-browser.json
+          if-no-files-found: warn
+          retention-days: 14
