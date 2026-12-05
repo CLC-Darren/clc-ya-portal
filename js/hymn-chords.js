@@ -735,7 +735,7 @@ async function exportHymnCompleteness(){
     ]);
     const song=s.data()||{},chart=c.data()||{},src=typeof chart.source==='string'?chart.source:'';
     const hasLyrics=s.exists&&song.active===true&&typeof song.lyrics==='string'&&!!song.lyrics.trim();
-    const hasChord=!!src&&parse(src).rows.some(r=>r.type==='bars'&&r.bars.some(b=>/[A-G]/.test(b)));
+    const hasChord=window.HymnCore.hasChordSource(src);
     const originalFolderUrl=originalLink(src)||catalogOriginal(e.t,window.HymnOriginalFolders)||'';
     return {id:e.i,title:e.t,aliases:e.a||[],category:e.c||'',active:s.exists&&song.active===true,hasLyrics,hasChord,hasOriginalFolder:!!originalFolderUrl,originalFolderUrl,originalFolderStored:!!originalLink(src),complete:hasLyrics&&hasChord&&!!originalFolderUrl};
    }));
