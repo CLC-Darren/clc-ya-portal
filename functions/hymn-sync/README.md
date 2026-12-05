@@ -190,3 +190,10 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 ### 2026-12-06｜私人報告驗收（使用者提供兩份 JSON）
 - 261213 新莊主日、林口青崇主日兩份 event report 均 complete:true，issues:[]；共六首，全部 pendingLyrics:false、pendingChart:false，五首 wrote:false、一首（耶穌基督）wrote:true、bpmOrLinkFilled:true。五首 lyricsConflict:true，保留既有歌詞；兩首 scoreStatus:not-found，但既有歌譜不缺。確認真實同步、去重保護及 metadata commit 成功；未獨立讀回該欄位，尚不能宣稱完整回讀驗收。Gemini attempts:0，真實轉錄仍待自然候選；不重跑已完成測試。既有四個 triggers 已啟用。
 - 建議後台聚會歌單整合與歷史索引工作可繼續進行，但正式合併前應完成安全、資料完整性與回歸測試；保留未驗收事項，不以重新匯入製造測試案例。
+
+
+### 2026-12-06｜第二／三階段整合候選（正式部署前驗收）
+- 既有歷史 14,449 筆快照保持不變；12/04 後活動歌單以原始 Google Sheets 為主，現有 AutoSync 敬拜文件補足近期預排／未對帳週歌單。已存在同場 Sheet 不重複計數；文件補充資料只供週歌單查看、不當作已演唱次數。資料來源有衝突時保留 Sheet 及確認連結，不猜測。未能可靠解析的特殊聚會留待核對；12/04 前原始資料的後續更正不會自動重算歷史快照。
+- 每次同步產生滾動近一年排行榜；歷史重疊種子是原驗證 1,293 筆，不重收歷史歌曲，隨時間自然滑出窗口。RankedBatch 先保留尚未完成的舊批次，啟用即時索引後新計畫取用同一 Firestore manifest 的最新 rankingJson；現有計畫不被覆蓋。不額外建立 ranked trigger。
+- 新的後台讀取為 admin-only，前端登出清除記憶資料；歷史快照不直接送給訪客、viewer。Worker 測試涵蓋拒絕訪客／viewer／直接私有 asset、admin 讀取原 14,449 筆、no-store。正式 Cloudflare 發布與現場權限測試仍必要；舊部署預覽網址若曾公開，需另行限制或刪除。
+- 擁有者一次性操作（全部沿用既有專案）：更新 AutoSync.gs、RankedBatch.gs 及 appsscript.json（增 Sheets readonly）；僅新增 hymn_setlists 規則區塊；執行 checkHymnSetlists 確認讀取與解析，再執行 syncHymnSetlists 核對快照回讀；確認網站 Admin Tab 與訪客拒絕後，設定 HYMN_SETLIST_SYNC_ENABLED=true。既有四 triggers 不重裝、不按 Deploy。新增讀取授權與首次資料核對尚須實機驗證。

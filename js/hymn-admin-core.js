@@ -46,6 +46,7 @@ function onAdminState() {
     return;
   }
   S.canEdit = !!window.isAdmin;
+  if (sl.uid && sl.uid !== window.auth?.currentUser?.uid) { clearSetlists(); if (S.canEdit && !$('tabSetlists').classList.contains('hidden')) loadSetlists(); }
   $('tabBtnUsage').classList.toggle('hidden', !S.canEdit);
   $('tabBtnSetlists').classList.toggle('hidden', !S.canEdit);
   if (!S.canEdit) { if (!$('tabSetlists').classList.contains('hidden')) showTab('songs'); clearSetlists(); }
@@ -83,7 +84,7 @@ async function loadAll(refreshChords = false) {
   $('listStatus').textContent = '正在讀取歌詞資料…';
   try {
     await Promise.all([loadFs(), loadStatic()]);
-    buildRows(); renderList();
+    buildRows(); renderList(); if (!$('tabSetlists')?.classList.contains('hidden')) renderSetlists();
     $('listStatus').innerHTML = S.staticMsg ? `<span class="text-amber-500 font-bold">${esc(S.staticMsg)}</span> 目前只顯示後台（Firestore）歌曲。` : '';
     refreshHealth();
     loadChordCompleteness(refreshChords);

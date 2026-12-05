@@ -47,16 +47,26 @@ function rbReadPairs(entries){
  }
  return out;
 }
-function rbFindPlan(folder){
- const it=folder.getFilesByName(RB_PLAN);if(!it.hasNext())return null;
+function rbFindPlan(folder,name=RB_PLAN){
+ const it=folder.getFilesByName(name);if(!it.hasNext())return null;
  const f=it.next();hsAssert(!it.hasNext(),'duplicate ranked batch plan');hsAssert(f.getOwner()?.getEmail()===Session.getEffectiveUser().getEmail(),'ranked plan owner mismatch');const data=JSON.parse(f.getBlob().getDataAsString('UTF-8'));hsAssert(data.kind==='hymn-ranked-batch-v1'&&Array.isArray(data.prior)&&Array.isArray(data.tasks)&&data.tasks.length<=20,'invalid ranked plan');return {file:f,data};
 }
 function rbSave(plan){plan.file.setContent(JSON.stringify(plan.data,null,2));}
 function rbPrepare(folder){
- const existing=rbFindPlan(folder);if(existing)return existing;
+ const existing=rbFindPlan(folder),enabled=PropertiesService.getScriptProperties().getProperty('HYMN_SETLIST_SYNC_ENABLED')==='true';
+ if(existing&&(!enabled||existing.data.tasks.some(t=>['pending','deferred','retry','in-progress'].includes(t.status))))return existing;
+ let ranking=RB_RANK,period=['2025-12-05','2026-12-04'],recordCount=1293,planName=RB_PLAN;
+ if(enabled){
+  planName='ranked-batch-live-v1.json';const saved=rbFindPlan(folder,planName);if(saved)return saved;
+  const live=hsRead('hymn_setlists/current')?.data;
+  hsAssert(live?.kind==='hymn-setlists-v1'&&typeof live.rankingJson==='string'&&Array.isArray(live.rankPeriod)&&live.rankPeriod.length===2,'live ranking not ready; run syncHymnSetlists first');
+  ranking=JSON.parse(live.rankingJson);period=live.rankPeriod;recordCount=live.rankRecords;
+  hsAssert(Array.isArray(ranking)&&ranking.length>0&&ranking.every(r=>Array.isArray(r)&&typeof r[0]==='string'&&Number.isInteger(r[1])&&Array.isArray(r[2])),'invalid live ranking');
+  hsAssert(ranking.reduce((n,r)=>n+r[1],0)===recordCount,'live rank count mismatch');
+ }else if(existing)return existing;
  const idx=hsRead('hymn_meta/index');hsAssert(idx&&Array.isArray(idx.data.songs),'song index unavailable');const index=idx.data.songs;
  const prior=[]; // Full prior-50 audit postponed at owner request; registry still excluded.
- const classified=rbClassify(RB_RANK,index,RB_PRIOR),chosen={'快歌':[],'慢歌':[]},skippedComplete=[],skippedReview=[];
+ const classified=rbClassify(ranking,index,RB_PRIOR),chosen={'快歌':[],'慢歌':[]},skippedComplete=[],skippedReview=[];
  for(const category of ['快歌','慢歌']){
   const candidates=classified.candidates[category];
   for(let off=0;off<candidates.length&&chosen[category].length<10;off+=12){
@@ -72,8 +82,8 @@ function rbPrepare(folder){
  }
  const tasks=[];
  for(let half=0;half<2;half++)for(const [i,c] of ['快歌','慢歌'].entries())for(const x of chosen[c].slice(half*5,half*5+5))tasks.push({...x,batch:half*2+i+1});
- const report={kind:'hymn-ranked-batch-v1',createdAt:new Date().toISOString(),period:['2025-12-05','2026-12-04'],rankingRecords:1293,rankedSongs:352,rankingScope:'全教會',prior,unclassified:classified.unclassified,skippedComplete,skippedReview,tasks};
- const file=folder.createFile(RB_PLAN,JSON.stringify(report,null,2),'application/json');return {file,data:report};
+ const report={kind:'hymn-ranked-batch-v1',createdAt:new Date().toISOString(),period,rankingRecords:recordCount,rankedSongs:ranking.length,rankingScope:'全教會',prior,unclassified:classified.unclassified,skippedComplete,skippedReview,tasks};
+ const file=folder.createFile(planName,JSON.stringify(report,null,2),'application/json');return {file,data:report};
 }
 function rbSummary(plan){
  const p=plan.data,priorComplete=p.prior.filter(x=>x.complete).length;

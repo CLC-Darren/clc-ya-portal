@@ -111,3 +111,36 @@ test('setlist private entry is admin-gated and legacy asset relocated',()=>{
  const rules=fs.readFileSync(__dirname+'/../../firestore.rules','utf8');
  assert.match(rules,/match \/hymn_setlists\/\{docId\} \{\s*allow get: if isAdmin\(\);\s*allow list, write: if false;/);
 });
+
+test('rolling rank starts with original 1293 occurrences; old period expires and previews never count',()=>{
+ const x=auto.exports;
+ const base=x.slRollingRank(x.SL_RANK_SEED,[],'2026-12-04');
+ assert.equal(base.records,1293);assert.equal(base.ranking.length,352);
+ assert.deepEqual(base.period,['2025-12-05','2026-12-04']);
+ const live=[['甲','江翠主日','2026-12-06','2026-12-06',70],['乙','林口主日','2026-12-06','2026-12-06',80,'','','',null,'',null,'docs-only'],['丙','林口主日','2026-12-13','2026-12-13',90]];
+ const rank=x.slRollingRank(x.SL_RANK_SEED,live,'2026-12-06');
+ assert.deepEqual(rank.period,['2025-12-07','2026-12-06']);assert.ok(rank.ranking.some(r=>r[0]==='甲'));assert.ok(!rank.ranking.some(r=>['乙','丙'].includes(r[0])));
+ assert.equal(x.slRollingRank(x.SL_RANK_SEED,[],'2027-12-05').records,0);
+});
+test('same service Sheet and Docs are not double counted; docs-only preview kept',()=>{
+ const x=ranked.exports;
+ const sheet=[['甲','江翠主日','2026-12-06','2026-12-06',70,'1','D','1-C',2,'',1]];
+ const doc=[['甲','江翠主日','2026-12-06','2026-12-06',70,'1','D','1-C',null,'https://docs.google.com/document/d/abc/edit',null,'docs-only']];
+ const other=[['乙','林口青崇','2026-12-13','2026-12-13',120,'1','A','1-C',null,'https://docs.google.com/document/d/def/edit',null,'docs-only']];
+ const notes=[],out=x.slMergeDocs(sheet,[doc,other],notes);
+ assert.equal(out.length,2);assert.equal(out[0][9],doc[0][9]);assert.equal(out[1][11],'docs-only');assert.equal(notes.length,0);
+ const duplicate=x.slMergeDocs([], [doc,doc], []);assert.equal(duplicate.length,0);
+});
+test('Worker rejects unauthorized and viewer requests before reading protected historical assets',async()=>{
+ const source=fs.readFileSync(__dirname+'/../../_worker.js','utf8');
+ const project='clc-ya-portal',jwt=role=>['x',Buffer.from(JSON.stringify({email:role+'@example.invalid',email_verified:true,aud:project,iss:'https://securetoken.google.com/'+project,exp:Math.floor(Date.now()/1000)+1000})).toString('base64url'),'x'].join('.');
+ const mockFetch=async(url,opts)=>{const token=opts?.headers?.authorization||'';const email=JSON.parse(Buffer.from(token.split('.')[1],'base64url')).email;const role=email.split('@')[0];return new Response(JSON.stringify({fields:{role:{stringValue:role},active:{booleanValue:true},email:{stringValue:email}}}),{status:200});};
+ const app=new Function('fetch',source.replace(/export default\s*\{/,'const exportedWorker = {')+'\nreturn exportedWorker;')(mockFetch);
+ const snapshot=fs.readFileSync(__dirname+'/../../lyrics-db/hymn-ranking-snapshot.html','utf8');let reads=0;
+ const env={ASSETS:{fetch:async()=>{reads++;return new Response(snapshot);}}};
+ const origin='https://example.invalid';
+ for(const auth of ['', 'Bearer '+jwt('viewer')]){const r=await app.fetch(new Request(origin+'/api/hymn-admin-setlists',{headers:{authorization:auth}}),env);assert.equal(r.status,401);}
+ assert.equal(reads,0);assert.equal((await app.fetch(new Request(origin+'/lyrics-db/hymn-ranking-snapshot.html'),env)).status,404);assert.equal(reads,0);
+ const r=await app.fetch(new Request(origin+'/api/hymn-admin-setlists',{headers:{authorization:'Bearer '+jwt('admin')}}),env);
+ assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal((await r.json()).records.length,14449);assert.ok(reads>0);
+});
