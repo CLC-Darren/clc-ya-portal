@@ -109,8 +109,8 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
     "title": "前50首稽核及正式 AutoSync 驗收",
     "status": "pending",
     "priority": "unspecified",
-    "next_action": "不重裝排程、不重跑連線或 AutoSyncOne；核對私人 AutoSync v2 reports 最新 event JSON 逐首結果及必要正式回讀，真實缺譜候選出現才驗證 Gemini。",
-    "evidence": "2026-12-06 正式 1091 首、15 文件、14 歌譜分類讀取及 processed:1 已確認；四觸發器已裝，03:00:24 runHymnSync Time-Driven Completed；Gemini attempts:0，實際新增／轉錄回讀仍無證據。"
+    "next_action": "不重跑現有測試；有自然缺譜候選再驗證 Gemini，核對耶穌基督 metadata 回讀及後續定時執行。",
+    "evidence": "2026-12-06 兩份真實 event report 均 complete，六首已有歌詞歌譜，五首未寫入，一首 metadata 更新成功。四 triggers 已建立，首個 time-driven runHymnSync Completed。尚缺獨立欄位回讀及有候選的 Gemini 實際轉錄。"
   },
   {
     "id": "HYMN-20261206-01",
@@ -176,3 +176,8 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 ### 2026-12-06｜02:33 AutoSyncOne 實機日誌補驗收
 - 使用者截圖：02:33:52 ok:true、songs:1091、writeTest:false；02:33:56 read-only preflight candidates:15、scoreGroups:14，三個 261213 江翠／新莊／林口敬拜文件樣本有歌名、Key、BPM；02:34:17 ok:true、candidates:15、processed:1。正式來源讀取、解析、單份處理及排程安裝已確認，不重跑同一測試。
 - processed:1 是處理文件數，不是成功寫入歌曲數。逐首錯誤由 haRun 捕捉並寫入私人 AutoSync v2 reports/event-*.json，故需讀最近一份報告的 complete、songs[].wrote/error/pendingChart 等欄位，及必要的正式回讀，才能標記資料寫入驗收。Gemini 此次無候選，不為驗收製造缺譜或重做既有歌曲。後台功能仍保留於獨立分支；依使用者決策待正式驗收後合併。
+
+
+### 2026-12-06｜私人報告驗收（使用者提供兩份 JSON）
+- 261213 新莊主日、林口青崇主日兩份 event report 均 complete:true，issues:[]；共六首，全部 pendingLyrics:false、pendingChart:false，五首 wrote:false、一首（耶穌基督）wrote:true、bpmOrLinkFilled:true。五首 lyricsConflict:true，保留既有歌詞；兩首 scoreStatus:not-found，但既有歌譜不缺。確認真實同步、去重保護及 metadata commit 成功；未獨立讀回該欄位，尚不能宣稱完整回讀驗收。Gemini attempts:0，真實轉錄仍待自然候選；不重跑已完成測試。既有四個 triggers 已啟用。
+- 建議後台聚會歌單整合與歷史索引工作可繼續進行，但正式合併前應完成安全、資料完整性與回歸測試；保留未驗收事項，不以重新匯入製造測試案例。
