@@ -1,10 +1,10 @@
 name: Testing Engine v1
 on:
   pull_request:
-    paths: ['testing-engine/**', '.github/workflows/testing-engine.yml']
+    paths: ['testing-engine/**', 'js/hymn-*.js', 'js/hymn-chords.css', 'tests/hymn*.cjs', '_worker.js', '.github/workflows/testing-engine.yml']
   push:
     branches: [main]
-    paths: ['testing-engine/**', '.github/workflows/testing-engine.yml']
+    paths: ['testing-engine/**', 'js/hymn-*.js', 'js/hymn-chords.css', 'tests/hymn*.cjs', '_worker.js', '.github/workflows/testing-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
