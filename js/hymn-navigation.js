@@ -4,8 +4,13 @@
  const modes={print:'紙本歌詞',ppt:'PPT 製作',chords:'和弦譜'};
  const ids={print:'tabPrint',ppt:'tabPpt',chords:'tabChords'};
  function shareUrl(mode,s){
-  return 'https://clc-ya-portal.pages.dev/hymn-lyrics.html?mode='+encodeURIComponent(mode)+(s?.selected&&s.title?'&song='+encodeURIComponent(s.title.slice(0,120))+(/^[a-f0-9]{24}$/.test(s.id||'')?'&songId='+s.id:''):'');
- }
+ const path={print:'l',ppt:'p',chords:'c'}[mode];
+ if(!path)throw new Error('Invalid hymn mode');
+ const base='https://clc-ya-portal.pages.dev/h/'+path;
+ if(!s?.selected||!s.title)return base;
+ if(/^[a-f0-9]{24}$/.test(s.id||''))return base+'/'+s.id;
+ return base+'?s='+encodeURIComponent(s.title.slice(0,120));
+}
  if(typeof module!=='undefined'&&module.exports){module.exports={shareUrl};return;}
  const $=id=>document.getElementById(id);
  function selection(){const chord=window.HymnChordView?.selection();if(chord)return chord;const s=typeof currentSong!=='undefined'?currentSong:null;return {title:String(s?.title||'').replace(/[【】]/g,'').trim(),id:s?._id||'',selected:!!s?._loaded};}
