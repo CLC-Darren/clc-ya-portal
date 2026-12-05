@@ -111,6 +111,24 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
     "priority": "unspecified",
     "next_action": "AI 先程式稽核前50首三項存在性，後續核對 RankedBatch.gs 一年快照、真正寫入與網站回讀；使用者再驗證訪客讀取、必要 Apps Script 設定與觸發器。",
     "evidence": "Firestore 讀取、Drive 與 Gemini 模型檢查已通過；正式寫入與排程尚缺證據，最新交接明列 AutoSync 暫不作手動匯入前置條件。"
+  },
+  {
+    "id": "HYMN-20261206-01",
+    "project": "Hymn AutoSync",
+    "title": "正式驗收後整合管理員聚會歌單及持續更新",
+    "status": "pending",
+    "priority": "unspecified",
+    "next_action": "先完成 HYMN-20261205-02 正式 AutoSync 驗收，再審查並合併 feature/admin-hymn-setlists；發布必要 Rules、唯讀 Sheets 授權、首次同步回讀及持續更新測試，RankedBatch 共用即時索引。",
+    "evidence": "2026-12-06 第一版分支單元測試通過 run 47553047475；未合併、未部署、未啟用正式同步。使用者要求先驗收原系統。"
+  },
+  {
+    "id": "HYMN-20261206-02",
+    "project": "Hymn AutoSync",
+    "title": "後續：敬拜團專屬本週歌單及樂手／Vocal 下載",
+    "status": "pending",
+    "priority": "unspecified",
+    "next_action": "暫緩；待 HYMN-20261206-01 完成且系統穩定，由使用者另行啟動。規劃獨立頁面及受權限保護的唯讀串接合約，共用 Google Drive/Sheets → AutoSync 資料，分堂／聚會週歌單、逐首及整週歌譜與歌詞下載。",
+    "evidence": "2026-12-06 使用者明確要求今日僅列待開發，不建立新頁面或 API；權限、網址與下載格式待定。"
   }
 ]
 ```
@@ -143,3 +161,16 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - Firestore 新增獨立 `hymn_setlists` 集合，僅 Admin get，禁止所有 client write/list；Apps Script 使用既有 IAM。需由擁有者只發布此 match 區塊，不覆蓋其他線上規則。歷史資料為 2026-12-04 截止快照，較新明確日期才納入即時索引；歷史更正、非標準日期及缺日期的特殊聚會待核對，不猜測。未確認歌詞文件的連結不顯示；已存在歌詞／歌譜可直接連到既有功能。
 - 尚未啟用正式同步；RankedBatch.gs 靜態排名更換成共用即時索引為下一階段，須先核對各分頁解析與既有去重，禁止重做已收資料。
 - 驗收：GitHub Actions 單元測試；正式部署前確認 visitor/viewer 直接請求 API、私人 asset 與 Firestore 均被拒絕；Admin 確認歷年資料、各分堂、當週、搜尋、來源連結；checkHymnSetlists 後核對最新原表日期與歌名、首次 syncHymnSetlists 回讀、重複執行不新增重複列。尚未正式部署或驗收。
+
+
+## 2026-12-06｜結案交接：正式驗收優先，敬拜團週歌單為後續獨立頁面
+使用者確認今日停止功能開發。先完成現有 Hymn AutoSync 正式驗收（歌詞、和弦譜、原譜連結實際入庫與回讀；既有排程正常且不重複處理），再整合管理員「聚會歌單」分支 feature/admin-hymn-setlists。該分支第一版與 GitHub Actions 單元測試已通過（run 47553047475），未合併 main、未發布 Firebase Rules、未啟用 Google Sheets 同步。不得把測試視為正式驗收。整合後沿用既有排程持續讀取 CLC-歷年活動歌單及 Drive 歌詞／原譜來源，已完整歌曲跳過；維持一套資料來源及同步流程，RankedBatch 改讀同一最新索引。原公開排名頁須遷移到管理員後台並驗證舊網址不再公開歷史資料。
+
+### 後續待開發｜敬拜團專屬「本週敬拜歌單」頁面（Deferred）
+- 獨立前台頁面，不是歌詞歌譜管理後台的 Tab；網址、版面及成員登入／授權方式日後決定。管理員 Tab 仍只限 Admin/Superuser。
+- 保留供未來前台串接的穩定、版本化唯讀資料介面（API 或等效受權限保護介面）；目前只規劃合約，不開放公開 API、不新增服務或資料庫、不把管理員歷史索引暴露給一般使用者。日後依敬拜團角色與分堂存取需求決定權限，不能沿用 Admin API 的特權給一般團員。
+- Google Drive 內原始 CLC 歷年活動歌單 Google Sheets（ID 1ah7hS99pOelLnYGAPHLNKmvIFdMMsZizst7DwUjEWUA）與敬拜歌詞文件、原譜資料夾為同工維護來源。團員頁面只讀取已同步的共用資料；不須重複輸入歌單、另建資料庫或手動每週上傳。
+- 團員選擇江翠、新莊、林口及適用聚會，即可看見當週敬拜歌曲及原始曲序、Key、BPM、走法（有可靠來源才提供），每週自動更新；顯示資料日期與最後同步時間，未同步或缺資料須明確標記。
+- 樂手：逐首或整份當週歌單下載既有歌譜；Vocal：逐首或整份當週歌單下載既有歌詞。優先重用現有下載/列印/歌譜產生功能及 Song ID，保留聚會版本與調性，不重新轉錄、猜測或覆蓋歌曲。批次格式、檔案授權及實際下載方式待設計；僅提供有權使用的內容。
+- 對外讀取合約候選欄位：schemaVersion、branch、service、date、updatedAt、songs[]（position、songId、title、key、bpm、walk、lyricsAvailable、scoreAvailable、授權下載入口）；不回傳私人報告、全量歷史、管理資料、憑證或未授權原始 Drive 連結。
+- 開發順序：A. 現有 AutoSync 真機驗收；B. 合併及驗收管理員聚會歌單、持續同步、RankedBatch 共用索引；C. 系統穩定運行後再由使用者啟動敬拜團前台及對外唯讀介面開發。今日 C 僅記錄，不建立頁面、API、排程或任何新專案。
