@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "repo": "CLC-Darren/clc-ya-portal",
+  "suites": [
+    {
+      "id": "hymn-share",
+      "path": "tests/hymn-share-completeness.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "hymn-chords",
+      "path": "tests/hymn-chords-browser.cjs",
+      "kind": "script",
+      "profile": "browser",
+      "level": "L3",
+      "timeoutSeconds": 120
+    }
+  ]
+}
