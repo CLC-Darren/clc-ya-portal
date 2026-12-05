@@ -205,3 +205,7 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - 合併提交 `762351d38248ccf85a9f2ac9cb2af00b9f04d618`；開發分支兩輪測試通過（47560011377、47560274736），main Hymn Sync tests 通過（47560362710）。Testing Engine v1 本次查核：success。未能直接確認 Cloudflare 正式部署或瀏覽器登入結果。
 - 不建立新專案、排程或新權限模型。歷史排名 14,449 筆保留於受 Worker 保護的私有快照，舊入口導向 admin-hymns.html#setlists。Google Sheets 新增列／敬拜文件對帳、每週預覽、共同滾動一年排名與 RankedBatch 整合已提交。既有四個 triggers 不重裝，待首次快照與 Admin/visitor 現場權限驗收才設定 HYMN_SETLIST_SYNC_ENABLED=true。歷史 12/04 前更正、無可靠日期特殊聚會待核對；不承諾所有舊列即時重算。敬拜團獨立前台維持暫緩。
 - 擁有者一次完成：在原 Apps Script 專案更新 AutoSync.gs、RankedBatch.gs、appsscript.json（新增 Sheets 唯讀授權），Firebase Rules 只新增 hymn_setlists match 區塊，執行 checkHymnSetlists、syncHymnSetlists，核對後台及訪客拒絕，再設定上述屬性。正式來源／寫入、快照及角色實機驗證、Gemini 真實候選辨識與耶穌基督 metadata 獨立回讀均保留真實驗收待辦；不用重跑已通過的測試。
+
+
+### 2026-12-06｜實機 Google Sheets 唯讀授權修正
+- 擁有者已確認更新 AutoSync.gs、RankedBatch.gs、appsscript.json 及發布新增 Firebase Rules。首次 checkHymnSetlists 遇到 SpreadsheetApp.openById requires spreadsheets 完整寫入 scope。改用 Google Sheets API v4 GET metadata/values:batchGet（FORMATTED_VALUE），保持 manifest 原 spreadsheets.readonly；不擴大授權、不修改原始歌單。若 SERVICE_DISABLED，僅需啟用現有 Apps Script 專案的 Google Sheets API，不另建專案或 API key。只需重貼 AutoSync.gs 再執行 checkHymnSetlists；其他檔案、Rules、觸發器均不重做。正式讀取仍待驗收。

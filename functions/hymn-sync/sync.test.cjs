@@ -166,3 +166,24 @@ test('all historical unknown ranges stay available while future live songs are e
  const rows=[['歷史','活動','2026-01-01','2026-12-31',null,null,null,null,null,null,null,'historical'],['預排','江翠主日','2026-12-13','2026-12-13',null]];
  assert.deepEqual(x.exports.slRank(rows,'2026-12-06').map(r=>r.title),['歷史']);
 });
+
+test('live Sheets reader uses read-only GET metadata and formatted batch ranges; preserves row offsets',()=>{
+ const source=fs.readFileSync(__dirname+'/AutoSync.gs','utf8');
+ const calls=[],tabs=['江翠主日','新莊主日','林口主日','禱告會','江翠青晚崇','新莊青崇','林口青崇','全職同工會議','特會','活動','敬拜團總聚','節慶','輔聚敬拜','線上敬拜團','婚姻祝福禮'];
+ const props=tabs.map((title,sheetId)=>({properties:{title,sheetId,gridProperties:{columnCount:8}}}));
+ const resp=body=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(body)});
+ const fetch=(url,opts)=>{calls.push({url,opts});if(!url.includes('values:batchGet'))return resp({sheets:props});
+  const ranges=new URL(url).searchParams.getAll('ranges');
+  return resp({valueRanges:ranges.map(range=>({range,values:range.includes('江翠主日')?[['年份','日期'],[],['2026','12月6日','','','1','甲','D，70','1-C']]:[]}))});};
+ const reader=new Function('module','UrlFetchApp','ScriptApp','hsAssert',source+'\nreturn slReadSource;')({exports:{}},{fetch},{getOAuthToken:()=> 'mock-token'},(ok,msg)=>{if(!ok)throw Error(msg);});
+ const data=reader();assert.equal(data.records.length,1);assert.equal(data.records[0][8],3);assert.equal(data.records[0][10],0);assert.ok(data.notes.some(x=>x.includes('婚姻祝福禮')));assert.equal(calls.length,4);
+ assert.ok(calls.every(c=>c.opts.method==='get'&&c.opts.headers.Authorization==='Bearer mock-token'&&c.url.startsWith('https://sheets.googleapis.com/v4/spreadsheets/')));
+ assert.ok(calls.slice(1).every(c=>c.url.includes('valueRenderOption=FORMATTED_VALUE')));
+ props.pop();props.pop();assert.throws(()=>reader(),/missing source tab/);
+});
+test('Sheets API disabled error exposes only diagnostic reason and project, no credentials',()=>{
+ const source=fs.readFileSync(__dirname+'/AutoSync.gs','utf8');
+ const fetch=()=>({getResponseCode:()=>403,getContentText:()=>JSON.stringify({error:{status:'PERMISSION_DENIED',details:[{reason:'SERVICE_DISABLED',metadata:{consumer:'projects/123'}}]}})});
+ const reader=new Function('module','UrlFetchApp','ScriptApp',source+'\nreturn slReadSource;')({exports:{}},{fetch},{getOAuthToken:()=> 'mock-secret'});
+ assert.throws(()=>reader(),/403 SERVICE_DISABLED \(projects\/123\)/);
+});

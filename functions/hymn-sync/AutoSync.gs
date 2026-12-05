@@ -229,11 +229,36 @@ function slRollingRank(seed,live,today){
  });
  return {period:[from,to],records:ranking.reduce((n,r)=>n+r[1],0),ranking};
 }
+// Read-only Google Sheets API: SpreadsheetApp.openById requires the broader write scope.
+function slSheetGet(suffix){
+ const url='https://sheets.googleapis.com/v4/spreadsheets/'+SL_SHEET_ID+suffix;
+ const res=UrlFetchApp.fetch(url,{method:'get',muteHttpExceptions:true,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()}});
+ const status=res.getResponseCode();
+ if(status!==200){
+  let detail={};try{detail=JSON.parse(res.getContentText()).error||{};}catch(e){}
+  const reason=(detail.details||[]).find(x=>x.reason)?.reason||detail.status||'';
+  const project=(detail.details||[]).find(x=>x.metadata?.consumer)?.metadata?.consumer||'';
+  throw Error('Google Sheets API HTTP '+status+' '+reason+(project?' ('+project+')':'')+(reason==='SERVICE_DISABLED'?'：請在此 Apps Script 專案的 Google Cloud 啟用 Google Sheets API':''));
+ }
+ return JSON.parse(res.getContentText());
+}
 function slReadSource(){
- const book=SpreadsheetApp.openById(SL_SHEET_ID),records=[],notes=[],seen=new Set();
- for(const sheet of book.getSheets()){const name=sheet.getName();if(!Object.prototype.hasOwnProperty.call(SL_MAP,name)){notes.push(name+'：無已驗證日期解析規格');continue;}seen.add(name);const last=sheet.getLastRow();if(!last)continue;const width=Math.min(sheet.getLastColumn(),Math.max(...SL_MAP[name])+1);if(width<1)continue;const parsed=slParseRows(sheet.getRange(1,1,last,width).getDisplayValues(),name,sheet.getSheetId());records.push(...parsed.records);if(parsed.note)notes.push(parsed.note);}
- // Never publish a partial workbook if a configured source tab vanished.
- for(const name of Object.keys(SL_MAP))hsAssert(seen.has(name),'missing source tab '+name);
+ const book=slSheetGet('?fields=sheets(properties(sheetId,title,gridProperties(columnCount)))'),records=[],notes=[],configured=new Map();
+ for(const sheet of book.sheets||[]){
+  const p=sheet.properties||{},name=p.title;
+  if(!Object.prototype.hasOwnProperty.call(SL_MAP,name)){notes.push(name+'：無已驗證日期解析規格');continue;}
+  configured.set(name,p);
+ }
+ for(const name of Object.keys(SL_MAP))hsAssert(configured.has(name),'missing source tab '+name);
+ const tabs=[...configured.values()];
+ // Bounded batches, formatted cells equivalent to getDisplayValues. Keep blank interior rows for dates and source links.
+ for(let off=0;off<tabs.length;off+=5){
+  const group=tabs.slice(off,off+5);
+  const ranges=group.map(p=>{const width=Math.min(p.gridProperties?.columnCount||0,Math.max(...SL_MAP[p.title])+1);hsAssert(width>=1&&width<=26,'invalid source width '+p.title);return "'"+p.title.replace(/'/g,"''")+"'!A1:"+String.fromCharCode(64+width);});
+  const batch=slSheetGet('/values:batchGet?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE&'+ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&'));
+  hsAssert(Array.isArray(batch.valueRanges)&&batch.valueRanges.length===group.length,'incomplete Sheets API response');
+  for(let i=0;i<group.length;i++){const p=group[i],vr=batch.valueRanges[i];hsAssert(vr&&typeof vr.range==='string'&&(!vr.values||Array.isArray(vr.values)),'invalid source response '+p.title);const parsed=slParseRows(vr.values||[],p.title,p.sheetId);records.push(...parsed.records);if(parsed.note)notes.push(parsed.note);}
+ }
  return {records,notes};
 }
 function slBuildSnapshot(){
