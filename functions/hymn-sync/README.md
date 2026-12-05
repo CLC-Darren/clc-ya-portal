@@ -97,20 +97,20 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
   {
     "id": "HYMN-20261205-01",
     "project": "Hymn AutoSync",
-    "title": "近一年快慢各 10 首匯入及回讀",
+    "title": "手動 Superuser JSON 批次匯入與回讀",
     "status": "awaiting_user",
     "priority": "unspecified",
-    "next_action": "依最新交接，核對 RankedBatch.gs 一年快照及私人工作佇列，執行或取得正式批次回報；逐首確認歌詞、和弦譜及原始 Drive 連結，不重做已完成授權。",
-    "evidence": "來源最新交接稱近一年 1293 次、352 首；GitHub 版本已更新，正式 Apps Script 執行與新增入庫數未確認。"
+    "next_action": "依最新手動 JSON 交接匯入已交付批次，回傳正式匯入摘要及最新完整性稽核；AI 排除已成功入庫者並續作。",
+    "evidence": "2026-12-05 最新手動流程優先於 RankedBatch；來源記錄14筆缺譜有效紀錄 JSON 已產出，未確認正式入庫。近三年江翠排名僅為這一輪手動選曲依據。"
   },
   {
     "id": "HYMN-20261205-02",
     "project": "Hymn AutoSync",
-    "title": "前 50 首稽核及正式 AutoSync 驗收",
+    "title": "前50首稽核及正式 AutoSync 驗收",
     "status": "pending",
     "priority": "unspecified",
-    "next_action": "在本批歌曲處理後，以程式稽核前 50 首三項存在性；核對真實寫入與網站回讀、訪客讀取及排程觸發器。",
-    "evidence": "來源確認 Firestore 讀取、Drive 與 Gemini 模型檢查已通過；正式寫入及排程尚缺驗收證據。"
+    "next_action": "AI 先程式稽核前50首三項存在性，後續核對 RankedBatch.gs 一年快照、真正寫入與網站回讀；使用者再驗證訪客讀取、必要 Apps Script 設定與觸發器。",
+    "evidence": "Firestore 讀取、Drive 與 Gemini 模型檢查已通過；正式寫入與排程尚缺證據，最新交接明列 AutoSync 暫不作手動匯入前置條件。"
   }
 ]
 ```
