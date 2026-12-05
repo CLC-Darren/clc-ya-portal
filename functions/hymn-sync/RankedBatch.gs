@@ -49,7 +49,7 @@ function rbReadPairs(entries){
 }
 function rbFindPlan(folder){
  const it=folder.getFilesByName(RB_PLAN);if(!it.hasNext())return null;
- const f=it.next();hsAssert(!it.hasNext(),'duplicate ranked batch plan');return {file:f,data:JSON.parse(f.getBlob().getDataAsString('UTF-8'))};
+ const f=it.next();hsAssert(!it.hasNext(),'duplicate ranked batch plan');hsAssert(f.getOwner()?.getEmail()===Session.getEffectiveUser().getEmail(),'ranked plan owner mismatch');const data=JSON.parse(f.getBlob().getDataAsString('UTF-8'));hsAssert(data.kind==='hymn-ranked-batch-v1'&&Array.isArray(data.prior)&&Array.isArray(data.tasks)&&data.tasks.length<=20,'invalid ranked plan');return {file:f,data};
 }
 function rbSave(plan){plan.file.setContent(JSON.stringify(plan.data,null,2));}
 function rbPrepare(folder){
@@ -137,7 +137,7 @@ function rbRunTask(task,plan,actor,ctx,deadline){
  if(s.complete){task.status='complete';task.after=s;task.reason='already present';return;}
  if(s.review){task.status='review-required';task.reason=s.review;return;}
  const today=Utilities.formatDate(new Date(),HA_TZ,'yyyy-MM-dd'),cfg=ctx.cfg,props=ctx.props,budgetKey='HYMN_GEMINI_ATTEMPTS_'+today;
- const folder=s.folder||haFindScore(e.t,ctx.groups||(ctx.groups=haScoreGroups()),ctx.scoreCache).url;
+ let folder=s.folder;if(!folder){const groups=ctx.groups||(ctx.groups=haScoreGroups());let found=haFindScore(e.t,groups,ctx.scoreCache);if(found.status==='not-found'&&e.t!==task.title)found=haFindScore(task.title,groups,ctx.scoreCache);folder=found.url;}
  if(!folder){task.status='review-required';task.reason='original score folder not found or ambiguous';return;}
  const scoreFolder=hgReadFolder(folder);let meta={status:'not needed'},source='';
  if(!s.lyrics||!s.chart)meta=rbMetadata(task,e,ctx,deadline);
