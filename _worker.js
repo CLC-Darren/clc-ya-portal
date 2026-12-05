@@ -962,6 +962,30 @@ const app = {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // 詩歌工具站內短網址；只接受固定功能及歌曲 ID，不新增公開寫入 API。
+    const hymnShort = url.pathname.match(/^\/h\/([lpc])(?:\/([a-f0-9]{24}))?\/?$/);
+    if (hymnShort) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return response({ error: 'Method not allowed' }, 405);
+      const [, kind, id] = hymnShort;
+      const target = new URL('/hymn-lyrics.html', url);
+      target.searchParams.set('mode', { l: 'print', p: 'ppt', c: 'chords' }[kind]);
+      if (id) {
+        try {
+          const index = await firestoreIndex(env, request);
+          if (!index || fsState.error) return new Response('歌曲資料暫時無法讀取，請稍後重試。', { status: 503 });
+          const entry = index.songs.find(s => s.id === id && s.active);
+          if (!entry) return new Response('找不到這首歌曲，或歌曲已停用。', { status: 404 });
+          target.searchParams.set('song', entry.title.slice(0, 120));
+          target.searchParams.set('songId', id);
+        } catch (_) { return new Response('歌曲資料暫時無法讀取，請稍後重試。', { status: 503 }); }
+      } else {
+        const title = (url.searchParams.get('s') || '').trim();
+        if (title.length > 120) return response({ error: 'Invalid song title' }, 400);
+        if (title) target.searchParams.set('song', title);
+      }
+      return Response.redirect(target.href, 302);
+    }
+
     // 場地查詢短網址：/pm 週六下午、/night 週六晚上。
     if (url.pathname === '/pm' || url.pathname === '/night') {
       return Response.redirect(new URL(`/venue?t=${url.pathname === '/pm' ? 'afternoon' : 'night'}`, url).href, 302);
