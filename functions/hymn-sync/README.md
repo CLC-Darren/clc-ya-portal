@@ -109,8 +109,8 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
     "title": "前50首稽核及正式 AutoSync 驗收",
     "status": "pending",
     "priority": "unspecified",
-    "next_action": "AI 先程式稽核前50首三項存在性，後續核對 RankedBatch.gs 一年快照、真正寫入與網站回讀；使用者再驗證訪客讀取、必要 Apps Script 設定與觸發器。",
-    "evidence": "Firestore 讀取、Drive 與 Gemini 模型檢查已通過；正式寫入與排程尚缺證據，最新交接明列 AutoSync 暫不作手動匯入前置條件。"
+    "next_action": "不重裝排程或重測連線；讀取最新 AutoSync 測試詳細日誌及私人報告，核對真實歌曲寫入／回讀和首次其他定時工作；有自然缺譜候選再驗證 Gemini。",
+    "evidence": "2026-12-06 02:58:12 安裝成功、四個 triggers 已建立，03:00:24 runHymnSync Time-Driven Completed；Gemini 實機測試 attempts:0、pendingDocuments:0，未有真實轉錄入庫證據。"
   },
   {
     "id": "HYMN-20261206-01",
@@ -174,3 +174,9 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - 樂手：逐首或整份當週歌單下載既有歌譜；Vocal：逐首或整份當週歌單下載既有歌詞。優先重用現有下載/列印/歌譜產生功能及 Song ID，保留聚會版本與調性，不重新轉錄、猜測或覆蓋歌曲。批次格式、檔案授權及實際下載方式待設計；僅提供有權使用的內容。
 - 對外讀取合約候選欄位：schemaVersion、branch、service、date、updatedAt、songs[]（position、songId、title、key、bpm、walk、lyricsAvailable、scoreAvailable、授權下載入口）；不回傳私人報告、全量歷史、管理資料、憑證或未授權原始 Drive 連結。
 - 開發順序：A. 現有 AutoSync 真機驗收；B. 合併及驗收管理員聚會歌單、持續同步、RankedBatch 共用索引；C. 系統穩定運行後再由使用者啟動敬拜團前台及對外唯讀介面開發。今日 C 僅記錄，不建立頁面、API、排程或任何新專案。
+
+
+### 2026-12-06｜正式排程啟用與實機驗收證據
+- 使用者 Apps Script 截圖確認：02:33:50 testHymnAutoSyncOne Completed；02:34:29 testHymnGeminiOne Completed，日誌 ok:true、model:gemini-3.5-flash-lite、scoreSent:false，attempts:0、daily:0、pendingDocuments:0。本次沒有實際 Gemini 轉錄，不得標記入庫驗收完成。
+- 02:58:12 installHymnAutoSync Completed；Triggers 顯示四個 time-based 觸發器（runHymnAutoSync 兩個、runHymnGemini 一個、runHymnSync 一個）；03:00:24 首次 Time-Driven runHymnSync Completed。已啟用正式排程，毋須重裝；頻率依安裝程式設計，截圖未展開每個實際頻率。
+- 待確認：testHymnAutoSyncOne 詳細日誌及私人報告的歌曲寫入結果、真實缺譜轉錄與資料庫回讀；其他定時處理首次實際執行。沒有待處理文件時不強造工作、不重複轉錄已完成歌曲。管理後台聚會歌單分支仍待整合；不把這次空佇列測試當成全項正式驗收。
