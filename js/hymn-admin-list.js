@@ -15,17 +15,34 @@ const abcOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 const defaultOrder = (a, b) => (b.isEn - a.isEn) ||
   (a.isEn ? abcOrder.compare(a.title, b.title) : (a.len - b.len) || strokeOrder.compare(a.title, b.title));
 const KIND = { static: ['靜態原始', 'bg-slate-500/15 text-slate-600 dark:text-slate-300'], override: ['靜態＋已覆寫', 'bg-sky-500/15 text-sky-600 dark:text-sky-300'], custom: ['後台新增', 'bg-violet-500/15 text-violet-600 dark:text-violet-300'] };
+function renderCompleteness() {
+  const el = $('hymnCompleteness');
+  if (!el) return;
+  const active = S.rows.filter(r => r.active);
+  const lyrics = active.filter(r => r.hasLyrics).length;
+  const chords = active.filter(r => S.chordMap.get(r.id) === true).length;
+  const missing = active.filter(r => S.chordMap.get(r.id) === false).length;
+  const unknown = active.length - chords - missing;
+  const both = active.filter(r => r.hasLyrics && S.chordMap.get(r.id) === true).length;
+  el.textContent = '啟用歌曲 ' + active.length + '｜歌詞 ' + lyrics + '｜歌譜 ' + chords + '｜兩者皆有 ' + both + '｜缺歌譜 ' + missing
+    + (unknown ? '｜' + (S.chordScanning ? '待讀取／未知 ' : '未知 ') + unknown : '') + (S.chordScanning ? '（讀取中…）' : '');
+  const btn = $('refreshCompleteness');
+  if (btn) btn.disabled = S.chordScanning;
+}
 function filtered() {
   const q = H.normKey($('fSearch').value), raw = $('fSearch').value.trim().toLowerCase();
   return S.rows.filter(r => {
     if (S.f.cat && r.category !== S.f.cat) return false;
     if (S.f.status && (S.f.status === 'on') !== r.active) return false;
     if (S.f.len && r.len !== Number(S.f.len)) return false;
+    if (S.f.content === 'lyrics' && !r.hasLyrics) return false;
+    if (S.f.content === 'chords' && S.chordMap.get(r.id) !== true) return false;
     if (!q && !raw) return true;
     return [r.title, r.note || '', ...r.aliases].some(n => (q && H.normKey(n).includes(q)) || String(n).toLowerCase().includes(raw));
   });
 }
 function renderList() {
+  renderCompleteness();
   const rows = filtered();
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   S.f.page = Math.min(S.f.page, pages - 1);
