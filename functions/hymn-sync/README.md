@@ -197,3 +197,5 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - 每次同步產生滾動近一年排行榜；歷史重疊種子是原驗證 1,293 筆，不重收歷史歌曲，隨時間自然滑出窗口。RankedBatch 先保留尚未完成的舊批次，啟用即時索引後新計畫取用同一 Firestore manifest 的最新 rankingJson；現有計畫不被覆蓋。不額外建立 ranked trigger。
 - 新的後台讀取為 admin-only，前端登出清除記憶資料；歷史快照不直接送給訪客、viewer。Worker 測試涵蓋拒絕訪客／viewer／直接私有 asset、admin 讀取原 14,449 筆、no-store。正式 Cloudflare 發布與現場權限測試仍必要；舊部署預覽網址若曾公開，需另行限制或刪除。
 - 擁有者一次性操作（全部沿用既有專案）：更新 AutoSync.gs、RankedBatch.gs 及 appsscript.json（增 Sheets readonly）；僅新增 hymn_setlists 規則區塊；執行 checkHymnSetlists 確認讀取與解析，再執行 syncHymnSetlists 核對快照回讀；確認網站 Admin Tab 與訪客拒絕後，設定 HYMN_SETLIST_SYNC_ENABLED=true。既有四 triggers 不重裝、不按 Deploy。新增讀取授權與首次資料核對尚須實機驗證。
+
+- 實際原表抽查（2026-12-06）：江翠、新莊、林口主日皆已填 12/06、12/13；新莊青崇日期欄 2022/12/17 後僅月日，經連續年度跨年核對，新增保守年末→年初承接；江翠青晚崇「聖」曲序保留；Ending worship 第N首回指同場已列歌曲，作提示、不另計新歌。真實文件「261213林口青崇主日」三首恰與原表「林口主日」同日完整曲序一致，使用唯一同分堂相鄰日期全曲序配對附上來源、標記名稱待確認，不重複計數。12/19–20 等複合日期未強行當單日，列待確認。歷史範圍不任意刪除。

@@ -144,3 +144,25 @@ test('Worker rejects unauthorized and viewer requests before reading protected h
  const r=await app.fetch(new Request(origin+'/api/hymn-admin-setlists',{headers:{authorization:'Bearer '+jwt('admin')}}),env);
  assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal((await r.json()).records.length,14449);assert.ok(reads>0);
 });
+
+test('source-specific new zhuang youth year rollover and sacrament / ending cues',()=>{
+ const x=auto.exports;
+ const dates=[['2022/12/17','','','1','甲','A，120'],['12月24日','','','1','甲','A，120'],['1月7日','','','1','甲','A，120'],['12月30日','','','1','甲','A，120'],['1月6日','','','1','甲','A，120'],['12月28日','','','1','甲','A，120'],['1月4日','','','1','甲','A，120'],['12月27日','','','1','甲','A，120'],['1月3日','','','1','甲','A，120'],['12月5日','','','1','尊貴全能神','F，146'],['','','','2','勝過這世界','G，144'],['','','','3','穿越時空的愛','F，63'],['','','','4','Ending worship 第1首','F，146']];
+ const rows=x.slParseRows(dates,'新莊青崇',1).records;
+ assert.equal(rows.length,4);assert.equal(rows[0][2],'2026-12-05');assert.equal(rows[3][0],'尊貴全能神');assert.equal(rows[3][11],'cue-only');
+ const sr=x.slParseRows([['2026','12月5日','','','聖','你愛永不變','D，72']], '江翠青晚崇',1);assert.equal(sr.records.length,1);
+ const rank=x.slRollingRank([],rows,'2026-12-06');assert.equal(rank.records,3);
+});
+test('source filename 林口青崇主日 matches unique same-branch 林口主日 song list',()=>{
+ const x=ranked.exports;
+ const names=['一同齊聲宣揚','願讚美充滿','耶穌基督'];
+ const sheet=names.map((n,i)=>[n,'林口主日','2026-12-13','2026-12-13',null,String(i+1),'','',i+10,'',1270186868,'sheet']);
+ const doc=names.map((n,i)=>[n,'林口青崇','2026-12-13','2026-12-13',null,String(i+1),'','',null,'https://docs.google.com/document/d/abc/edit',null,'docs-only']);
+ const notes=[],out=x.slMergeDocs(sheet,[doc],notes);
+ assert.equal(out.length,3);assert.ok(out.every(r=>r[9]===doc[0][9]&&r[1]==='林口主日'));assert.equal(notes.length,1);
+});
+test('all historical unknown ranges stay available while future live songs are excluded',()=>{
+ const x={exports:{}};new Function('module',fs.readFileSync(__dirname+'/../../js/hymn-admin-setlists.js','utf8'))(x);
+ const rows=[['歷史','活動','2026-01-01','2026-12-31',null,null,null,null,null,null,null,'historical'],['預排','江翠主日','2026-12-13','2026-12-13',null]];
+ assert.deepEqual(x.exports.slRank(rows,'2026-12-06').map(r=>r.title),['歷史']);
+});

@@ -149,16 +149,27 @@ function slDateCell(value,year){
 }
 function slParseRows(rows,scope,gid,cutoff=SL_CUTOFF){
  const map=SL_MAP[scope];if(!map)return {records:[],note:scope+' 無可靠日期欄'};
- const [yi,di,oi,si,ki,wi]=map;let year='',date='',records=[],unresolved=0;
+ const [yi,di,oi,si,ki,wi]=map;let year='',date='',lastDate='',records=[],unresolved=0;
  rows.forEach((row,index)=>{
   const at=i=>i<0?'':slCell(row[i]);const y=at(yi),d=at(di),title=at(si),order=at(oi);
   if(y){if(/^20\d{2}$/.test(y)){if(year!==y)date='';year=y;}else{year='';date='';}}
-  if(d){date=slDateCell(d,year);if(date)year=date.slice(0,4);}
+  if(d){
+   date=slDateCell(d,year);
+   // Verified 新莊青崇 date column switches from full dates in 2022 to month/day; only a clear Dec/Nov -> Jan/Feb rollover advances the anchored year.
+   if(scope==='新莊青崇'&&date&&lastDate&&year&&!/^20\d{2}/.test(d)&&date<lastDate){
+    const oldMonth=Number(lastDate.slice(5,7)),newMonth=Number(date.slice(5,7));
+    if(oldMonth>=11&&newMonth<=2){year=String(Number(year)+1);date=slDateCell(d,year);}
+    else {date='';}
+   }
+   if(date){year=date.slice(0,4);lastDate=date;}
+  }
   // Require an explicit position token; avoid treating headers, sermon notes and empty rows as songs.
-  if(!title||!/^(?:\d{1,2}|[開結尾前後]\s*\d{1,2})$/.test(order)||/^(?:同上|同第.+首|X|待定|詩歌)$/i.test(title))return;
+  if(!title||!/^(?:\d{1,2}|[開結尾前後]\s*\d{1,2}|聖|聖餐)$/.test(order)||/^(?:同上|同第.+首|X|待定|詩歌)$/i.test(title))return;
   if(!date){unresolved++;return;}if(date<=cutoff)return;
   const kt=at(ki),walk=at(wi),bpm=kt.match(/(?:[,，、=]\s*|BPM\s*[:：]?\s*)(\d{2,3})\s*$/i);
-  records.push([title,scope,date,date,bpm?Number(bpm[1]):null,order,kt,walk,index+1,'',gid]);
+  const cue=title.match(/^\(?\s*ending\s+worship\s*第\s*([1-9])\s*首\s*\)?$/i);
+  const target=cue?records.filter(r=>r[2]===date&&r[5]===cue[1]&&r[11]!=='cue-only'):[];
+  records.push([target.length===1?target[0][0]:title,scope,date,date,bpm?Number(bpm[1]):null,order,kt,walk,index+1,'',gid,cue?'cue-only':'sheet',cue?title:'']);
  });
  return {records,note:unresolved?scope+' 含無確定日期的列（不猜測）':''};
 }
@@ -184,11 +195,17 @@ function slMergeDocs(records,groups,notes){
  const out=records.map(r=>r.slice());
  for(const [key,variants] of docs){
   if(variants.length!==1){notes.push('同聚會多份敬拜文件待確認：'+key);continue;}
-  const doc=variants[0],sheet=byEvent.get(key);
+  const doc=variants[0];let sheet=byEvent.get(key),sheetKey=key;
+  const songs=rows=>rows.filter(r=>r[11]!=='cue-only').map(r=>HS_NORM(r[0])).join('|');
+  // A source document name can have an incorrect service suffix. Link to another event only if branch/date and entire ordered song list uniquely agree.
+  if(!sheet||songs(sheet)!==songs(doc)){
+   const exact=[...byEvent.entries()].filter(([k,rs])=>rs[0][1].slice(0,2)===doc[0][1].slice(0,2)&&Math.abs(Date.parse(rs[0][2])-Date.parse(doc[0][2]))<=86400000&&songs(rs)===songs(doc));
+   if(exact.length===1){[sheetKey,sheet]=exact[0];if(sheetKey!==key)notes.push('文件聚會名稱或日期待確認：'+key+' → '+sheetKey);}
+  }
   if(!sheet){out.push(...doc);continue;}
   const match=new Map();for(const r of doc){const k=HS_NORM(r[0]);if(!match.has(k))match.set(k,[]);match.get(k).push(r);}
-  for(const r of out){if(r[1]+'|'+r[2]!==key)continue;const hits=match.get(HS_NORM(r[0]));if(hits?.length===1)r[9]=hits[0][9];}
-  if(sheet.length!==doc.length||sheet.some(r=>!match.has(HS_NORM(r[0]))))notes.push('活動歌單與敬拜文件待對帳：'+key);
+  for(const r of out){if(r[1]+'|'+r[2]!==sheetKey)continue;const hits=match.get(HS_NORM(r[0]));if(hits?.length===1)r[9]=hits[0][9];}
+  if(songs(sheet)!==songs(doc))notes.push('活動歌單與敬拜文件待對帳：'+key);
  }
  return out;
 }
@@ -205,7 +222,7 @@ function slRollingRank(seed,live,today){
   if(lo===hi){row.dates.add(lo);if(Number(bpm)>0){if(!row.bpmDates.has(lo))row.bpmDates.set(lo,new Set());row.bpmDates.get(lo).add(String(bpm));}}
  }
  for(const r of seed)add(...r);
- for(const r of live)if(r[11]!=='docs-only'&&r[2]>SL_CUTOFF)add(r[0],r[2],r[3],r[4]);
+ for(const r of live)if(r[11]!=='docs-only'&&r[11]!=='cue-only'&&r[2]>SL_CUTOFF)add(r[0],r[2],r[3],r[4]);
  const ranking=[...counts.entries()].sort((a,b)=>b[1].count-a[1].count||a[0].localeCompare(b[0],'zh-TW')).map(([title,x])=>{
   const dates=[...x.dates].sort().reverse().slice(0,10),lastBpm=[...x.bpmDates.keys()].sort().reverse()[0],bpms=lastBpm?x.bpmDates.get(lastBpm):null;
   return [title,x.count,dates,bpms?.size===1?[...bpms][0]:''];
@@ -231,7 +248,7 @@ function slBuildSnapshot(){
  const rank=slRollingRank(SL_RANK_SEED,data.records,today);
  return {...data,rank};
 }
-function checkHymnSetlists(){const data=slBuildSnapshot();console.log(JSON.stringify({ok:true,writeTest:false,cutoff:SL_CUTOFF,records:data.records.length,sheetRecords:data.records.filter(r=>r[11]!=='docs-only').length,previewRecords:data.records.filter(r=>r[11]==='docs-only').length,rankPeriod:data.rank.period,rankRecords:data.rank.records,rankedSongs:data.rank.ranking.length,scopes:[...new Set(data.records.map(r=>r[1]))],notes:data.notes}));}
+function checkHymnSetlists(){const data=slBuildSnapshot();console.log(JSON.stringify({ok:true,writeTest:false,cutoff:SL_CUTOFF,records:data.records.length,sheetRecords:data.records.filter(r=>r[11]==='sheet').length,previewRecords:data.records.filter(r=>r[11]==='docs-only').length,rankPeriod:data.rank.period,rankRecords:data.rank.records,rankedSongs:data.rank.ranking.length,scopes:[...new Set(data.records.map(r=>r[1]))],notes:data.notes}));}
 function syncHymnSetlists(){
  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
  try{

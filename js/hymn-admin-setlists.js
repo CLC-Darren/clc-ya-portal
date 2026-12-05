@@ -7,7 +7,7 @@ const slDate = ms => new Date(ms).toISOString().slice(0,10);
 const slNorm = s => String(s||'').normalize('NFKC').replace(/[祢袮妳]/g,'你').replace(/[祂她]/g,'他').replace(/\s/g,'').toLowerCase();
 function slBounds(d) { const ms=Date.parse(d+'T00:00:00Z'); if(!Number.isFinite(ms))return null;const day=new Date(ms).getUTCDay();const start=ms-((day+6)%7)*slDay;return [slDate(start),slDate(start+6*slDay)]; }
 function slMatches(scope,group) { return !scope||(scope.startsWith('@')?group.startsWith(scope.slice(1)):scope===group); }
-function slRank(rows,today) { const counts=new Map();for(const r of rows){if(r[11]==='docs-only'||(r[3]&&r[3]>today))continue;const title=r[0];if(!counts.has(title))counts.set(title,{title,count:0,last:''});const item=counts.get(title);item.count++;if(r[2]&&r[2]===r[3]&&r[2]>item.last)item.last=r[2];}return [...counts.values()].sort((a,b)=>b.count-a.count||a.title.localeCompare(b.title,'zh-TW')).map((x,i)=>({...x,rank:i+1})); }
+function slRank(rows,today) { const counts=new Map();for(const r of rows){if(r[11]==='docs-only'||r[11]==='cue-only'||(r[3]&&r[3]>today&&!(r[11]==='historical'&&r[2]!==r[3])))continue;const title=r[0];if(!counts.has(title))counts.set(title,{title,count:0,last:''});const item=counts.get(title);item.count++;if(r[2]&&r[2]===r[3]&&r[2]>item.last)item.last=r[2];}return [...counts.values()].sort((a,b)=>b.count-a.count||a.title.localeCompare(b.title,'zh-TW')).map((x,i)=>({...x,rank:i+1})); }
 function clearSetlists(){++sl.request;sl.uid='';sl.records=null;sl.scopes=[];sl.synced='';sl.error='';if($('slResults')){$('slResults').replaceChildren();$('slSummary').textContent='';$('slStatus').textContent='';$('slSearch').value='';$('slMore').classList.add('hidden');}}
 function slPeriod(){const mode=$('slPeriod').value,today=slToday();const date=new Date(today+'T00:00:00Z');const year=date.getUTCFullYear()-(mode==='3'?3:1),month=date.getUTCMonth(),day=date.getUTCDate();const end=new Date(Date.UTC(year,month+1,0)).getUTCDate();if(mode!=='custom'){$('slFrom').value=mode==='all'?'':slDate(Date.UTC(year,month,Math.min(day,end))+slDay);$('slTo').value=mode==='all'?'':today;}for(const id of ['slFrom','slTo'])$(id).disabled=mode!=='custom';}
 function slMode(mode){sl.mode=mode;sl.limit=100;for(const b of document.querySelectorAll('[data-sl-mode]')){const on=b.dataset.slMode===mode;b.classList.toggle('lfa-btn-primary',on);b.classList.toggle('lfa-btn-secondary',!on);b.setAttribute('aria-pressed',String(on));}$('slWeekTools').classList.toggle('hidden',mode!=='weekly');$('slRankTools').classList.toggle('hidden',mode==='weekly');renderSetlists();}
@@ -48,7 +48,7 @@ async function loadSetlists(force=false){
   }catch(e){live=[];synced='';error='即時資料未能讀取（權限、同步或網路尚未確認）。';}
   if(!valid())return;
   if(synced&&!live.every(r=>Array.isArray(r)&&r.length>=5))throw Error('同步歌單列格式錯誤');
-  sl.records=data.records.concat(live.filter(r=>Array.isArray(r)&&r[2]>data.today&&r[2]===r[3]));sl.scopes=data.scopes;sl.cutoff=data.today;sl.synced=synced;sl.error=error;
+  sl.records=data.records.map(r=>{const copy=r.slice();copy[11]='historical';return copy;}).concat(live.filter(r=>Array.isArray(r)&&r[2]>data.today&&r[2]===r[3]));sl.scopes=data.scopes;sl.cutoff=data.today;sl.synced=synced;sl.error=error;
   const sel=$('slScope'),old=sel.value;
   sel.innerHTML='<option value="">全教會</option>'+['江翠','新莊','林口'].map(x=>'<option value="@'+x+'">'+x+'（全部聚會）</option>').join('')+sl.scopes.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
   sel.value=[...sel.options].some(o=>o.value===old)?old:'';
@@ -70,14 +70,14 @@ function renderSetlists(){
  let rows=sl.records.filter(r=>slMatches(scope,r[1]));let content='',total=0;
  if(sl.mode==='weekly'){
   const bounds=slBounds($('slWeek').value);if(!bounds){$('slSummary').textContent='請選擇日期。';$('slResults').replaceChildren();return;}
-  const [from,to]=bounds;rows=rows.filter(r=>r[2]&&r[2]===r[3]&&r[2]>=from&&r[2]<=to&&slNorm(r[0]).includes(q)).sort((a,b)=>a[2].localeCompare(b[2])||a[1].localeCompare(b[1])||((a[8]||0)-(b[8]||0))||a[0].localeCompare(b[0],'zh-TW'));
+  const [from,to]=bounds;rows=rows.filter(r=>r[2]&&r[2]===r[3]&&r[2]>=from&&r[2]<=to&&slNorm(r[0]).includes(q)).sort((a,b)=>a[2].localeCompare(b[2])||a[1].localeCompare(b[1])||((a[8]||Number(a[5])||0)-(b[8]||Number(b[5])||0))||a[0].localeCompare(b[0],'zh-TW'));
   total=rows.length;const groups=new Map();for(const r of rows.slice(0,sl.limit)){const key=r[2]+'｜'+r[1];if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
-  content=[...groups].map(([label,rs])=>'<h3 class="font-bold mt-4 mb-2">'+esc(label)+(rs[0][2]>today?'（預排）':'')+(rs.every(r=>r[11]==='docs-only')?'（敬拜文件／尚未對帳）':'')+'</h3>'+slTable(['順序','歌名','Key／BPM','走法','連結'],rs.map(r=>'<tr><td>'+esc(r[5]||'—')+'</td><td>'+esc(r[0])+'</td><td>'+esc(r[6]||r[4]||'—')+'</td><td>'+esc(r[7]||'—')+'</td><td>'+slLink(r)+'</td></tr>').join(''))).join('');
+  content=[...groups].map(([label,rs])=>'<h3 class="font-bold mt-4 mb-2">'+esc(label)+(rs[0][2]>today?'（預排）':'')+(rs.every(r=>r[11]==='docs-only')?'（敬拜文件／尚未對帳）':'')+'</h3>'+slTable(['順序','歌名','Key／BPM','走法','連結'],rs.map(r=>'<tr><td>'+esc(r[5]||'—')+'</td><td>'+esc(r[0])+(r[11]==='cue-only'?' <small>（'+esc(r[12]||'結尾重唱')+'）</small>':'')+'</td><td>'+esc(r[6]||r[4]||'—')+'</td><td>'+esc(r[7]||'—')+'</td><td>'+slLink(r)+'</td></tr>').join(''))).join('');
   $('slSummary').textContent=from+' ～ '+to+'｜'+total+' 筆歌單紀錄。歷史快照未保留原順序，未確認日期者不列入。';
  }else{
   const p=$('slPeriod').value,from=$('slFrom').value,to=$('slTo').value;
   if(p!=='all'&&(!from||!to||from>to||to>today)){$('slSummary').textContent='請選擇有效日期範圍（不得晚於今天）。';$('slResults').replaceChildren();$('slMore').classList.add('hidden');return;}
-  rows=rows.filter(r=>r[11]!=='docs-only'&&(!r[3]||r[3]<=today)&&(p==='all'||(r[2]&&r[3]&&r[2]>=from&&r[3]<=to)));
+  rows=rows.filter(r=>r[11]!=='docs-only'&&r[11]!=='cue-only'&&((p==='all'&&r[11]==='historical'&&r[2]!==r[3])||(!r[3]||r[3]<=today))&&(p==='all'||(r[2]&&r[3]&&r[2]>=from&&r[3]<=to)));
   if(sl.mode==='ranking'){
    const ranked=slRank(rows,today).filter(x=>slNorm(x.title).includes(q));total=ranked.length;
    content=slTable(['排名','歌名','次數','最近使用'],ranked.slice(0,sl.limit).map(x=>'<tr><td>'+x.rank+'</td><td>'+esc(x.title)+'</td><td>'+x.count+'</td><td>'+esc(x.last||'—')+'</td></tr>').join(''));
