@@ -264,6 +264,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('fCategory').addEventListener('change', e => { S.f.cat = e.target.value; S.f.page = 0; renderList(); });
   $('fStatus').addEventListener('change', e => { S.f.status = e.target.value; S.f.page = 0; renderList(); });
   $('fLength').addEventListener('change', e => { S.f.len = e.target.value; S.f.page = 0; renderList(); });
+  $('fContent')?.addEventListener('change', e => { S.f.content = e.target.value; S.f.page = 0; renderList(); });
+  $('refreshCompleteness')?.addEventListener('click', () => loadAll(true));
   $('songList').addEventListener('change', ev => {
     const select = ev.target.closest('[data-category]'); if (!select) return;
     const row = rowByKey(select.dataset.category);
