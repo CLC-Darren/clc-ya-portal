@@ -18,7 +18,7 @@ const DEFAULT_SOURCES = [
 ];
 const PAGE_SIZE = 40;
 const S = { entered: false, canEdit: false, staticSongs: [], staticOk: false, staticMsg: '', fs: new Map(), rows: [],
-  f: { q: '', cat: '', status: '', len: '', page: 0 }, ed: null, sources: [], removed: [], sourcesLoaded: false, busy: false, mode: 'text', bulk: [] };
+  chordMap: new Map(), chordRequest: 0, chordScanning: false, f: { q: '', cat: '', status: '', len: '', content: '', page: 0 }, ed: null, sources: [], removed: [], sourcesLoaded: false, busy: false, mode: 'text', bulk: [] };
 
 const ts = () => firebase.firestore.FieldValue.serverTimestamp();
 const fmtTime = ms => ms ? new Date(ms).toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -36,6 +36,7 @@ function gate(html, show = true) { const g = $('gate'); g.innerHTML = html; g.cl
 function onAdminState() {
   if (!window.canViewAdmin) {
     S.entered = false;
+    ++S.chordRequest; S.chordMap.clear(); S.chordScanning = false;
     if (S.canEdit) { S.canEdit = false; showTab('songs'); }
     usage.rows = null;
     $('usageRows').replaceChildren();
@@ -75,13 +76,14 @@ async function loadStatic() {
     S.staticSongs = data.songs; S.staticOk = true;
   } catch (e) { S.staticMsg = '無法載入靜態歌詞庫清單：' + (e.message || e); }
 }
-async function loadAll() {
+async function loadAll(refreshChords = false) {
   $('listStatus').textContent = '正在讀取歌詞資料…';
   try {
     await Promise.all([loadFs(), loadStatic()]);
     buildRows(); renderList();
     $('listStatus').innerHTML = S.staticMsg ? `<span class="text-amber-500 font-bold">${esc(S.staticMsg)}</span> 目前只顯示後台（Firestore）歌曲。` : '';
     refreshHealth();
+    loadChordCompleteness(refreshChords);
   } catch (e) {
     $('listStatus').innerHTML = `<span class="text-rose-500 font-bold">讀取失敗：${esc(friendly(e))}</span>`;
   }
@@ -97,7 +99,7 @@ function buildRows() {
   }
   // 靜態歌詞庫停用後（清單為空），所有資料庫歌曲一律視為一般歌曲：只有編輯／停用／刪除。
   for (const d of S.fs.values()) if (!used.has(d.id)) rows.push(fsToRow(d, d.origin === 'static-override' && S.staticSongs.length ? 'override' : 'custom', null));
-  rows.forEach(r => { r.isEn = isEnglishTitle(r.title); r.len = titleLength(r.title); });
+  rows.forEach(r => { r.isEn = isEnglishTitle(r.title); r.len = titleLength(r.title); r.hasLyrics = r.kind === 'static' || (typeof S.fs.get(r.id)?.lyrics === 'string' && !!S.fs.get(r.id).lyrics.trim()); });
   rows.sort(defaultOrder);
   S.rows = rows;
   $('btnMigrate').classList.toggle('hidden', !S.canEdit || !rows.some(r => r.kind === 'static'));
@@ -117,3 +119,34 @@ function buildRows() {
 
 // ------------------------------------------------------------------ 清單
 // 預設排序：英文歌依 A→Z；中文歌依歌名字數少→多，字數相同再依筆畫。
+
+/* Read-only completeness. Rules allow document get, not collection list.
+   Cache per page session; manual refresh rechecks every song. */
+async function loadChordCompleteness(force = false) {
+  const uid = window.auth?.currentUser?.uid;
+  if (!uid || !window.canViewAdmin || !S.entered) return;
+  if (force) S.chordMap.clear();
+  const ids = new Set(S.rows.map(r => r.id));
+  for (const id of S.chordMap.keys()) if (!ids.has(id)) S.chordMap.delete(id);
+  const pending = [...ids].filter(id => !S.chordMap.has(id));
+  const run = ++S.chordRequest;
+  const valid = () => run === S.chordRequest && window.canViewAdmin && window.auth?.currentUser?.uid === uid;
+  S.chordScanning = pending.length > 0;
+  renderCompleteness();
+  for (let i = 0; i < pending.length; i += 16) {
+    if (!valid()) return;
+    const results = await Promise.all(pending.slice(i, i + 16).map(async id => {
+      if (!/^[a-f0-9]{24}$/.test(id)) return [id, false];
+      try {
+        const snap = await window.db.collection('hymn_chord_layouts').doc(id).get({ source: 'server' });
+        return [id, snap.exists && H.hasChordSource(snap.data()?.source)];
+      } catch (_) { return [id, null]; }
+    }));
+    if (!valid()) return;
+    for (const [id, value] of results) S.chordMap.set(id, value);
+    renderCompleteness();
+  }
+  if (!valid()) return;
+  S.chordScanning = false;
+  renderList();
+}
