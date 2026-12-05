@@ -109,8 +109,8 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
     "title": "前50首稽核及正式 AutoSync 驗收",
     "status": "pending",
     "priority": "unspecified",
-    "next_action": "不重裝排程或重測連線；讀取最新 AutoSync 測試詳細日誌及私人報告，核對真實歌曲寫入／回讀和首次其他定時工作；有自然缺譜候選再驗證 Gemini。",
-    "evidence": "2026-12-06 02:58:12 安裝成功、四個 triggers 已建立，03:00:24 runHymnSync Time-Driven Completed；Gemini 實機測試 attempts:0、pendingDocuments:0，未有真實轉錄入庫證據。"
+    "next_action": "不重裝排程、不重跑連線或 AutoSyncOne；核對私人 AutoSync v2 reports 最新 event JSON 逐首結果及必要正式回讀，真實缺譜候選出現才驗證 Gemini。",
+    "evidence": "2026-12-06 正式 1091 首、15 文件、14 歌譜分類讀取及 processed:1 已確認；四觸發器已裝，03:00:24 runHymnSync Time-Driven Completed；Gemini attempts:0，實際新增／轉錄回讀仍無證據。"
   },
   {
     "id": "HYMN-20261206-01",
@@ -171,3 +171,8 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - 使用者 Apps Script 截圖確認：02:33:50 testHymnAutoSyncOne Completed；02:34:29 testHymnGeminiOne Completed，日誌 ok:true、model:gemini-3.5-flash-lite、scoreSent:false，attempts:0、daily:0、pendingDocuments:0。本次沒有實際 Gemini 轉錄，不得標記入庫驗收完成。
 - 02:58:12 installHymnAutoSync Completed；Triggers 顯示四個 time-based 觸發器（runHymnAutoSync 兩個、runHymnGemini 一個、runHymnSync 一個）；03:00:24 首次 Time-Driven runHymnSync Completed。已啟用正式排程，毋須重裝；頻率依安裝程式設計，截圖未展開每個實際頻率。
 - 待確認：testHymnAutoSyncOne 詳細日誌及私人報告的歌曲寫入結果、真實缺譜轉錄與資料庫回讀；其他定時處理首次實際執行。沒有待處理文件時不強造工作、不重複轉錄已完成歌曲。管理後台聚會歌單分支仍待整合；不把這次空佇列測試當成全項正式驗收。
+
+
+### 2026-12-06｜02:33 AutoSyncOne 實機日誌補驗收
+- 使用者截圖：02:33:52 ok:true、songs:1091、writeTest:false；02:33:56 read-only preflight candidates:15、scoreGroups:14，三個 261213 江翠／新莊／林口敬拜文件樣本有歌名、Key、BPM；02:34:17 ok:true、candidates:15、processed:1。正式來源讀取、解析、單份處理及排程安裝已確認，不重跑同一測試。
+- processed:1 是處理文件數，不是成功寫入歌曲數。逐首錯誤由 haRun 捕捉並寫入私人 AutoSync v2 reports/event-*.json，故需讀最近一份報告的 complete、songs[].wrote/error/pendingChart 等欄位，及必要的正式回讀，才能標記資料寫入驗收。Gemini 此次無候選，不為驗收製造缺譜或重做既有歌曲。後台功能仍保留於獨立分支；依使用者決策待正式驗收後合併。
