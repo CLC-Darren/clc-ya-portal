@@ -196,7 +196,14 @@ service cloud.firestore {
         && request.resource.data.get('note', '') is string
         && request.resource.data.get('note', '').size() <= 80
         && request.resource.data.lyrics is string
-        && request.resource.data.lyrics.size() > 0 && request.resource.data.lyrics.size() <= 20000
+        && request.resource.data.lyrics.size() <= 20000
+        // Superuser chord-only import: the song and chart must exist together after the atomic write.
+        // Existing nonempty lyrics may never be cleared by this exception.
+        && (request.resource.data.lyrics.size() > 0 ||
+          (bootstrapAdmin()
+            && request.resource.data.origin == 'custom'
+            && (resource == null || resource.data.lyrics == '')
+            && existsAfter(/databases/$(database)/documents/hymn_chord_layouts/$(songId))))
         && request.resource.data.active is bool
         && request.resource.data.origin in ['custom', 'static-override']
         // 覆寫靜態歌曲時，文件 ID 必須就是原靜態歌曲 ID（穩定 ID）。
