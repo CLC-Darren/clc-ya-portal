@@ -199,3 +199,9 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - 擁有者一次性操作（全部沿用既有專案）：更新 AutoSync.gs、RankedBatch.gs 及 appsscript.json（增 Sheets readonly）；僅新增 hymn_setlists 規則區塊；執行 checkHymnSetlists 確認讀取與解析，再執行 syncHymnSetlists 核對快照回讀；確認網站 Admin Tab 與訪客拒絕後，設定 HYMN_SETLIST_SYNC_ENABLED=true。既有四 triggers 不重裝、不按 Deploy。新增讀取授權與首次資料核對尚須實機驗證。
 
 - 實際原表抽查（2026-12-06）：江翠、新莊、林口主日皆已填 12/06、12/13；新莊青崇日期欄 2022/12/17 後僅月日，經連續年度跨年核對，新增保守年末→年初承接；江翠青晚崇「聖」曲序保留；Ending worship 第N首回指同場已列歌曲，作提示、不另計新歌。真實文件「261213林口青崇主日」三首恰與原表「林口主日」同日完整曲序一致，使用唯一同分堂相鄰日期全曲序配對附上來源、標記名稱待確認，不重複計數。12/19–20 等複合日期未強行當單日，列待確認。歷史範圍不任意刪除。
+
+
+### 2026-12-06｜第二／三階段已合併 main，正式授權待擁有者
+- 合併提交 `762351d38248ccf85a9f2ac9cb2af00b9f04d618`；開發分支兩輪測試通過（47560011377、47560274736），main Hymn Sync tests 通過（47560362710）。Testing Engine v1 本次查核：success。未能直接確認 Cloudflare 正式部署或瀏覽器登入結果。
+- 不建立新專案、排程或新權限模型。歷史排名 14,449 筆保留於受 Worker 保護的私有快照，舊入口導向 admin-hymns.html#setlists。Google Sheets 新增列／敬拜文件對帳、每週預覽、共同滾動一年排名與 RankedBatch 整合已提交。既有四個 triggers 不重裝，待首次快照與 Admin/visitor 現場權限驗收才設定 HYMN_SETLIST_SYNC_ENABLED=true。歷史 12/04 前更正、無可靠日期特殊聚會待核對；不承諾所有舊列即時重算。敬拜團獨立前台維持暫緩。
+- 擁有者一次完成：在原 Apps Script 專案更新 AutoSync.gs、RankedBatch.gs、appsscript.json（新增 Sheets 唯讀授權），Firebase Rules 只新增 hymn_setlists match 區塊，執行 checkHymnSetlists、syncHymnSetlists，核對後台及訪客拒絕，再設定上述屬性。正式來源／寫入、快照及角色實機驗證、Gemini 真實候選辨識與耶穌基督 metadata 獨立回讀均保留真實驗收待辦；不用重跑已通過的測試。
