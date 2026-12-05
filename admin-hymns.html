@@ -141,11 +141,13 @@
               <button id="btnNew" class="lfa-btn lfa-btn-primary" onclick="HymnAdmin.openEditor(null)">＋ 新增歌詞</button>
             </div>
           </div>
+          <div class="lfa-tools" style="justify-content:space-between;gap:8px"><div id="hymnCompleteness" class="lfa-card-sub" role="status" aria-live="polite">正在讀取歌詞與歌譜…</div><button type="button" id="refreshCompleteness" class="lfa-btn lfa-btn-secondary lfa-btn-sm">更新統計</button></div>
           <div class="lfa-tools">
             <div class="lfa-search" style="max-width:none"><input id="fSearch" class="lfa-input" placeholder="搜尋歌名、英文歌名、別名…" autocomplete="off"></div>
             <div class="flex flex-wrap gap-2">
               <select id="fCategory" class="lfa-select lfa-select-sm"><option value="">全部分類</option></select>
               <select id="fStatus" class="lfa-select lfa-select-sm"><option value="">全部狀態</option><option value="on">啟用中</option><option value="off">已停用</option></select>
+              <select id="fContent" class="lfa-select lfa-select-sm" aria-label="資料內容"><option value="">全部</option><option value="lyrics">歌詞</option><option value="chords">歌譜</option></select>
               <select id="fLength" class="lfa-select lfa-select-sm" aria-label="歌名字數"><option value="">全部字數</option></select>
             </div>
           </div>
@@ -340,13 +342,13 @@
   </div>
 
   <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
-  <script src="js/hymn-core.js?v=20261112-title"></script>
+  <script src="js/hymn-core.js?v=20261205-completeness"></script>
   <script src="js/hymn-autolabel.js?v=20261111"></script>
-  <script src="js/hymn-admin-core.js?v=20261129-shell"></script>
-  <script src="js/hymn-admin-list.js?v=20261204-fill"></script>
+  <script src="js/hymn-admin-core.js?v=20261205-completeness"></script>
+  <script src="js/hymn-admin-list.js?v=20261205-completeness"></script>
   <script src="js/hymn-admin-editor.js?v=20261130-yt"></script>
   <script src="js/hymn-admin-bulk.js?v=20261204-fill"></script>
   <script src="js/hymn-admin-tools.js?v=20261129-shell"></script>
-  <script src="js/hymn-admin-tabs.js?v=20261130-lfa"></script>
+  <script src="js/hymn-admin-tabs.js?v=20261205-completeness"></script>
 </body>
 </html>
