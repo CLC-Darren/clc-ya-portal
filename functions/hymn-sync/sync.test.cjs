@@ -50,3 +50,40 @@ test('Sheet music is a conservative fallback only when chord sheets are absent',
 
 test('all branches and evening services supported',()=>{for(const b of ['江翠','新莊','林口'])for(const svc of ['主日','青崇主日','晚崇主日'])assert.equal(auto.exports.haEvent('261206'+b+svc).service,svc);});
 test('configurable daily score budget',()=>{const f=gem.exports.hgDailyLimit;assert.equal(f(null),12);assert.equal(f('30'),30);for(const v of ['0','51','1.5','abc'])assert.throws(()=>f(v));});
+
+
+// Optional ranked batch: test the real source snapshot and safe selection/read-back rules.
+const ranked={exports:{}};
+new Function('module',['Code.gs','AutoSync.gs','Gemini.gs','RankedBatch.gs'].map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n'))(ranked);
+const {rbClassify,rbState,rbRunnable,RB_RANK,RB_PRIOR}=ranked.exports;
+test('Ranked batch snapshot is the actual three-year 536-title ranking and 50-title prior registry',()=>{
+ assert.equal(RB_RANK.length,536);assert.equal(RB_RANK.reduce((n,r)=>n+r[1],0),3790);assert.equal(RB_PRIOR.length,50);
+ assert.equal(new Set(RB_PRIOR).size,50);assert.deepEqual(RB_RANK[0].slice(0,2),['在祢沒有難成的事',73]);
+});
+test('Ranked batch trusts database categories, excludes prior Song IDs and never guesses unknown categories',()=>{
+ const e=(i,t,c,a=[])=>({i:i.repeat(24),t,c,a,on:true});
+ const index=[e('a','Old','快歌',['Old alias']),e('b','Fast','快歌'),e('c','Slow','慢歌'),e('d','Unknown','其他')];
+ const rows=[['Old alias',10,[],''],['Fast',9,[],''],['Slow',8,[],''],['Unknown',7,[],''],['Missing',6,[],'']];
+ const p=rbClassify(rows,index,['Old']);
+ assert.deepEqual(p.candidates['快歌'].map(x=>[x.title,x.categoryRank]),[['Fast',2]]);
+ assert.deepEqual(p.candidates['慢歌'].map(x=>x.title),['Slow']);assert.equal(p.unclassified.length,2);
+});
+test('Ranked audit counts completion only when lyrics, chart and original Drive folder are present',()=>{
+ const e={i:id,t:'Test',a:[],on:true,c:'快歌'};
+ const song={title:'Test',active:true,lyrics:'first valid line of the song\nsecond valid line of the song'};
+ const completeChart={format:'A4',source:src+'\n{clc_original: '+folder+'}'};
+ assert.equal(rbState(e,song,completeChart).complete,true);
+ assert.equal(rbState(e,song,{format:'A4',source:src}).complete,false);
+ assert.equal(rbState(e,song,null).complete,false);
+ assert.equal(rbState(e,{...song,lyrics:''},completeChart).complete,false);
+ assert.ok(rbState(e,song,{format:'A4',source:'malformed'}).review);
+ assert.ok(rbState(e,{...song,lyrics:'bad'},completeChart).review);
+ assert.equal(rbState(e,song,{format:'A4',source:src+'\n{clc_original: https://example.com/x}'}).complete,false);
+});
+test('Ranked batch does not repeat a same-day failed AI attempt or completed task',()=>{
+ assert.equal(rbRunnable({status:'retry',aiDay:'2026-12-05'},'2026-12-05'),false);
+ assert.equal(rbRunnable({status:'retry',aiDay:'2026-12-05'},'2026-12-06'),true);
+ assert.equal(rbRunnable({status:'complete'},'2026-12-05'),false);
+ assert.equal(rbRunnable({status:'review-required'},'2026-12-05'),false);
+ assert.equal(rbRunnable({status:'pending'},'2026-12-05'),true);
+});
