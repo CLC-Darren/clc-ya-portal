@@ -84,3 +84,34 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 
 ### 2026-12-05 09:56 更正（優先於上段）
 使用者改為全教會近一年（2025-12-05～2026-12-04，1293次、352首），不是近三年。先處理排名最高的未完成快歌10首、慢歌10首，四批各5首；前50首完整稽核延後提醒，不阻塞本批。現有原譜索引50首暫排除，候選依正式資料庫分類和三項狀態選取。RankedBatch.gs 已換為一年快照，私人計畫檔 ranked-batch-one-year-20261205.json，避免誤用三年計畫。仍需擁有者貼入最新版並執行 runHymnRankedBatch；本對話無法直接執行 Apps Script，未確認新增入庫。三項同步規格不變。
+
+### 2026-12-05 待辦索引
+原 12/5 23:00 ChatGPT 一次性接續提醒已依使用者指示停用；實際專案待辦仍保留，由 Core AI 待辦索引追蹤。未因此啟用或停用 Apps Script 正式觸發器。
+
+## Core AI task metadata
+此區是本專案目前待辦的機器可讀摘要，與上方最新交接同次更新；完成須有驗收證據。Core AI 快取只讀此來源。
+
+<!-- core-ai:tasks:v1 -->
+```json
+[
+  {
+    "id": "HYMN-20261205-01",
+    "project": "Hymn AutoSync",
+    "title": "近一年快慢各 10 首匯入及回讀",
+    "status": "awaiting_user",
+    "priority": "unspecified",
+    "next_action": "依最新交接，核對 RankedBatch.gs 一年快照及私人工作佇列，執行或取得正式批次回報；逐首確認歌詞、和弦譜及原始 Drive 連結，不重做已完成授權。",
+    "evidence": "來源最新交接稱近一年 1293 次、352 首；GitHub 版本已更新，正式 Apps Script 執行與新增入庫數未確認。"
+  },
+  {
+    "id": "HYMN-20261205-02",
+    "project": "Hymn AutoSync",
+    "title": "前 50 首稽核及正式 AutoSync 驗收",
+    "status": "pending",
+    "priority": "unspecified",
+    "next_action": "在本批歌曲處理後，以程式稽核前 50 首三項存在性；核對真實寫入與網站回讀、訪客讀取及排程觸發器。",
+    "evidence": "來源確認 Firestore 讀取、Drive 與 Gemini 模型檢查已通過；正式寫入及排程尚缺驗收證據。"
+  }
+]
+```
+<!-- /core-ai:tasks -->
