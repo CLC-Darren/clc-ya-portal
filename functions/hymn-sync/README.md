@@ -69,3 +69,15 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - DocumentApp.openById 拒絕 documents.readonly；使用者修正本機 manifest 為 auth/documents 後，09:32 checkHymnAutoSync 完成，mode:read-only、candidates:15、scoreGroups:14，樣本歌名/Key/BPM 解析成功。同步 GitHub manifest；程式仍僅讀來源 Docs，不寫來源文件。授權範圍較原先大。
 - 下一步 checkHymnGemini，再 testHymnAutoSyncOne、testHymnGeminiOne，查實際入庫及網站回讀，驗收後才啟用排程。尚無真實寫入或 Gemini 轉錄成功證據。
 - 新需求：快歌10首、慢歌10首，四批各5首，先比對既有歌曲並補齊缺項。ChatGPT Drive connector 查 Workspace 私人佇列回404，不能直接提交工作；保持私人佇列安全，待另驗工作流。每日12首及每批2首的 Gemini 自動轉錄限制不變。尚未確認任何一首新需求已入庫。
+
+
+## 2026-12-05｜排名批次接續（快慢各10首）與三項同步驗收
+- 09:34 實機 checkHymnGemini 回傳 ok:true, model:gemini-3.5-flash-lite, scoreSent:false。使用者表示基本驗證已完成，要求優先處理歌曲；未收到 testHymnAutoSyncOne / testHymnGeminiOne 寫入與回讀的完整紀錄，不能稱正式排程已驗收。
+- GitHub reference/hymn-ranking/index.html 重新計算全教會近三年 2023-12-05～2026-12-04：3790 筆、536 首，與原 Excel 一致。原譜登錄表 js/hymn-original-folders.js 有50首。前次 Batch 003 使用江翠主日2026排名，故不能把新範圍直接稱為快/慢第21–30名。以新範圍按頻次排序、現存索引的快歌/慢歌分類、排除前50首及已完整入庫歌曲，挑各10首；未分類、同名歧義、既有內容不完整但不宜覆蓋者列報告，不猜測。
+- **每首歌的驗收單位＝歌詞＋和弦譜＋原始 Google Drive 原譜資料夾連結，三項同步；BPM/Key 有可靠來源一併補。** 前50首只做存在性回讀，不要讓使用者逐首肉眼核對；內容精確性及音樂校對留後續。資料庫存在不等於內容正確，原譜登錄表不等於三項入庫。
+- ChatGPT Drive connector 實測連接個人 Gmail，而 Apps Script 為 Workspace；新私人佇列讀取 HTTP404，直接遠端呼叫 Apps Script 的能力目前不可用。既有公開或共用來源與私人佇列權限不同；不分享私人佇列、不降級安全、不新增公開寫入 endpoint。
+- 新增獨立選用 RankedBatch.gs，沿用已授權的 Code.gs / AutoSync.gs / Gemini.gs，不改正式掃描、既有網站、授權或定時觸發器。擁有者只需在 Apps Script 新增一個指令碼檔 RankedBatch，貼入 GitHub 同名完整內容並儲存，執行 runHymnRankedBatch。若要先唯讀審查，可執行 auditHymnRankedBatch（只讀 Firestore，私人 Drive 保存計畫）。首次讀回前50首三項狀態，選出尚缺資料的快歌10、慢歌10，按快5、慢5、快5、慢5分四批。每次 run 最多處理當前批次5首；時間/額度不足可再次執行接續，不重新建立計畫；每日12首的共用嘗試上限與4小時冷卻不變。未分類或候選不足如實列出，不硬湊。
+- 新批次處理前確認 Song ID、既有資料、原譜資料夾；必要時讀取近三年排名對應的近期最多10個敬拜日期，沿用既有 Docs parser 查缺失歌詞及 Key/BPM；找不到可信來源或有歧義時列待人工確認，不送猜測結果入庫。已有歌詞或歌譜不重做，缺譜才使用 Gemini 兩次交叉辨識。新批次缺歌詞且缺譜時須先備齊，才以既有 hsSyncOne 逐首 commit，回讀三項才標 complete。原譜連結以 {clc_original: ...} 隨和弦譜保存。
+- 私人報告：Workspace 私人佇列內 ranked-batch-20261205.json；包含原50首的存在性、候選順位/分類、每首處理結果及失敗原因、回讀狀態。日誌僅顯示歌名及狀態，不輸出歌詞、譜面、API key。當前新增程式尚未在正式 Apps Script 安裝/執行，實際入庫數未確認。
+- 已知待改善（不阻塞本批）：正式 AutoSync 仍為先掃歌詞後補譜兩階段，不能把單項寫入當成完整匯入；未來統一完整狀態及歌詞來源持久化。既有排程 Gemini 重試紀錄暫未與手動 ranked plan 的失敗指紋雙向合併，手動批次執行時不啟用正式排程，避免重複轉錄。讀寫真正來源之權限、分類覆蓋率、實際批次耗時、原譜版本歧義及免費額度均待真機報告確認。
+- 依 Problem Solving / Tool-First：重用已授權的原生 Apps Script、Firestore、Drive、Gemini，僅新增一次性批次介面；GitHub Actions 驗證分類去重、三項完整條件、共用資料與不重複執行，不能代替真機入庫回讀。使用者不必逐首人工確認，AI 也不得把來源索引或模擬結果當正式完成。
