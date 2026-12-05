@@ -134,3 +134,12 @@ GitHub Actions 僅執行測試，不觸碰正式 Firebase。真實 Apps Script�
 - 使用者回傳 SixYear 50 首實際匯入結果：27 首成功，23 首 Missing or insufficient permissions，6 首新增歌詞；23 首為新建待補歌詞候選。不可將這 23 首計為正式入庫。
 - 原因：手動匯入交易允許空白歌詞的新歌曲，但 GitHub firestore.rules 的 hymn_songs 寫入仍要求 lyrics.size() > 0。修正僅允許已驗證 Superuser 在同一原子交易中建立 custom 歌曲與和弦譜，或維護已有空白歌詞且存在和弦譜的 custom 紀錄；不允許清空既有非空白歌詞，也不擴張一般 Admin/Viewer 權限。
 - 規則修正 commit 18b7f1b69a048f6cd8930041073fc7b9a201f83d；GitHub 不會自動發布 Firebase Rules。由擁有者在正式 Firebase Console 僅修改 hymn_songs 對應歌詞條件，保留現有其他規則（repo 與線上可能有差異）。發布後重試失敗 23 首，確認正式回讀及缺歌詞統計；中英文別名仍須核對。未執行正式部署或 Emulator 測試。RankedBatch.gs 不變。
+
+
+### 管理員「聚會歌單」第二階段（2026-12-06，待驗收）
+- 原始資料：CLC-歷年活動歌單（Google Sheets ID `1ah7hS99pOelLnYGAPHLNKmvIFdMMsZizst7DwUjEWUA`）。不寫入原表、不重新收歌。歷史 14,449 筆快照搬到既有受阻擋的 lyrics-db 資料夾，僅經已驗證 Admin API 讀取。舊公開路徑改為後台入口；舊部署仍須確認撤除或限制。
+- `admin-hymns.html#setlists`（實際 hash 無空格）：聚會歌單 Tab，Admin/Superuser 可讀，Viewer/visitor 禁止。每週（週一至週日）、常用歌排名、歷年歌名查詢，含分堂／聚會篩選；歷史快照未保存曲序，不能冒稱原曲序。
+- 同一 Apps Script 增加 `checkHymnSetlists`（唯讀）及 `syncHymnSetlists`（私人 Firestore 快照）。原排程維持 06/18，不新增 Trigger；在確認來源權限、規則及首次同步回讀後，才設定 `HYMN_SETLIST_SYNC_ENABLED=true`。更新 AutoSync.gs 和 manifest，新增唯讀 Sheets scope，重新授權。原有歌詞／歌譜流程不依賴此新功能。
+- Firestore 新增獨立 `hymn_setlists` 集合，僅 Admin get，禁止所有 client write/list；Apps Script 使用既有 IAM。需由擁有者只發布此 match 區塊，不覆蓋其他線上規則。歷史資料為 2026-12-04 截止快照，較新明確日期才納入即時索引；歷史更正、非標準日期及缺日期的特殊聚會待核對，不猜測。未確認歌詞文件的連結不顯示；已存在歌詞／歌譜可直接連到既有功能。
+- 尚未啟用正式同步；RankedBatch.gs 靜態排名更換成共用即時索引為下一階段，須先核對各分頁解析與既有去重，禁止重做已收資料。
+- 驗收：GitHub Actions 單元測試；正式部署前確認 visitor/viewer 直接請求 API、私人 asset 與 Firestore 均被拒絕；Admin 確認歷年資料、各分堂、當週、搜尋、來源連結；checkHymnSetlists 後核對最新原表日期與歌名、首次 syncHymnSetlists 回讀、重複執行不新增重複列。尚未正式部署或驗收。

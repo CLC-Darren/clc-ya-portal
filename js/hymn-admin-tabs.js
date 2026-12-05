@@ -72,9 +72,9 @@ async function loadUsage() {
 }
 
 // 分頁：電腦左側分類＋右邊內容；手機先顯示分組清單（data-view=menu），點進去才顯示內容（data-view=detail）
-const TABS = { songs: 'tabSongs', subs: 'tabSubs', usage: 'tabUsage', trash: 'tabTrash', suggest: 'tabSuggest' };
+const TABS = { songs: 'tabSongs', subs: 'tabSubs', usage: 'tabUsage', setlists: 'tabSetlists', trash: 'tabTrash', suggest: 'tabSuggest' };
 function showTab(t) {
-  if (t === 'usage' && !S.canEdit) t = 'songs';
+  if (['usage','setlists'].includes(t) && !S.canEdit) t = 'songs';
   if (!TABS[t]) t = 'songs';
   Object.entries(TABS).forEach(([k, id]) => $(id)?.classList.toggle('hidden', k !== t));
   document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('lfa-on', b.dataset.nav === t));
@@ -82,6 +82,7 @@ function showTab(t) {
   const label = document.querySelector(`[data-nav="${t}"] .ha-nav-label`);
   if ($('haPageTitle')) $('haPageTitle').textContent = label ? label.textContent : '';
   if (t === 'usage') loadUsage(); else ++usage.request;
+  if (t === 'setlists') loadSetlists();
   if (t === 'trash') loadTrash();
   if (t === 'subs') loadSubmissions();
   if (t === 'suggest') loadEditSuggestions();
@@ -256,6 +257,7 @@ window.HymnAdmin = { navTo, navBack, restoreFirstPreview, restoreToggleAll, rest
 
 document.addEventListener('DOMContentLoaded', () => {
   initializeBulk();
+  initializeSetlists();
   setUsageDates();
   $('usageSearch').addEventListener('input', renderUsage);
   $('usageFrom').addEventListener('change', loadUsage);

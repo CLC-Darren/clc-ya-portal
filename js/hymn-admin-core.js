@@ -40,12 +40,15 @@ function onAdminState() {
     if (S.canEdit) { S.canEdit = false; showTab('songs'); }
     usage.rows = null;
     $('usageRows').replaceChildren();
+    clearSetlists();
     $('panel').classList.add('hidden'); $('viewerNote').classList.add('hidden');
     gate('請先使用已授權的 Google 管理員帳號登入後才能管理歌詞。<button class="btn btn-primary ml-2" onclick="triggerAdminLogin()">管理員登入</button>');
     return;
   }
   S.canEdit = !!window.isAdmin;
   $('tabBtnUsage').classList.toggle('hidden', !S.canEdit);
+  $('tabBtnSetlists').classList.toggle('hidden', !S.canEdit);
+  if (!S.canEdit) { if (!$('tabSetlists').classList.contains('hidden')) showTab('songs'); clearSetlists(); }
   if (!S.canEdit && !$('tabUsage').classList.contains('hidden')) {
     showTab('songs');
     usage.rows = null;
@@ -55,7 +58,7 @@ function onAdminState() {
   $('viewerNote').classList.toggle('hidden', S.canEdit);
   $('panel').classList.remove('hidden');
   ['btnNew', 'btnAddSource', 'btnRestoreSources', 'btnSaveSources', 'bulkSave', 'bulkFiles'].forEach(id => { if ($(id)) $(id).disabled = !S.canEdit; });
-  if (!S.entered) { S.entered = true; loadAll(); if (S.canEdit) loadSubmissions(); }
+  if (!S.entered) { S.entered = true; loadAll(); if (S.canEdit) { loadSubmissions(); if (location.hash === '#setlists') navTo('setlists'); } }
   else { renderList(); renderSources(); }
 }
 

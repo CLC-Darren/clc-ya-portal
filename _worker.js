@@ -1024,6 +1024,24 @@ const app = {
       }, catalog || (fi && !fsState.error) ? 200 : 503);
     }
 
+    // Legacy ranking is moved under the existing blocked lyrics-db asset path.
+    if (url.pathname === '/api/hymn-admin-setlists') {
+      if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
+      if ((await adminRole(request, env)) !== 'admin') return response({ error: '需要管理員登入' }, 401);
+      try {
+        let raw = '';
+        for (const path of ['/lyrics-db/hymn-ranking-snapshot', '/lyrics-db/hymn-ranking-snapshot.html']) {
+          const r = await env.ASSETS.fetch(new Request(new URL(path, request.url).href));
+          if (r.ok) { raw = await r.text(); if (raw.includes('id="data"')) break; }
+        }
+        const m = raw.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/);
+        if (!m) throw new Error('historical asset missing');
+        const data = JSON.parse(m[1]);
+        if (!Array.isArray(data.records) || !Array.isArray(data.scopes)) throw new Error('invalid historical index');
+        return response(data);
+      } catch (_) { return response({ error: '歷史歌單暫時無法讀取' }, 503); }
+    }
+
     if (url.pathname === '/api/hymn-admin-list') {
       if (request.method !== 'GET') return response({ error: 'Method not allowed' }, 405);
       const role = await adminRole(request, env);

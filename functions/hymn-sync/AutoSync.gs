@@ -94,7 +94,7 @@ function installHymnAutoSync(){
  console.log(JSON.stringify({ok:true,installed:plan}));
 }
 function stopHymnAutoSync(){const names=new Set(haTriggerPlan().map(x=>x.handler));for(const t of ScriptApp.getProjectTriggers())if(names.has(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);}
-function runHymnAutoSync(){return haRun(6);}
+function runHymnAutoSync(){const result=haRun(6);if(PropertiesService.getScriptProperties().getProperty('HYMN_SETLIST_SYNC_ENABLED')==='true'){try{syncHymnSetlists();}catch(e){console.log('Setlist sync failed: '+String(e.message||e).slice(0,200));}}return result;}
 function testHymnAutoSyncOne(){checkHymnAutoSync();return haRun(1);}
 function haRun(maxDocuments){
  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
@@ -127,3 +127,72 @@ function haRun(maxDocuments){
  }finally{lock.releaseLock();}
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={haEvent,haHeader,haParse,haNeedsWork,haTriggerPlan};
+
+// ===== 管理員聚會歌單：在既有 AutoSync 專案內同步（需明確啟用） =====
+// 歷史索引截止 2026-12-04，後續新增日期由原始 Google Sheet 取得；不改原表。
+const SL_SHEET_ID='1ah7hS99pOelLnYGAPHLNKmvIFdMMsZizst7DwUjEWUA',SL_CUTOFF='2026-12-04';
+// year/date/order/title/key-tempo/walk；無可靠日期欄的特殊分頁僅保留歷史索引。
+const SL_MAP={
+ '江翠主日':[0,1,4,5,6,7],'新莊主日':[0,1,4,5,6,7],'林口主日':[0,1,4,5,6,7],
+ '禱告會':[0,1,3,4,5,6],'江翠青晚崇':[0,1,4,5,6,7],'新莊青崇':[-1,0,3,4,5,6],
+ '林口青崇':[0,1,4,5,6,7],'全職同工會議':[-1,0,2,3,4,5],'特會':[0,1,4,5,6,7],
+ '活動':[-1,0,2,3,4,5],'敬拜團總聚':[0,1,3,4,5,6],'節慶':[-1,0,2,3,4,5],
+ '輔聚敬拜':[-1,0,2,3,4,5],'線上敬拜團':[0,1,4,5,6,7]
+};
+function slCell(v){return String(v??'').normalize('NFKC').trim();}
+function slDateCell(value,year){
+ const v=slCell(value);let m=v.match(/^(20\d{2})[年/.-](\d{1,2})[月/.-](\d{1,2})(?:日)?(?:\s|$)/);
+ if(!m&&year){const p=v.match(/^(\d{1,2})[月/.-](\d{1,2})(?:日)?(?:\s|$)/);if(p)m=[p[0],year,p[1],p[2]];}
+ if(!m)return '';const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),t=new Date(Date.UTC(y,mo-1,d));if(t.getUTCFullYear()!==y||t.getUTCMonth()!==mo-1||t.getUTCDate()!==d)return '';return t.toISOString().slice(0,10);
+}
+function slParseRows(rows,scope,gid,cutoff=SL_CUTOFF){
+ const map=SL_MAP[scope];if(!map)return {records:[],note:scope+' 無可靠日期欄'};
+ const [yi,di,oi,si,ki,wi]=map;let year='',date='',records=[],unresolved=0;
+ rows.forEach((row,index)=>{
+  const at=i=>i<0?'':slCell(row[i]);const y=at(yi),d=at(di),title=at(si),order=at(oi);
+  if(y){if(/^20\d{2}$/.test(y)){if(year!==y)date='';year=y;}else{year='';date='';}}
+  if(d){date=slDateCell(d,year);if(date)year=date.slice(0,4);}
+  // Require an explicit position token; avoid treating headers, sermon notes and empty rows as songs.
+  if(!title||!/^(?:\d{1,2}|[開結尾前後]\s*\d{1,2})$/.test(order)||/^(?:同上|同第.+首|X|待定|詩歌)$/i.test(title))return;
+  if(!date){unresolved++;return;}if(date<=cutoff)return;
+  const kt=at(ki),walk=at(wi),bpm=kt.match(/(?:[,，、=]\s*|BPM\s*[:：]?\s*)(\d{2,3})\s*$/i);
+  records.push([title,scope,date,date,bpm?Number(bpm[1]):null,order,kt,walk,index+1,'',gid]);
+ });
+ return {records,note:unresolved?scope+' 含無確定日期的列（不猜測）':''};
+}
+function slEventScope(event){return event.branch+(event.service==='主日'?'主日':event.branch==='江翠'?'青晚崇':'青崇');}
+function slAttachLyrics(records,docs,reports){
+ const links=new Map();for(const d of docs){const r=haPrior(reports,d.id)?.data;if(!r||r.modified!==d.modified||!Array.isArray(r.setlist))continue;for(const item of r.setlist){const key=[slEventScope(d.event),d.event.date,HS_NORM(item.title)].join('|');if(!links.has(key))links.set(key,new Set());links.get(key).add('https://docs.google.com/document/d/'+d.id+'/edit');}}
+ for(const r of records){const matches=links.get([r[1],r[2],HS_NORM(r[0])].join('|'));if(matches?.size===1)r[9]=[...matches][0];}
+}
+function slReadSource(){
+ const book=SpreadsheetApp.openById(SL_SHEET_ID),records=[],notes=[],seen=new Set();
+ for(const sheet of book.getSheets()){const name=sheet.getName();if(!Object.prototype.hasOwnProperty.call(SL_MAP,name)){notes.push(name+'：無已驗證日期解析規格');continue;}seen.add(name);const last=sheet.getLastRow();if(!last)continue;const width=Math.min(sheet.getLastColumn(),Math.max(...SL_MAP[name])+1);if(width<1)continue;const parsed=slParseRows(sheet.getRange(1,1,last,width).getDisplayValues(),name,sheet.getSheetId());records.push(...parsed.records);if(parsed.note)notes.push(parsed.note);}
+ // Never publish a partial workbook if a configured source tab vanished.
+ for(const name of Object.keys(SL_MAP))hsAssert(seen.has(name),'missing source tab '+name);
+ return {records,notes};
+}
+function checkHymnSetlists(){const data=slReadSource();console.log(JSON.stringify({ok:true,writeTest:false,cutoff:SL_CUTOFF,records:data.records.length,scopes:[...new Set(data.records.map(r=>r[1]))],notes:data.notes}));}
+function syncHymnSetlists(){
+ const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
+ try{
+  const {folder}=hsQueue(),data=slReadSource(),prior=hsRead('hymn_setlists/current');
+  try{slAttachLyrics(data.records,haCandidates(haOpen(HA_LYRICS,HA_LYRICS_KEY),haToday()),haReportFolder(folder));}catch(e){data.notes.push('部分原始歌詞連結尚未確認');}
+  // Versioned bounded chunks, then manifest in same atomic commit. No writes if unchanged.
+  const fingerprint=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(data)));
+  if(prior?.data?.fingerprint===fingerprint){console.log(JSON.stringify({ok:true,unchanged:true,records:data.records.length}));return;}
+  const version=Date.now(),chunks=[],writes=[];let buf=[],size=0;
+  const flush=()=>{if(!buf.length)return;const id='v'+version+'-'+chunks.length;chunks.push(id);writes.push(hsWrite('hymn_setlists/'+id,{version,recordsJson:JSON.stringify(buf)},null));buf=[];size=0;};
+  for(const r of data.records){const len=JSON.stringify(r).length*4+4;hsAssert(len<400000,'oversize song row');if(size+len>400000)flush();buf.push(r);size+=len;}flush();
+  hsAssert(chunks.length<=400,'setlist snapshot exceeds bounded capacity');
+  // Prevent an unexpectedly empty parse from replacing a nonempty published snapshot.
+  hsAssert(data.records.length>0||!(prior?.data?.count>0),'empty sync would discard previously parsed rows');
+  writes.push(hsWrite('hymn_setlists/current',{kind:'hymn-setlists-v1',version,cutoff:SL_CUTOFF,syncedAt:new Date().toISOString(),count:data.records.length,chunks,notes:data.notes,fingerprint},prior));
+  hsRequest(':commit','post',{writes});
+  const verify=hsRead('hymn_setlists/current');hsAssert(verify?.data?.version===version&&verify.data.count===data.records.length,'setlist readback failed');
+  // Remove only previous, now-unreferenced version chunks. If cleanup fails, manifest is still valid.
+  try{const stale=(prior?.data?.chunks||[]).filter(id=>/^v[0-9]+-[0-9]+$/.test(id)&&!chunks.includes(id));if(stale.length)hsRequest(':commit','post',{writes:stale.map(id=>({delete:HS_ROOT+'/hymn_setlists/'+id}))});}catch(e){console.log('Setlist stale snapshot cleanup pending');}
+  console.log(JSON.stringify({ok:true,records:data.records.length,chunks:chunks.length,notes:data.notes}));
+ }finally{lock.releaseLock();}
+}
+if(typeof module!=='undefined'&&module.exports)Object.assign(module.exports,{slDateCell,slParseRows});

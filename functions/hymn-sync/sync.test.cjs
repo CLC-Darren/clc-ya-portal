@@ -87,3 +87,27 @@ test('Ranked batch does not repeat a same-day failed AI attempt or completed tas
  assert.equal(rbRunnable({status:'review-required'},'2026-12-05'),false);
  assert.equal(rbRunnable({status:'pending'},'2026-12-05'),true);
 });
+
+test('setlist date parser rejects ambiguous ranges and carries merged date',()=>{
+ const x={exports:{}};new Function('module',fs.readFileSync(__dirname+'/AutoSync.gs','utf8'))(x);
+ assert.equal(x.exports.slDateCell('12月6日','2026'),'2026-12-06');
+ assert.equal(x.exports.slDateCell('2026/02/30',''),'');
+ assert.equal(x.exports.slDateCell('12/6.12/7','2026'),'');
+ const parsed=x.exports.slParseRows([['年份','日期','','','','詩歌'],['2026','12月6日','','','1','甲','D，70','1-C'],['','','','','2','乙','E，140','C'],['','12/6.12/7','','','1','不明'],['','','','','2','不得沿用日期']], '江翠主日',1396603695);
+ assert.deepEqual(parsed.records.map(r=>[r[0],r[2],r[4],r[5]]),[['甲','2026-12-06',70,'1'],['乙','2026-12-06',140,'2']]);
+});
+test('setlist week groups Saturday and Sunday; ranking does not count future plans',()=>{
+ const x={exports:{}};new Function('module',fs.readFileSync(__dirname+'/../../js/hymn-admin-setlists.js','utf8'))(x);
+ assert.deepEqual(x.exports.slBounds('2026-12-06'),['2026-11-30','2026-12-06']);
+ assert.equal(x.exports.slMatches('@江翠','江翠青晚崇'),true);
+ assert.deepEqual(x.exports.slRank([['甲','江翠主日','2026-12-06','2026-12-06'],['甲','江翠主日','2026-12-13','2026-12-13']], '2026-12-06'),[{title:'甲',count:1,last:'2026-12-06',rank:1}]);
+});
+test('setlist private entry is admin-gated and legacy asset relocated',()=>{
+ const worker=fs.readFileSync(__dirname+'/../../_worker.js','utf8');
+ assert.match(worker,/api\/hymn-admin-setlists[\s\S]{0,250}adminRole\(request, env\)\) !== 'admin'/);
+ assert.match(worker,/lyrics-db\/hymn-ranking-snapshot/);
+ const old=fs.readFileSync(__dirname+'/../../reference/hymn-ranking/index.html','utf8');
+ assert.doesNotMatch(old,/"records":/);assert.match(old,/admin-hymns\.html#setlists/);
+ const rules=fs.readFileSync(__dirname+'/../../firestore.rules','utf8');
+ assert.match(rules,/match \/hymn_setlists\/\{docId\} \{\s*allow get: if isAdmin\(\);\s*allow list, write: if false;/);
+});
