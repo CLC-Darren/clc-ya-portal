@@ -179,7 +179,8 @@
 
     function renderPreview() {
       const canvas = document.getElementById('previewCanvas');
-      if (!canvas) return;
+      // Hidden paper workspace has zero measurable height; defer until it is visible.
+      if (!canvas || !canvas.getClientRects().length) return;
       const requested = currentFormat === 'A4' ? currentFontSizeA4 :
         currentFormat === 'A3' ? currentFontSizeA3 : currentFontSizeA2;
       let result;
