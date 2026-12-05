@@ -321,7 +321,7 @@
       if (addSongMode) exitAddSongMode(); // 在新增歌曲時按「紙本歌詞」或「PPT 製作」都回到搜尋頁
       updateQuickAdminVisibility();
       if (isPpt) { pptState.page = 0; seedSetlist(); renderPptPreview(); initPptPresets(); }
-      else { renderSetlist(); requestAnimationFrame(autoFitPreview); }
+      else { renderSetlist(); requestAnimationFrame(() => { if (!isPaperEditorActive()) renderPreview(); }); }
     }
     function pptSongSnapshot() {
       return { title: currentSong.title, sections: currentSong.sections.map(sec=>({ label:sec.label,lines:sec.lines.slice() })) };
