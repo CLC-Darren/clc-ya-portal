@@ -12,3 +12,9 @@
 
 ## 2026-12-03 平台登入決策
 YA 與 LF／DX／SR 統一使用 Firebase Authentication 原生 Google popup，不使用 Google One Tap（GIS/FedCM 小卡）。保留 OAuth、Firebase OAuth Client ID、Token、既有角色與跨站保管箱；不要為修登入錯誤放寬權限。共用正本見 [DX 登入架構](https://github.com/CLC-Darren/clc-dx04/blob/main/docs/login-architecture.md)。
+
+## 站內原生短網址（2026-12-06）
+- 遵守 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/KNOWLEDGE-GOVERNANCE.md#native-short-share-urls)：所有對外 Copy link／Share／Header 右鍵／手機長按優先使用本站短路徑，沿用既有 Worker 明確路由與穩定 ID；不為固定網址新增 KV、Token、快照、期限、外部短網址或權限流程。
+- 顯示與實際複製同一短網址；剪貼簿立即執行，不等待網路或資料庫，成功不額外提示，失敗才提供替代方式。資料發布另行處理，不因縮短網址變更原權限。
+- 新路徑登記 README，保留舊網址及必要深連結參數；依共用 Header 契約及測試規範驗證手機、電腦、未登入／登入、LINE、導覽與部署，未實機驗證不得標記完成。
+
