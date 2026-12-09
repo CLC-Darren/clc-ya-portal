@@ -1,18 +1,18 @@
 {
   "repository": "DX04L/shared-engines",
-  "revision": "9b6347a60167f7de59a587e9673f2760bdb70c10",
+  "revision": "d6d0873deb63c9e707e1f7537657225d4c19adcf",
   "files": [
     {
       "name": "public-reading.v1.js",
-      "sha": "082bb8557c45d6c362a42ce0debe9ec396909771"
+      "sha": "3b856f980b2035fef9f05037125cec42103b8f8c"
     },
     {
       "name": "offline-navigation.v2.js",
-      "sha": "e768e43d4203ea5646c2063522e80537453a1465"
+      "sha": "24b381b569cc062c7c0b60dcc8536d63ddb7af66"
     },
     {
       "name": "public-reading.test.cjs",
-      "sha": "87b4be5856e6ec4285cf0632839e69064edb1147"
+      "sha": "a7084e48de30af76d217f59b26b5a3bcb99854b2"
     }
   ],
   "status": "pilot"

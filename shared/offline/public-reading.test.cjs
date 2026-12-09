@@ -43,3 +43,14 @@ test('redirect clears cache and delegates original request; quota error keeps on
   assert.equal((await reader.handle(req())).status,200);assert(!stored.has(path));
   global.caches={open:async()=>{throw Error('quota')}};global.fetch=async()=>page();assert.equal((await reader.handle(req())).status,200);
 });
+
+test('offline library lists only approved, fresh, HTML pages, and expires stale entries',async()=>{
+  const {reader,stored}=setup();
+  assert.deepEqual(await reader.availablePages(),[]);
+  await reader.handle(req());
+  stored.set(base.href+'private',page(200,{'x-clc-cached-at':String(Date.now())}));
+  const list=await reader.availablePages();
+  assert.equal(list.length,1);assert.equal(list[0].url,path);assert(list[0].updatedAt>0);
+  stored.set(path,page(200,{'x-clc-cached-at':String(Date.now()-8*86400000)}));
+  assert.deepEqual(await reader.availablePages(),[]);assert(!stored.has(path));
+});

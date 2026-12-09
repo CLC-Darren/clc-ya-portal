@@ -1,6 +1,7 @@
 /* Public, read-only offline cache. Opt-in exact URLs; no user data. */
 function createOfflineReading(config, base, cacheName) {
   const entries = new Map();
+  const labels = new Map();
   const maxAge = 7 * 24 * 60 * 60 * 1000;
   for (const item of config || []) {
     const url = new URL(item.path, base);
@@ -9,6 +10,7 @@ function createOfflineReading(config, base, cacheName) {
         /(?:^|\/)(?:api|__|admin[^/]*|auth|login|logout|account|private)(?:\/|$)/i.test(url.pathname) ||
         !['page', 'asset'].includes(item.kind)) throw new Error('Invalid offline entry');
     entries.set(url.href, item.kind);
+    if (item.kind === 'page') labels.set(url.href, String(item.label || url.pathname).slice(0,120));
   }
   function matches(request) {
     const kind = entries.get(request.url);
@@ -79,6 +81,23 @@ function createOfflineReading(config, base, cacheName) {
       return saved;
     } catch (_) { return online || null; }
   }
-  return {matches, handle};
+  async function availablePages() {
+    const available = [];
+    try {
+      const cache = await caches.open(cacheName);
+      for (const [url,label] of labels) {
+        const saved = await cache.match(url);
+        if (!saved || !cacheable(saved) || !/^text\/html\b/i.test(saved.headers.get('content-type') || '')) continue;
+        const stamp = Number(saved.headers.get('x-clc-cached-at'));
+        if (!Number.isFinite(stamp) || stamp <= 0 || stamp > Date.now() || Date.now() - stamp > maxAge) {
+          await cache.delete(url);
+          continue;
+        }
+        available.push({url,label,updatedAt:stamp});
+      }
+    } catch (_) {}
+    return available;
+  }
+  return {matches, handle, availablePages};
 }
 if (typeof module !== 'undefined') module.exports = {createOfflineReading};

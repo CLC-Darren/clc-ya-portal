@@ -12,6 +12,7 @@ function installOfflineNavigation(config) {
     if ((config.exclude || []).includes(section)) throw new Error('Offline entry crosses excluded section');
   }
   const reading = createOfflineReading(publicReading, base, cacheName);
+  const safeHtml = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
   self.addEventListener('install', event => {
     event.waitUntil((async () => {
@@ -66,6 +67,11 @@ function installOfflineNavigation(config) {
         // 網路失敗時提供離線入口。
       }
 
+      const savedPages = await reading.availablePages();
+      const library = savedPages.length ? '<section aria-label="已儲存的公開頁面"><h2>可離線閱讀</h2><ul>' +
+        savedPages.map(item => '<li><a href="' + safeHtml(item.url) + '">' + safeHtml(item.label) + '</a><br><small>上次更新：' +
+          safeHtml(new Date(item.updatedAt).toLocaleString('zh-TW', {timeZone:'Asia/Taipei'})) + '</small></li>').join('') +
+        '</ul></section>' : '';
       const entrance = /^(index(?:\.html)?)?$/.test(path);
       const family = config.family && entrance;
       const retry = urlFor('./');
@@ -91,7 +97,7 @@ function installOfflineNavigation(config) {
 <title>${config.title} · 離線</title><style>body{font:16px system-ui;margin:2rem auto;padding:0 1rem;max-width:42rem}li{margin:.7rem 0}</style>
 <main><h1>${config.title}</h1><p>${entrance ? '目前無法連線。恢復連線後請重新整理。' : '這個頁面目前無法離線開啟。'}</p>
 ${family ? '<section id="offline-desktop" hidden><h2>上次的 App 清單</h2><ul id="offline-apps"></ul></section>' : ''}
-${homeLink}${retryLink}</main>${sessionHome}${scripts}</html>`, {
+${library}${homeLink}${retryLink}</main>${sessionHome}${scripts}</html>`, {
         status: entrance ? 200 : 503,
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
       });
