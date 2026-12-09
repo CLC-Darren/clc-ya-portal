@@ -1,0 +1,84 @@
+/* Public, read-only offline cache. Opt-in exact URLs; no user data. */
+function createOfflineReading(config, base, cacheName) {
+  const entries = new Map();
+  const maxAge = 7 * 24 * 60 * 60 * 1000;
+  for (const item of config || []) {
+    const url = new URL(item.path, base);
+    if (entries.size >= 64 || url.origin !== base.origin ||
+        !url.pathname.startsWith(base.pathname) || url.hash ||
+        /(?:^|\/)(?:api|__|admin[^/]*|auth|login|logout|account|private)(?:\/|$)/i.test(url.pathname) ||
+        !['page', 'asset'].includes(item.kind)) throw new Error('Invalid offline entry');
+    entries.set(url.href, item.kind);
+  }
+  function matches(request) {
+    const kind = entries.get(request.url);
+    return request.method === 'GET' && !request.headers.has('Authorization') &&
+      !request.headers.has('Range') &&
+      ((kind === 'page' && request.mode === 'navigate') ||
+       (kind === 'asset' && ['script','style','image','font'].includes(request.destination)));
+  }
+  function cacheable(response) {
+    const cc = response.headers.get('cache-control') || '';
+    const vary = response.headers.get('vary') || '';
+    return response.status === 200 && !response.redirected &&
+      response.headers.get('x-clc-offline-public') === '1' &&
+      /(?:^|,)\s*public\s*(?:,|$)/i.test(cc) &&
+      !/(?:^|,)\s*(?:private|no-store|no-cache)\b/i.test(cc) &&
+      (!vary || /^\s*accept-encoding\s*$/i.test(vary));
+  }
+  async function handle(request) {
+    const kind = entries.get(request.url);
+    let online;
+    try {
+      // Only explicitly public URLs enter this branch; no cookies or auth.
+      online = await fetch(request.url, {credentials:'omit', redirect:'manual', cache:'no-cache'});
+    } catch (_) {}
+    if (online && (online.type === 'opaqueredirect' || online.status === 0 || online.redirected || (online.status >= 300 && online.status < 400))) {
+      try { await (await caches.open(cacheName)).delete(request.url); } catch (_) {}
+      return fetch(request); // Never use stale content for an online redirect.
+    }
+    if (online && online.status < 500) {
+      try {
+        const cache = await caches.open(cacheName);
+        if (cacheable(online)) {
+          const copy = online.clone();
+          const headers = new Headers(copy.headers);
+          headers.delete('content-length');
+          headers.delete('content-encoding');
+          headers.set('x-clc-cached-at', String(Date.now()));
+          await cache.put(request.url, new Response(copy.body, {status:200, headers}));
+        } else {
+          // A 403, 404, or changed policy invalidates the prior copy.
+          await cache.delete(request.url);
+        }
+      } catch (_) {} // Storage quota must never break online access.
+      return online;
+    }
+    try {
+      const cache = await caches.open(cacheName);
+      const saved = await cache.match(request.url);
+      if (!saved || !cacheable(saved)) return online || null;
+      const stamp = Number(saved.headers.get('x-clc-cached-at'));
+      if (!Number.isFinite(stamp) || stamp <= 0 || Date.now() - stamp > maxAge || stamp > Date.now()) {
+        await cache.delete(request.url);
+        return online || null;
+      }
+      if (kind === 'page') {
+        const type = saved.headers.get('content-type') || '';
+        if (!/^text\/html\b/i.test(type)) return online || null;
+        const html = await saved.text();
+        if (!/<body(?:\s[^>]*)?>/i.test(html)) return online || null;
+        const banner = '<aside role="status" style="padding:12px;background:#eee;color:#222;text-align:center">離線閱讀・上次更新：' +
+          new Date(stamp).toLocaleString('zh-TW', {timeZone:'Asia/Taipei'}) + '（台灣時間）</aside>';
+        const headers = new Headers(saved.headers);
+        headers.delete('content-length');
+        headers.delete('content-encoding');
+        headers.set('cache-control','no-store');
+        return new Response(html.replace(/<body(?:\s[^>]*)?>/i, m => m + banner), {status:200, headers});
+      }
+      return saved;
+    } catch (_) { return online || null; }
+  }
+  return {matches, handle};
+}
+if (typeof module !== 'undefined') module.exports = {createOfflineReading};

@@ -1,0 +1,17 @@
+name: Offline pilot tests
+on:
+  push:
+    branches: ['pilot/offline-reading-20261209']
+  pull_request:
+    paths: ['sw.js','shared/offline/**','offline/**','_headers']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check sw.js && node --test shared/offline/*.test.cjs

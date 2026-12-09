@@ -1,0 +1,5 @@
+
+# Offline pilot: only the self-contained public help page.
+/offline/
+  X-CLC-Offline-Public: 1
+  Cache-Control: public, max-age=0
