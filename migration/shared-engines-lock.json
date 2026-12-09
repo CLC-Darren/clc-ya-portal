@@ -1,0 +1,12 @@
+{
+  "source": "DX04L/shared-engines",
+  "revision": "d1bae87e466afe446852e97648237527adb860a1",
+  "stage": "preview-only partial vendoring",
+  "files": [
+    {
+      "path": "shared/desktop/desktop.v1.css",
+      "sha": "ec063902918afc35bf9ff3490117aa063e34f9e5"
+    }
+  ],
+  "remaining": "Header, auth, APIs, routing and other assets unchanged."
+}
