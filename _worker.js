@@ -961,6 +961,12 @@ export default {
 const app = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === 'GET' && !url.search && url.pathname === '/offline/' && env?.ASSETS?.fetch) {
+      const res = await env.ASSETS.fetch(request);
+      if (res.status !== 200 || !/^text\/html\b/i.test(res.headers.get('content-type') || '') || res.headers.has('set-cookie')) return res;
+      const out = new Response(res.body,res); out.headers.set('X-CLC-Offline-Public','1'); out.headers.set('Cache-Control','public, max-age=0, must-revalidate'); return out;
+    }
+
 
     // 詩歌工具站內短網址；只接受固定功能及歌曲 ID，不新增公開寫入 API。
     const hymnShort = url.pathname.match(/^\/h\/([lpc])(?:\/([a-f0-9]{24}))?\/?$/);
