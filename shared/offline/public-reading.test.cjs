@@ -56,3 +56,11 @@ test('offline library lists only approved, fresh, HTML pages, and expires stale 
 });
 
 test('wrong MIME and oversized public copies do not persist',async()=>{const {reader,stored}=setup();global.fetch=async()=>page();await reader.handle(req());assert(stored.has(path));global.fetch=async()=>page(200,{'content-type':'application/json'});await reader.handle(req());assert(!stored.has(path));global.fetch=async()=>page(200,{'content-length':String(5*1024*1024)});await reader.handle(req());assert(!stored.has(path));});
+
+test('release migration preserves only fresh allowed public copy, never changes timestamp',async()=>{
+ const {reader,stored}=setup();await reader.handle(req());const stamp=stored.get(path).headers.get('x-clc-cached-at');
+ stored.set(base.href+'old-asset.js',page());stored.set(base.href+'private',page(200,{'x-clc-cached-at':String(Date.now())}));
+ global.caches.has=async()=>true;const open=global.caches.open;global.caches.open=async()=>{const c=await open();return {...c,keys:async()=>[...stored.keys()].map(url=>({url})),match:async r=>stored.get(r.url||r)?.clone(),delete:async r=>stored.delete(r.url||r)}};
+ await reader.prune();assert.deepEqual([...stored.keys()],[path]);assert.equal(stored.get(path).headers.get('x-clc-cached-at'),stamp);
+ stored.set(path,page(200,{'x-clc-cached-at':String(Date.now()-8*86400000)}));await reader.prune();assert.equal(stored.size,0);
+});

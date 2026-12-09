@@ -115,6 +115,21 @@ function createOfflineReading(config, base, cacheName) {
     } catch (_) {}
     return available;
   }
-  return {matches, handle, availablePages};
+  async function prune() {
+    try {
+      if (!await caches.has(cacheName)) return;
+      const cache = await caches.open(cacheName);
+      for (const req of await cache.keys()) {
+        const kind = entries.get(req.url);
+        const saved = kind && await cache.match(req);
+        const stamp = Number(saved?.headers.get('x-clc-cached-at'));
+        const type = saved?.headers.get('content-type') || '';
+        if (!saved || !cacheable(saved) || !Number.isFinite(stamp) || stamp <= 0 ||
+          stamp > Date.now() || Date.now() - stamp > maxAge ||
+          (kind === 'page' && !/^text\/html\b/i.test(type))) await cache.delete(req);
+      }
+    } catch (_) {} // Storage failures must not block installation of new program assets.
+  }
+  return {matches, handle, availablePages, prune};
 }
 if (typeof module !== 'undefined') module.exports = {createOfflineReading};

@@ -15,7 +15,10 @@ function installOfflineNavigation(config) {
   const base = new URL('./', self.registration.scope);
   const urlFor = path => new URL(path, base).href;
   const prefix = 'clc-offline-' + base.pathname + '-';
-  const cacheName = prefix + config.version;
+  // The old mixed cache name is now a stable public-reading namespace for compatibility.
+  // Only program assets follow the release version; user downloads are not release assets.
+  const publicCacheName = prefix + '5-integration';
+  const cacheName = prefix + 'assets-' + config.version;
   const assets = new Map((config.assets || []).map(path => [urlFor(path), path]));
 
   const publicReading = config.publicReading || [];
@@ -23,7 +26,7 @@ function installOfflineNavigation(config) {
     const section = new URL(item.path, base).pathname.slice(base.pathname.length).split('/')[0];
     if ((config.exclude || []).includes(section)) throw new Error('Offline entry crosses excluded section');
   }
-  const reading = createOfflineReading(publicReading, base, cacheName);
+  const reading = createOfflineReading(publicReading, base, publicCacheName);
   const safeHtml = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
   self.addEventListener('install', event => {
@@ -43,7 +46,8 @@ function installOfflineNavigation(config) {
   self.addEventListener('activate', event => {
     event.waitUntil((async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter(key => key.startsWith(prefix) && key !== cacheName).map(key => caches.delete(key)));
+      await reading.prune(); // Keep only fresh, still-allowed public copies, preserve original timestamps.
+      await Promise.all(keys.filter(key => key.startsWith(prefix) && key !== cacheName && key !== publicCacheName).map(key => caches.delete(key)));
       await self.clients.claim();
     })());
   });
