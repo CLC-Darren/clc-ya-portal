@@ -207,6 +207,7 @@
 
         <!-- 狀態進度提示 -->
         <div id="fetchStatus" class="hidden text-xs rounded-xl p-2.5"></div>
+        <div class="flex flex-wrap items-center gap-2 text-xs"><button id="hymnOfflineSave" type="button" disabled class="px-3 py-2 rounded-lg border disabled:opacity-40">儲存公開歌詞供離線閱讀</button><a href="offline/" class="underline">離線詩歌</a><span id="hymnOfflineStatus" role="status"></span></div>
         <!-- V2：連結型來源（只能開啟外部網站搜尋，不會自動取得歌詞） -->
         <div id="linkSources" class="hidden text-xs rounded-xl p-2.5 border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] space-y-1.5"></div>
 
@@ -451,7 +452,9 @@
 
   <script src="js/hymn-lyrics-data.js?v=1"></script>
   <script src="https://clc-dx04.pages.dev/shared/search/voice-input.v1.js?v=2"></script>
-  <script src="js/hymn-lyrics-search.js?v=4"></script>
+  <script src="shared/offline/text-snapshots.v1.js"></script>
+  <script src="js/hymn-lyrics-search.js?v=20261209-offline"></script>
+  <script src="js/hymn-offline-adapter.v1.js"></script>
   <script src="js/hymn-lyrics-paper.js?v=1"></script>
   <script src="js/hymn-lyrics-layout.js?v=3"></script>
   <script src="js/hymn-lyrics-export.js?v=2"></script>

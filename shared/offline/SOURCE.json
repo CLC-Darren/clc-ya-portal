@@ -1,6 +1,6 @@
 {
   "repository": "DX04L/shared-engines",
-  "revision": "bd4993c7c606e809009db79d187afdd3360d52dd",
+  "revision": "931cc2263545b03ba58cb12ce11022d59bf92f24",
   "status": "integration",
   "files": [
     {
@@ -18,6 +18,14 @@
     {
       "name": "offline-home.test.cjs",
       "sha": "10616b90ad484ab54fe533055b67626f89bca5ef"
+    },
+    {
+      "name": "text-snapshots.v1.js",
+      "sha": "b5d8e7884830905421ef0d9faed9f20a1829b17c"
+    },
+    {
+      "name": "text-snapshots.test.cjs",
+      "sha": "bfe35546880d97be5cfc0db3089c6d2d3009d03d"
     }
   ]
 }
