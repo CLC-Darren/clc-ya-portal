@@ -963,7 +963,7 @@ const app = {
     const url = new URL(request.url);
     if (request.method === 'GET' && !url.search && url.pathname === '/offline/' && env?.ASSETS?.fetch) {
       const res = await env.ASSETS.fetch(request);
-      if (res.status !== 200 || !/^text\/html\b/i.test(res.headers.get('content-type') || '') || res.headers.has('set-cookie')) return res;
+      if (res.status !== 200 || !/^text\/html\b/i.test(res.headers.get('content-type') || '') || res.headers.has('set-cookie') || /\b(?:private|no-store)\b/i.test(res.headers.get('cache-control') || '')) return res;
       const out = new Response(res.body,res); out.headers.set('X-CLC-Offline-Public','1'); out.headers.set('Cache-Control','public, max-age=0, must-revalidate'); return out;
     }
 
