@@ -1,10 +1,3 @@
-const CACHE_NAME = 'clc-ya-portal-v1';
-self.addEventListener('install', (e) => {
-  self.skipWaiting();
-});
-self.addEventListener('activate', (e) => {
-  e.waitUntil(clients.claim());
-});
-self.addEventListener('fetch', (e) => {
-  // Let network handle requests directly
-});
+// Public cache namespace remains 5-integration; program assets follow release version.
+importScripts('./shared/offline/public-reading.v1.js', './shared/offline/offline-navigation.v2.js');
+installOfflineNavigation({title:"CLC YA",version:'6-update',publicReading:[{path:'offline/',kind:'page',label:'離線閱讀說明'}]});
