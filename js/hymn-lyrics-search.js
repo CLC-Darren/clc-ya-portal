@@ -191,6 +191,7 @@
     }
 
     async function loadLibrarySong(item, track = true) {
+      window.CLCHymnOffline?.reset();
       if (setlistFull()) { warnSetlistFull(); return; }
       const input = document.getElementById('hymnSearchInput');
       showProgress(`⏳ 正在載入：${item.title}${item.note ? '（' + item.note + '）' : ''}...`);
@@ -201,6 +202,7 @@
         }
         parseRawLyricsIntoSong(item.title, data.lyrics);
         currentSong._id = data.id || item.id;
+        if (!data.lyricsMissing && data.lyrics.trim()) window.CLCHymnOffline?.select(item,currentSong);
         renderAll();
         if(data.lyricsMissing){showStatus('此歌曲已建立，歌詞待補。可切換和弦譜查看。','amber');input.value='';syncHymnSearchClear();return;}
         showStatus(`✅ 已載入【${item.title}】${item.note ? '（' + item.note + '）' : ''}，來源：${data.source}。請確認歌詞與段落。`, 'emerald');
@@ -250,6 +252,7 @@
     }
 
     async function searchAndFetchLyrics() {
+      window.CLCHymnOffline?.reset();
       const input = document.getElementById('hymnSearchInput');
       const songTitle = input.value.trim();
       const btn = document.getElementById('fetchSongBtn');

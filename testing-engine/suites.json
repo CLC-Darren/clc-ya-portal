@@ -17,6 +17,14 @@
       "profile": "browser",
       "level": "L3",
       "timeoutSeconds": 120
+    },
+    {
+      "id": "vendor-lock",
+      "path": "tests/migration/vendor-lock.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
     }
   ]
 }

@@ -1,0 +1,2 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+test('offline viewer embeds byte-identical common snapshot module for self-contained offline startup',()=>{const root=path.resolve(__dirname,'../..');const html=fs.readFileSync(path.join(root,'offline/index.html'),'utf8');const src=fs.readFileSync(path.join(root,'shared/offline/text-snapshots.v1.js'),'utf8');assert(html.includes('<script data-clc-shared="text-snapshots.v1.js">\n'+src+'</script>'));});
