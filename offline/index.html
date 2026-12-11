@@ -1,0 +1,291 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>離線閱讀｜CLC YA</title><style>body{font:16px system-ui;max-width:42rem;margin:3rem auto;padding:0 1.25rem;line-height:1.6}a{color:inherit}button{font:inherit;padding:.7rem 1rem}#status{font-size:.9rem}</style></head><body><main><h1>離線閱讀</h1><p>此公開說明頁可供離線閱讀。其他頁面必須經本站確認允許離線、並成功儲存後，才可在斷網時開啟。</p><p>登入、管理及私人資料不會由共用引擎自動下載。離線時不能確認最新權限。</p><p><button id="clear" type="button">清除本站公開離線副本</button></p><p id="status" role="status">檢查離線副本…</p><button id="save" type="button">儲存／更新此頁</button><p><a href="../">回本站首頁</a></p><section aria-label="離線詩歌"><h2>已儲存的詩歌</h2><p>只保存你主動選擇的公開歌詞文字，七天有效。首次使用請在線上按上方「儲存／更新此頁」，確認已儲存副本後才可斷網。排版、和弦、影片及管理功能不包含在此版本。</p><p><a href="../hymn-lyrics">回歌詞庫選擇詩歌</a></p><p id="hymnSavedStatus" role="status"></p><div id="hymnSavedList"></div><button id="hymnSavedClear" type="button">清除已儲存詩歌</button></section></main><script data-clc-shared="public-reading.v1.js">
+/* Public, read-only offline cache. Opt-in exact URLs; no user data. */
+function createOfflineReading(config, base, cacheName) {
+  const entries = new Map();
+  const labels = new Map();
+  const maxBytes = 4 * 1024 * 1024; // bound individual explicitly public copies
+  const maxAge = 7 * 24 * 60 * 60 * 1000;
+  for (const item of config || []) {
+    const url = new URL(item.path, base);
+    if (entries.size >= 64 || url.origin !== base.origin ||
+        !url.pathname.startsWith(base.pathname) || url.hash ||
+        /(?:^|\/)(?:api|__|admin[^/]*|auth|login|logout|account|private)(?:\/|$)/i.test(url.pathname) ||
+        !['page', 'asset'].includes(item.kind)) throw new Error('Invalid offline entry');
+    entries.set(url.href, item.kind);
+    if (item.kind === 'page') labels.set(url.href, String(item.label || url.pathname).slice(0,120));
+  }
+  function matches(request) {
+    const kind = entries.get(request.url);
+    return request.method === 'GET' && !request.headers.has('Authorization') &&
+      !request.headers.has('Range') &&
+      ((kind === 'page' && request.mode === 'navigate') ||
+       (kind === 'asset' && ['script','style','image','font'].includes(request.destination)));
+  }
+  function cacheable(response) {
+    const cc = response.headers.get('cache-control') || '';
+    const vary = response.headers.get('vary') || '';
+    return response.status === 200 && !response.redirected &&
+      response.headers.get('x-clc-offline-public') === '1' &&
+      /(?:^|,)\s*public\s*(?:,|$)/i.test(cc) &&
+      !/(?:^|,)\s*(?:private|no-store|no-cache)\b/i.test(cc) &&
+      (!vary || /^\s*accept-encoding\s*$/i.test(vary));
+  }
+  async function handle(request) {
+    const kind = entries.get(request.url);
+    let online;
+    try {
+      // Only explicitly public URLs enter this branch; no cookies or auth.
+      online = await fetch(request.url, {credentials:'omit', redirect:'manual', cache:'no-cache'});
+    } catch (_) {}
+    if (online && (online.type === 'opaqueredirect' || online.status === 0 || online.redirected || (online.status >= 300 && online.status < 400))) {
+      try { await (await caches.open(cacheName)).delete(request.url); } catch (_) {}
+      return fetch(request); // Never use stale content for an online redirect.
+    }
+    if (online && online.status < 500) {
+      try {
+        const cache = await caches.open(cacheName);
+        if (cacheable(online)) {
+          const copy = online.clone();
+          const headers = new Headers(copy.headers);
+          headers.delete('content-length');
+          headers.delete('content-encoding');
+          headers.set('x-clc-cached-at', String(Date.now()));
+          const length = Number(copy.headers.get('content-length'));
+          const type = headers.get('content-type') || '';
+          if (length > maxBytes || (kind === 'page' && !/^text\/html\b/i.test(type))) {
+            await cache.delete(request.url); if (copy.body) void copy.body.cancel(); return online;
+          }
+          const reader = copy.body?.getReader();
+          const chunks = []; let size = 0;
+          if (reader) {
+            while (true) {
+              const part = await reader.read();
+              if (part.done) break;
+              size += part.value.byteLength;
+              if (size > maxBytes) { void reader.cancel(); await cache.delete(request.url); return online; }
+              chunks.push(part.value);
+            }
+          }
+          await cache.put(request.url, new Response(new Blob(chunks), {status:200, headers}));
+        } else {
+          // A 403, 404, or changed policy invalidates the prior copy.
+          await cache.delete(request.url);
+        }
+      } catch (_) {} // Storage quota must never break online access.
+      return online;
+    }
+    try {
+      const cache = await caches.open(cacheName);
+      const saved = await cache.match(request.url);
+      if (!saved || !cacheable(saved)) return online || null;
+      const stamp = Number(saved.headers.get('x-clc-cached-at'));
+      if (!Number.isFinite(stamp) || stamp <= 0 || Date.now() - stamp > maxAge || stamp > Date.now()) {
+        await cache.delete(request.url);
+        return online || null;
+      }
+      if (kind === 'page') {
+        const type = saved.headers.get('content-type') || '';
+        if (!/^text\/html\b/i.test(type)) return online || null;
+        const html = await saved.text();
+        if (!/<body(?:\s[^>]*)?>/i.test(html)) return online || null;
+        const banner = '<aside role="status" style="padding:12px;background:#eee;color:#222;text-align:center">離線閱讀・上次更新：' +
+          new Date(stamp).toLocaleString('zh-TW', {timeZone:'Asia/Taipei'}) + '（台灣時間）</aside>';
+        const headers = new Headers(saved.headers);
+        headers.delete('content-length');
+        headers.delete('content-encoding');
+        headers.set('cache-control','no-store');
+        return new Response(html.replace(/<body(?:\s[^>]*)?>/i, m => m + banner), {status:200, headers});
+      }
+      return saved;
+    } catch (_) { return online || null; }
+  }
+  async function availablePages() {
+    const available = [];
+    try {
+      const cache = await caches.open(cacheName);
+      for (const [url,label] of labels) {
+        const saved = await cache.match(url);
+        if (!saved || !cacheable(saved) || !/^text\/html\b/i.test(saved.headers.get('content-type') || '')) continue;
+        const stamp = Number(saved.headers.get('x-clc-cached-at'));
+        if (!Number.isFinite(stamp) || stamp <= 0 || stamp > Date.now() || Date.now() - stamp > maxAge) {
+          await cache.delete(url);
+          continue;
+        }
+        available.push({url,label,updatedAt:stamp});
+      }
+    } catch (_) {}
+    return available;
+  }
+  async function prune() {
+    try {
+      if (!await caches.has(cacheName)) return;
+      const cache = await caches.open(cacheName);
+      for (const req of await cache.keys()) {
+        const kind = entries.get(req.url);
+        const saved = kind && await cache.match(req);
+        const stamp = Number(saved?.headers.get('x-clc-cached-at'));
+        const type = saved?.headers.get('content-type') || '';
+        if (!saved || !cacheable(saved) || !Number.isFinite(stamp) || stamp <= 0 ||
+          stamp > Date.now() || Date.now() - stamp > maxAge ||
+          (kind === 'page' && !/^text\/html\b/i.test(type))) await cache.delete(req);
+      }
+    } catch (_) {} // Storage failures must not block installation of new program assets.
+  }
+  return {matches, handle, availablePages, prune};
+}
+if (typeof module !== 'undefined') module.exports = {createOfflineReading};
+</script><script data-clc-shared="guide-save.v1.js">
+/* Shared offline guide controller: explicit save, no reload race, exact public URL. */
+(function(){
+  'use strict';
+  const status=document.getElementById('status'),save=document.getElementById('save'),clear=document.getElementById('clear');
+  const scope=new URL('../',location.href),canonical=new URL('offline/',scope),worker=new URL('sw.js',scope);
+  const key='clc-offline-'+scope.pathname+'-5-integration';
+  const allowed=new URL(location.href);
+  // Only known non-semantic source tracking is removed; unknown query remains denied.
+  const trackingOnly=[...allowed.searchParams].every(([k,v])=>k==='utm_source'&&v==='chatgpt.com');
+  const valid=allowed.origin===canonical.origin&&allowed.pathname===canonical.pathname&&trackingOnly;
+  if(valid&&allowed.search)try{history.replaceState(history.state,'',canonical.href+allowed.hash)}catch(_){}
+  const engine=createOfflineReading([{path:'offline/',kind:'page',label:'離線閱讀'}],scope,key);
+  let busy=false;
+  const resumeKey='clc-offline-resume:'+canonical.pathname;
+  const controlled=()=>navigator.serviceWorker.controller?.scriptURL===worker.href;
+  function resumeStamp(){try{return Number(sessionStorage.getItem(resumeKey))||0}catch(_){return 0}}
+  function clearResume(){try{sessionStorage.removeItem(resumeKey)}catch(_){}}
+  function rememberResume(stamp){try{sessionStorage.setItem(resumeKey,String(stamp));return true}catch(_){return false}}
+  const supported=()=>('serviceWorker' in navigator)&&('caches' in window);
+  const error=message=>{const e=new Error(message);e.guide=true;return e;};
+  async function state(){
+    if(busy)return;
+    save.disabled=!navigator.onLine||!supported()||!valid;
+    if(!valid){status.textContent='此網址帶有未支援的參數，請使用本站離線入口。';return}
+    if(!supported()){status.textContent='此瀏覽器目前不支援離線儲存。';return}
+    const pages=await engine.availablePages();
+    if(busy)return;
+    const item=pages.find(x=>x.url===canonical.href);
+    if(item&&navigator.onLine&&!controlled()){
+      status.textContent='副本已寫入，但此頁尚未由離線程式接管。請按儲存進行接管驗證。';
+      return;
+    }
+    if(controlled())clearResume();
+    status.textContent=(navigator.onLine?'目前有網路連線（以實際下載結果為準）':'目前離線')+' · '+(item?'已儲存副本：'+new Date(item.updatedAt).toLocaleString('zh-TW'):'尚無有效離線副本');
+  }
+  async function ensureWorker(){
+    const reg=await navigator.serviceWorker.register(worker.href,{scope:scope.href,updateViaCache:'none'});
+    if(reg.scope!==scope.href)throw error('離線範圍不符。');
+    const until=Date.now()+20000;
+    while(Date.now()<until){
+      const current=await navigator.serviceWorker.getRegistration(canonical.href);
+      if(current&&current.scope!==scope.href){
+        // The active parent may still match while this exact child registration starts.
+        const matched=new URL(current.scope);
+        const isAncestor=matched.origin===scope.origin&&scope.pathname.startsWith(matched.pathname)&&matched.pathname!==scope.pathname;
+        if(!isAncestor)throw error('離線範圍衝突：'+matched.pathname+'；未清除任何資料。');
+      }
+      if(current?.scope===scope.href&&reg.active?.state==='activated'&&reg.active.scriptURL===worker.href)return;
+      await new Promise(r=>setTimeout(r,100));
+    }
+    const stage=reg.installing?.state||reg.waiting?.state||reg.active?.state||'無作用中的離線程式';
+    throw error('離線程式未啟用（'+stage+'）；尚未下載，未清除任何資料。');
+  }
+  async function bounded(promise,ms,message){
+    let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(error(message)),ms)})])}finally{clearTimeout(timer)}
+  }
+  clear.onclick=async()=>{
+    if(busy)return;busy=true;save.disabled=true;clear.disabled=true;
+    try{if(await caches.has(key)){const c=await caches.open(key);for(const req of await c.keys()){const r=await c.match(req);if(r?.headers.get('x-clc-offline-public')==='1')await c.delete(req)}}busy=false;await state()}
+    catch(_){status.textContent='未能清除離線副本。'}finally{busy=false;clear.disabled=false;save.disabled=!navigator.onLine||!supported()||!valid}
+  };
+  save.onclick=async()=>{
+    if(busy||!valid||!supported()||!navigator.onLine)return;
+    busy=true;save.disabled=true;clear.disabled=true;status.textContent='準備離線功能…';
+    try{
+      await bounded(ensureWorker(),25000,'離線程式啟動逾時。');
+      status.textContent='正在下載及驗證離線副本…';
+      const start=Date.now();
+      // Reuse the same credentialless exact-URL cache policy as the worker.
+      // This explicitly downloads the guide even when browser reload bypasses the worker.
+      const response=await bounded(engine.handle(new Request(canonical.href,{credentials:'omit',redirect:'error',cache:'no-store'})),30000,'離線下載逾時。');
+      if(!response||response.status!==200)throw error('公開頁面下載失敗'+(response?'（HTTP '+response.status+'）':'')+'。');
+      if(response.headers.get('x-clc-offline-public')!=='1')throw error('伺服器未標記此頁允許公開離線。');
+      const item=(await engine.availablePages()).find(x=>x.url===canonical.href&&x.updatedAt>=start);
+      if(!item)throw error('瀏覽器未成功寫入離線副本，可能是儲存空間或瀏覽器設定限制。');
+      if(!controlled()){
+        // An existing active worker may not control a tab loaded before it activated
+        // or a bypassed navigation. Save first; perform one ordinary canonical
+        // navigation, never unregister a worker or clear unrelated site data.
+        if(!rememberResume(item.updatedAt))throw error('副本已寫入，但瀏覽器無法保存接管驗證狀態。');
+        status.textContent='副本已寫入，正在重新進入頁面驗證離線接管…';
+        location.replace(canonical.href);
+        return;
+      }
+      clearResume();busy=false;await state();
+    }catch(e){status.textContent=e.guide?e.message:'目前無法儲存離線副本（瀏覽器拒絕或下載失敗）。';}
+    finally{busy=false;clear.disabled=false;save.disabled=!navigator.onLine||!supported()||!valid}
+  };
+  async function start(){
+    const stamp=resumeStamp();
+    if(stamp&&Date.now()-stamp>=0&&Date.now()-stamp<120000){
+      clearResume();
+      // Navigation happened once. Wait briefly for controllerchange; no reload loop.
+      for(let i=0;i<20&&!controlled();i++)await new Promise(r=>setTimeout(r,100));
+      if(!controlled()){
+        status.textContent='副本已寫入，但重新進入後仍未接管。請確認瀏覽器沒有略過 Service Worker。';
+        save.disabled=!navigator.onLine||!supported()||!valid;
+        return;
+      }
+    }
+    await state();
+  }
+  addEventListener('online',state);addEventListener('offline',state);start();
+})();
+</script><script data-clc-shared="text-snapshots.v1.js">
+/* Shared Offline Engine: explicitly saved public text documents, no auth data.
+ * Storage is per browser origin AND exact station scope; never store private material.
+ * UI adapters must only pass text verified through their existing public access path. */
+(function(root){
+  'use strict';
+  const TTL=7*86400000, MAX=40, MAX_TEXT=20000, MAX_BYTES=800000;
+  function createTextSnapshotStore(storage,scope,collection){
+    const u=new URL(scope);
+    if(!/^https?:$/.test(u.protocol)||u.search||u.hash||!u.pathname.endsWith('/')||!/^[a-z0-9-]{1,40}$/.test(collection))throw Error('Invalid snapshot scope');
+    const key='clc-offline-text-v1:'+u.origin+u.pathname+':'+collection;
+    const valid=(d,now)=>d&&typeof d.id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(d.id)&&typeof d.title==='string'&&d.title.trim()&&d.title.length<=200&&typeof d.text==='string'&&d.text.trim()&&d.text.length<=MAX_TEXT&&Number.isFinite(d.savedAt)&&d.savedAt>0&&d.savedAt<=now&&now-d.savedAt<=TTL;
+    function read(now=Date.now()){
+      const raw=storage.getItem(key);
+      if(!raw)return [];
+      let arr;try{arr=JSON.parse(raw)}catch(_){storage.removeItem(key);return []}
+      if(!Array.isArray(arr)){storage.removeItem(key);return []}
+      const seen=new Set();const clean=arr.filter(d=>valid(d,now)&&!seen.has(d.id)&&seen.add(d.id)).slice(0,MAX).map(({id,title,text,savedAt})=>({id,title,text,savedAt}));
+      if(clean.length!==arr.length)storage.setItem(key,JSON.stringify(clean));
+      return clean;
+    }
+    function save(doc,now=Date.now()){
+      const item={id:doc?.id,title:doc?.title,text:doc?.text,savedAt:now};
+      if(!valid(item,now))throw Error('Invalid public text snapshot');
+      const all=read(now),next=[item,...all.filter(d=>d.id!==item.id)];
+      if(next.length>MAX)throw Error('離線清單已滿，請先移除不需要的項目。');
+      const raw=JSON.stringify(next);
+      if(new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error('離線清單容量已滿，請先移除不需要的項目。');
+      storage.setItem(key,raw);return item;
+    }
+    function remove(id){storage.setItem(key,JSON.stringify(read().filter(d=>d.id!==id)))}
+    function clear(){storage.removeItem(key)}
+    return {key,read,save,remove,clear};
+  }
+  const api={createTextSnapshotStore,TTL,MAX};
+  if(typeof module!=='undefined')module.exports=api;else root.CLCOfflineText=api;
+})(typeof window!=='undefined'?window:globalThis);
+</script><script>(function(){
+ const list=document.getElementById('hymnSavedList'),status=document.getElementById('hymnSavedStatus');
+ let store;
+ try{store=CLCOfflineText.createTextSnapshotStore(localStorage,new URL('../',location.href).href,'hymns')}catch(_){status.textContent='裝置不允許離線儲存。';return}
+ function render(){try{
+  list.replaceChildren();const items=store.read();status.textContent=items.length?'已儲存 '+items.length+' 首（僅文字）':'尚未儲存任何詩歌';
+  for(const d of items){const article=document.createElement('article'),details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('div'),time=document.createElement('p'),remove=document.createElement('button');
+   summary.textContent=d.title;pre.textContent=d.text;pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';time.textContent='儲存時間：'+new Date(d.savedAt).toLocaleString('zh-TW');remove.type='button';remove.textContent='移除此首';remove.onclick=()=>{try{store.remove(d.id);render()}catch(_){status.textContent='無法移除副本。'}};details.append(summary,time,pre,remove);article.append(details);list.append(article);
+  }
+ }catch(_){status.textContent='無法讀取離線儲存。'}}
+ document.getElementById('hymnSavedClear').onclick=()=>{if(confirm('清除本站已儲存的詩歌？'))try{store.clear();render()}catch(_){status.textContent='無法清除副本。'}};
+ addEventListener('storage',e=>{if(e.key===store.key||e.key===null)render()});addEventListener('pageshow',render);render();
+})();</script></body></html>
