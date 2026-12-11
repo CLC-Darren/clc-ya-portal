@@ -39,8 +39,13 @@
     const until=Date.now()+20000;
     while(Date.now()<until){
       const current=await navigator.serviceWorker.getRegistration(canonical.href);
-      if(current&&current.scope!==scope.href)throw error('離線範圍衝突：'+new URL(current.scope).pathname+'；未清除任何資料。');
-      if(reg.active?.state==='activated'&&reg.active.scriptURL===worker.href)return;
+      if(current&&current.scope!==scope.href){
+        // The active parent may still match while this exact child registration starts.
+        const matched=new URL(current.scope);
+        const isAncestor=matched.origin===scope.origin&&scope.pathname.startsWith(matched.pathname)&&matched.pathname!==scope.pathname;
+        if(!isAncestor)throw error('離線範圍衝突：'+matched.pathname+'；未清除任何資料。');
+      }
+      if(current?.scope===scope.href&&reg.active?.state==='activated'&&reg.active.scriptURL===worker.href)return;
       await new Promise(r=>setTimeout(r,100));
     }
     const stage=reg.installing?.state||reg.waiting?.state||reg.active?.state||'無作用中的離線程式';
