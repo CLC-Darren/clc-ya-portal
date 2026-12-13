@@ -1,15 +1,26 @@
-/* Scope-aware, explicitly known platform origins. Never use arbitrary lfhome values. */
+/* Return to the current worker scope, not the launcher or a previous session. */
 function offlineHomeURLs(base) {
-  const lf = 'linfamily.pages.dev', dx = 'clc-dx04.pages.dev';
-  const host = base.hostname;
-  const match = /^([a-z0-9-]{1,63})\.(linfamily|clc-dx04|clc-sr-portal|clc-ya-portal)\.pages\.dev$/.exec(host);
-  const alias = match ? match[1] + '.' : '';
-  const lfOrigin = 'https://' + alias + lf;
-  const dxOrigin = 'https://' + alias + dx;
-  const allowed = [lfOrigin + '/', dxOrigin + '/lf/'];
-  const defaultHome = host === alias + lf ? base.origin + '/' : host === alias + dx ? base.origin + '/lf/' : lfOrigin + '/';
-  return {allowed, defaultHome};
+  const defaultHome = new URL('./', base).href;
+  return {allowed: [defaultHome], defaultHome};
 }
+// Expose only prepared, still-valid public guides in explicitly configured child scopes.
+// Never fetch, register or clear a child's worker/cache from its parent.
+async function mountedOfflineGuides(base, entries) {
+  const result=[];
+  for(const item of entries||[]){
+    if(!/^(?:[a-z0-9-]+\/)+$/.test(item.path))continue;
+    const child=new URL(item.path,base);
+    if(child.origin!==base.origin||!child.pathname.startsWith(base.pathname)||child.pathname===base.pathname)continue;
+    const key='clc-offline-'+child.pathname+'-5-integration';
+    try{
+      if(!(await caches.keys()).includes(key))continue;
+      const guide=createOfflineReading([{path:'offline/',kind:'page',label:item.label}],child,key);
+      result.push(...await guide.availablePages());
+    }catch(_){}
+  }
+  return result;
+}
+
 /* CLC 離線導覽 v2 candidate. Load public-reading.v1.js first. */
 function installOfflineNavigation(config) {
   const base = new URL('./', self.registration.scope);
@@ -84,32 +95,24 @@ function installOfflineNavigation(config) {
       }
 
       const savedPages = await reading.availablePages();
+      // Only links from child guides explicitly prepared in this same origin.
+      const childGuides = await mountedOfflineGuides(base, config.mountedReading);
+      savedPages.push(...childGuides);
       const library = savedPages.length ? '<section aria-label="已儲存的公開頁面"><h2>可離線閱讀</h2><ul>' +
         savedPages.map(item => '<li><a href="' + safeHtml(item.url) + '">' + safeHtml(item.label) + '</a><br><small>上次更新：' +
           safeHtml(new Date(item.updatedAt).toLocaleString('zh-TW', {timeZone:'Asia/Taipei'})) + '</small></li>').join('') +
         '</ul></section>' : '';
       const entrance = /^(index(?:\.html)?)?$/.test(path);
       const family = config.family && entrance;
-      const retry = urlFor('./');
-      const homes = offlineHomeURLs(base);
-      const requestedHome = url.searchParams.get('lfhome');
-      let home = config.family ? retry : homes.defaultHome;
-      if (!config.family && requestedHome) {
-        try { const target = new URL(requestedHome); const normalized = target.origin + target.pathname.replace(/index\.html$/, '');
-          if (!target.username && !target.password && homes.allowed.includes(normalized)) home = normalized;
-        } catch (_) {}
-      }
+      const home = offlineHomeURLs(base).defaultHome;
       const scripts = family ? [...assets.keys()].map(src => '<script defer src="' + src + '"></script>').join('') : '';
-      const homeLink = family ? '' : '<p><a id="offline-home" href="' + safeHtml(home) + '">🏠 回 LinFamily 首頁</a></p>';
-      const retryLink = entrance ? '' : '<p><a href="' + retry + '">回本站入口</a></p>';
-      const sessionHome = config.family || url.searchParams.has('lfhome') ? '' :
-        `<script>try{const h=sessionStorage.getItem('lfHome');if(${JSON.stringify(homes.allowed)}.includes(h))document.getElementById('offline-home').href=h}catch(_){}</script>`;
+      const homeLink = family ? '' : '<p><a id="offline-home" href="' + safeHtml(home) + '">🏠 回 ' + safeHtml(config.title) + ' 首頁</a></p>';
       return new Response(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>${config.title} · 離線</title><style>body{font:16px system-ui;margin:2rem auto;padding:0 1rem;max-width:42rem}li{margin:.7rem 0}</style>
 <main><h1>${config.title}</h1><p>${entrance ? '目前無法連線。恢復連線後請重新整理。' : '這個頁面目前無法離線開啟。'}</p>
 ${family ? '<section id="offline-desktop" hidden><h2>上次的 App 清單</h2><ul id="offline-apps"></ul></section>' : ''}
-${library}${homeLink}${retryLink}</main>${sessionHome}${scripts}</html>`, {
+${library}${homeLink}</main>${scripts}</html>`, {
         status: entrance ? 200 : 503,
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
       });
