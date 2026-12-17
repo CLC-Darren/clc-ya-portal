@@ -13,7 +13,9 @@ service cloud.firestore {
     }
     function myEmail() { return request.auth.token.email.lower(); }
     function bootstrapAdmin() {
-      return signedIn() && myEmail() in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+      // 名單由 Identity Engine 產生（DX04L/shared-engines auth/identity/people.json），不要手改；只信任已驗證 Email。
+      return signedIn() && request.auth.token.email_verified == true
+        && myEmail() in /*@identity superusers:ya*/['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']/*@end*/;
     }
     function adminDoc() {
       return get(/databases/$(database)/documents/admin_users/$(myEmail())).data;
@@ -30,7 +32,7 @@ service cloud.firestore {
         hasAdminDoc() && adminDoc().role == 'viewer' && adminDoc().active == true;
     }
     function isBootstrapId(id) {
-      return id in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+      return id in /*@identity superusers:ya*/['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']/*@end*/;
     }
 
     // ---------- 管理員名單 ----------

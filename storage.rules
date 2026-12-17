@@ -11,10 +11,8 @@ service firebase.storage {
 
     function homeBackgroundAdmin() {
       return homeBackgroundSignedIn() && (
-        request.auth.token.email.lower() in [
-          'darren710404@gmail.com',
-          'darren.lin@twclc.org'
-        ] || (
+        // 名單由 Identity Engine 產生（DX04L/shared-engines auth/identity/people.json），不要手改。
+        request.auth.token.email.lower() in /*@identity superusers:ya*/['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']/*@end*/ || (
           firestore.get(/databases/(default)/documents/admin_users/$(request.auth.token.email.lower())).data.role == 'admin'
           && firestore.get(/databases/(default)/documents/admin_users/$(request.auth.token.email.lower())).data.active == true
         )
