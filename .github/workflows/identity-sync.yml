@@ -1,0 +1,44 @@
+name: Identity Engine sync
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Fails when any Superuser list was edited by hand instead of via DX04L/shared-engines auth/identity/people.json.
+      - run: node shared/identity/sync.mjs check --repo .
+
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated pinned test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/identity-rules" --no-save --ignore-scripts firebase-tools@13.35.1 firebase@11.1.0 @firebase/rules-unit-testing@4.0.1
+          ln -s "$RUNNER_TEMP/identity-rules/node_modules" node_modules
+      - name: Superuser rules in isolated emulator (never production)
+        run: |
+          printf '%s\n' '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":false},"singleProjectMode":true}}' > firebase.identity-ci.json
+          node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-identity-ya --config firebase.identity-ci.json 'node --test tests/identity/rules.test.mjs'
