@@ -6,7 +6,12 @@
     ];
 
     // 小組改名對照（來自小組名冊）。寫死的名單與舊紀錄用的是舊名，一律經這裡對到現名。
-    let groupAliases = []; // [{ current: '漢威小組', former: ['建宇小組'] }]
+    let groupAliases = []; // [{ current: '漢威小組', former: ['建宇小組'], gender: 'brother' }]
+
+    // 名冊可個別指定；未指定時依牧區判定（與 venue-admin-groups.js 相同）。
+    function groupGender(g) {
+      return g.gender || (/^[^-]*(漢威|彥伯|璟佑)/.test(g.zone || g.fullName || '') ? 'brother' : 'sister');
+    }
 
     async function loadGroupAliases() {
       try {
@@ -15,11 +20,11 @@
         const short = value => String(value || '').split('-').pop().trim();
         const rows = list.map(g => {
           const current = short(g.fullName) || short(g.shortName);
-          return { current, former: [...(g.formerNames || []), short(g.shortName)].filter(n => n && n !== current) };
+          return { current, gender: groupGender(g), former: [...(g.formerNames || []), short(g.shortName)].filter(n => n && n !== current) };
         });
         // 舊名若已被別的小組拿去用，就不再視為舊名
         const taken = new Set(rows.map(r => r.current));
-        groupAliases = rows.map(r => ({ current: r.current, former: r.former.filter(n => !taken.has(n)) }));
+        groupAliases = rows.map(r => ({ ...r, former: r.former.filter(n => !taken.has(n)) }));
       } catch (e) {
         console.warn('小組名冊讀取失敗，沿用原名稱', e);
       }
@@ -44,10 +49,11 @@
 
     function isBrotherGroup(name) {
       if (!name || name === 'n/a') return false;
-      const renamed = groupAliases
-        .filter(g => g.former.some(n => BROTHER_GROUPS.includes(n.replace('小組', ''))))
-        .map(g => g.current.replace('小組', ''));
-      return [...BROTHER_GROUPS, ...renamed].some(bg => name.includes(bg));
+      // 以小組名冊為準；名冊查不到（已刪除、讀取失敗）才用內建名單
+      const listed = groupAliases.filter(g => [g.current, ...g.former]
+        .some(n => n && name.includes(n.replace('小組', ''))));
+      if (listed.length) return listed.some(g => g.gender === 'brother');
+      return BROTHER_GROUPS.some(bg => name.includes(bg));
     }
 
     function isSisterGroup(name) {

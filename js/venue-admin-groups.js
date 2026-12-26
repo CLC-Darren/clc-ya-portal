@@ -5,6 +5,14 @@
 // 載入當下各小組的簡稱（key 是名冊物件本身，改名、排序後仍認得是同一組），儲存時用來判斷改名與刪除。
 let groupNameBaseline = new Map();
 
+// 未指定時依牧區判定；與 venue-data.js 的 groupGender 規則相同。
+function groupGender(g) {
+  return g.gender || (/^[^-]*(漢威|彥伯|璟佑)/.test(g.zone || g.fullName || '') ? 'brother' : 'sister');
+}
+function updateGroupGender(idx, gender) {
+  if (currentGroupsList[idx]) currentGroupsList[idx].gender = gender;
+}
+
 // 回傳 { changes: Map(舊簡稱 → 新簡稱，'' 代表已刪除), list: 簡稱已同步的名冊 }
 function planGroupNameChanges(groups, baseline) {
   const rows = groups.map(g => {
@@ -106,6 +114,7 @@ function renderGroupsTable() {
   const escapeHtml = (value) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const venueText = g => (!g.venue || ['常態空間','n/a','未設定'].includes(g.venue.trim())) ? 'n/a' : `${g.loc} · ${g.venue}`;
   const slotSelect = (g,i) => `<select onchange="updateGroupSlot(${i}, this.value)" class="lfa-select lfa-select-sm" style="font-size:13px;padding:5px 8px;min-width:0"><option value="night" ${g.slot === 'night' ? 'selected' : ''}>週六晚上</option><option value="afternoon" ${g.slot === 'afternoon' ? 'selected' : ''}>週六下午</option></select>`;
+  const genderSelect = (g,i) => `<select onchange="updateGroupGender(${i}, this.value)" aria-label="弟兄或姊妹" class="lfa-select lfa-select-sm" style="font-size:13px;padding:5px 8px;min-width:0"><option value="brother" ${groupGender(g) === 'brother' ? 'selected' : ''}>🔵 弟兄</option><option value="sister" ${groupGender(g) === 'sister' ? 'selected' : ''}>🩷 姊妹</option></select>`;
   const controls = i => `<button onclick="moveGroupItem(${i}, -1)" ${i===0?'disabled':''} title="向上移動" class="lfa-icon-btn">▲</button><button onclick="moveGroupItem(${i}, 1)" ${i===currentGroupsList.length-1?'disabled':''} title="向下移動" class="lfa-icon-btn">▼</button>`;
   container.innerHTML = `
     <div class="lfa-hint" style="padding:10px 18px 0">按住左側 ⠿ 拖曳排序，調整後請按「儲存小組名冊」。<span class="hidden sm:inline">電腦版也可使用 ▲ ▼ 按鈕。</span></div>
@@ -117,6 +126,7 @@ function renderGroupsTable() {
             <div class="min-w-0 flex-1">
               <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="lfa-edit leading-snug" style="font-weight:700;font-size:14px">${escapeHtml(g.fullName)}</div>
             </div>
+            ${genderSelect(g,i)}
             ${slotSelect(g,i)}
             <button onclick="removeGroupItem(${i})" title="刪除此小組" class="lfa-icon-btn lfa-icon-danger">✕</button>
           </div>
@@ -129,10 +139,11 @@ function renderGroupsTable() {
     </div>
     <div class="hidden sm:block lfa-table-wrap mt-2" style="border-top:1px solid var(--lfa-border)">
       <table class="matrix-table lfa-table">
-        <thead><tr><th class="w-12 text-center">排序</th><th class="w-36">小組全名</th><th class="w-32">聚會時段</th><th>固定預設場地</th><th class="w-24 text-center">操作</th></tr></thead>
+        <thead><tr><th class="w-12 text-center">排序</th><th class="w-36">小組全名</th><th class="w-24">弟兄／姊妹</th><th class="w-32">聚會時段</th><th>固定預設場地</th><th class="w-24 text-center">操作</th></tr></thead>
         <tbody id="groupDesktopList">${rows.map(({g,i}) => `<tr class="group-sort-item" data-index="${i}">
           <td class="text-center"><span class="group-drag-handle inline-block lfa-grip  px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span><span class="block lfa-hint" style="font-size:10px">${i+1}</span></td>
           <td style="font-weight:700"><div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="lfa-edit leading-tight">${escapeHtml(g.fullName)}</div></td>
+          <td>${genderSelect(g,i)}</td>
           <td>${slotSelect(g,i)}</td>
           <td><div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="lfa-edit" style="color:var(--lfa-muted);font-size:13px">${escapeHtml(venueText(g))}</div></td>
           <td><div class="flex items-center justify-center gap-1">${controls(i)}<button onclick="removeGroupItem(${i})" title="刪除此小組" class="lfa-icon-btn lfa-icon-danger">✕</button></div></td>
@@ -192,6 +203,7 @@ function openGroupEditModal() {
   document.getElementById('inputModalCode').value = "";
   document.getElementById('inputModalName').value = "";
   document.getElementById('inputModalVenue').value = "n/a";
+  document.getElementById('inputModalGender').value = "";
   document.getElementById('groupEditModal').classList.remove('hidden');
 }
 function closeGroupEditModal() {
@@ -224,6 +236,8 @@ function confirmSaveGroupModal() {
     loc: loc,
     venue: venue
   };
+  const gender = document.getElementById('inputModalGender').value;
+  if (gender) newGroup.gender = gender;
 
   currentGroupsList.push(newGroup);
   updateGroupZoneFilterOptions();
