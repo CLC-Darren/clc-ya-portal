@@ -220,10 +220,30 @@ function parseGroupText(text) {
   };
 }
 
+// 牧區用選單挑，名冊沒有的才手動輸入。實際值一律放在 inputModalZone。
+function syncZoneSelect(zone) {
+  const zones = Array.from(new Set(currentGroupsList.map(g => g.zone).filter(Boolean)));
+  const select = document.getElementById('inputModalZoneSelect');
+  const custom = !!zone && !zones.includes(zone);
+  select.innerHTML = '<option value="">— 請選擇牧區 —</option>'
+    + zones.map(z => `<option value="${escapeAttr(z)}">${escapeAttr(z)}</option>`).join('')
+    + '<option value="__new__">＋ 新增牧區…</option>';
+  select.value = custom ? '__new__' : zone;
+  document.getElementById('inputModalZone').classList.toggle('hidden', !custom);
+}
+function chooseModalZone(value) {
+  const input = document.getElementById('inputModalZone');
+  input.value = value === '__new__' ? '' : value;
+  input.classList.toggle('hidden', value !== '__new__');
+  if (value === '__new__') input.focus();
+  updateGroupPreview();
+}
+
 function applyPastedGroup(text) {
   const parsed = parseGroupText(text);
   document.getElementById('inputModalCode').value = parsed.code;
   document.getElementById('inputModalZone').value = parsed.zone;
+  syncZoneSelect(parsed.zone);
   document.getElementById('inputModalName').value = parsed.name;
   document.getElementById('inputModalSlot').value = parsed.slot;
   updateGroupPreview();
@@ -249,6 +269,7 @@ function openGroupEditModal() {
   document.getElementById('inputModalSlot').value = "night";
   document.getElementById('inputModalLoc').value = "教會本堂";
   document.getElementById('inputModalZone').value = "";
+  syncZoneSelect("");
   document.getElementById('inputModalCode').value = "";
   document.getElementById('inputModalName').value = "";
   document.getElementById('inputModalVenue').value = "n/a";
@@ -259,7 +280,7 @@ function openGroupEditModal() {
 function closeGroupEditModal() {
   document.getElementById('groupEditModal').classList.add('hidden');
 }
-function confirmSaveGroupModal() {
+async function confirmSaveGroupModal() {
   const zone = document.getElementById('inputModalZone').value.trim();
   const code = document.getElementById('inputModalCode').value.trim();
   let name = document.getElementById('inputModalName').value.trim();
@@ -293,7 +314,7 @@ function confirmSaveGroupModal() {
   updateGroupZoneFilterOptions();
   closeGroupEditModal();
   renderGroupsTable();
-  alert(`已成功將「${fullName}」加入名冊！請記得點擊右上角「💾 儲存小組名冊」同步至雲端。`);
+  await saveGroupsRegistry(); // 加入後直接存雲端，成功或失敗由它提示
 }
 
 async function saveGroupsRegistry() {

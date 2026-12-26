@@ -194,7 +194,8 @@
         </div>
         <div>
           <label class="lfa-field-label block mb-1">所屬牧區 *</label>
-          <input type="text" id="inputModalZone" placeholder="例如：璟佑牧區、彥伯牧區、新創牧區" class="lfa-input">
+          <select id="inputModalZoneSelect" oninput="chooseModalZone(this.value)" class="lfa-select"></select>
+          <input type="text" id="inputModalZone" placeholder="輸入新牧區名稱，例如：新創牧區" class="lfa-input mt-1 hidden">
         </div>
         <div>
           <label class="lfa-field-label block mb-1">小組代號 (選填)</label>
@@ -249,6 +250,6 @@
   <script src="https://clc-dx04.pages.dev/shared/admin-shell/admin-shell.v1.js?v=1"></script>
   <script src="js/venue-admin-data.js?v=1"></script>
   <script src="js/venue-admin-venues.js?v=2"></script>
-  <script src="js/venue-admin-groups.js?v=6"></script>
+  <script src="js/venue-admin-groups.js?v=7"></script>
 </body>
 </html>
