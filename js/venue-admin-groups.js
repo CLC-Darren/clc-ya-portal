@@ -200,12 +200,60 @@ function removeGroupItem(idx) {
   }
 }
 
+// 「DC104.名君牧區-名君(週六下午)小組」→ 代號、牧區、簡稱、時段。認不出的部分留空給人工填。
+function parseGroupText(text) {
+  let rest = String(text || '').normalize('NFKC').trim();
+  const take = pattern => {
+    const found = rest.match(pattern);
+    if (found) rest = (rest.slice(0, found.index) + rest.slice(found.index + found[0].length)).trim();
+    return found;
+  };
+  const time = take(/\(?\s*(?:週|周|星期)六\s*(下午|晚上|晚)\s*\)?/);
+  const code = take(/^([A-Za-z]{1,4}\d{2,4})\s*[.、]?\s*/);
+  const zone = take(/^([^-–—]*?牧區)\s*[-–—]?\s*/) || take(/^([^-–—]+)[-–—]\s*/);
+  const name = rest.replace(/^[-–—.\s]+/, '');
+  return {
+    code: code ? code[1].toUpperCase() : '',
+    zone: zone ? zone[1].trim() : '',
+    name: name && !name.endsWith('小組') ? `${name}小組` : name,
+    slot: time && time[1] === '下午' ? 'afternoon' : 'night'
+  };
+}
+
+function applyPastedGroup(text) {
+  const parsed = parseGroupText(text);
+  document.getElementById('inputModalCode').value = parsed.code;
+  document.getElementById('inputModalZone').value = parsed.zone;
+  document.getElementById('inputModalName').value = parsed.name;
+  document.getElementById('inputModalSlot').value = parsed.slot;
+  updateGroupPreview();
+}
+
+// 加入前先顯示最後結果
+function updateGroupPreview() {
+  const value = id => document.getElementById(id).value.trim();
+  const box = document.getElementById('groupModalPreview');
+  const zone = value('inputModalZone'), code = value('inputModalCode');
+  let name = value('inputModalName');
+  if (!zone || !name) { box.innerText = ''; return; }
+  if (!name.endsWith('小組')) name += '小組';
+  const gender = groupGender({ zone, gender: value('inputModalGender') });
+  const time = value('inputModalSlot') === 'afternoon' ? '週六下午' : '週六晚上';
+  const duplicate = currentGroupsList.some(g => shortGroupName(g.fullName) === name);
+  box.innerText = `將加入：${code ? `${code}.` : ''}${zone}-${name}\n${time}・${gender === 'brother' ? '弟兄（藍色）' : '姊妹（粉紅色）'}`
+    + (duplicate ? `\n⚠️ 名冊已有「${name}」，同名會讓總表分不清，請改名。` : '');
+}
+
 function openGroupEditModal() {
+  document.getElementById('inputModalPaste').value = "";
+  document.getElementById('inputModalSlot').value = "night";
+  document.getElementById('inputModalLoc').value = "教會本堂";
   document.getElementById('inputModalZone').value = "";
   document.getElementById('inputModalCode').value = "";
   document.getElementById('inputModalName').value = "";
   document.getElementById('inputModalVenue').value = "n/a";
   document.getElementById('inputModalGender').value = "";
+  updateGroupPreview();
   document.getElementById('groupEditModal').classList.remove('hidden');
 }
 function closeGroupEditModal() {
