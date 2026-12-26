@@ -2,7 +2,39 @@
 // =========================================================================
 // 小組管理 Table 與連動邏輯
 // =========================================================================
+// 載入當下各小組的簡稱（key 是名冊物件本身，改名、排序後仍認得是同一組），儲存時用來判斷改名與刪除。
+let groupNameBaseline = new Map();
+
+// 回傳 { changes: Map(舊簡稱 → 新簡稱，'' 代表已刪除), list: 簡稱已同步的名冊 }
+function planGroupNameChanges(groups, baseline) {
+  const rows = groups.map(g => {
+    const old = shortGroupName(baseline.get(g) || g.shortName || g.fullName);
+    return { g, old, next: shortGroupName(g.fullName) || old };
+  });
+  const kept = new Set(rows.filter(r => r.old === r.next).map(r => r.old));
+  const changes = new Map();
+  rows.forEach(r => { if (r.old !== r.next && !kept.has(r.old)) changes.set(r.old, r.next); });
+  const present = new Set(groups);
+  const stillUsed = new Set(rows.map(r => r.next));
+  baseline.forEach((name, g) => {
+    const old = shortGroupName(name);
+    if (!present.has(g) && !stillUsed.has(old) && !changes.has(old)) changes.set(old, '');
+  });
+  return { changes, list: rows.map(r => ({ ...r.g, shortName: r.next })) };
+}
+
+// 只換常態空間的預設小組；回傳有沒有任何一格被改到。
+function applyGroupNameChanges(venues, changes) {
+  let changed = false;
+  venues.forEach(v => {
+    const name = shortGroupName(v.defaultGroup);
+    if (name && changes.has(name)) { v.defaultGroup = changes.get(name); changed = true; }
+  });
+  return changed;
+}
+
 async function loadGroupsRegistry() {
+  let loaded = true;
   try {
     const doc = await window.db.collection("system_config").doc("groups_registry").get();
     if (doc.exists && doc.data().list && Array.isArray(doc.data().list) && doc.data().list.length > 0) {
@@ -11,8 +43,10 @@ async function loadGroupsRegistry() {
       currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
     }
   } catch (e) {
+    loaded = false; // 讀取失敗時不比對，避免誤判刪除而清掉常態空間
     currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
   }
+  groupNameBaseline = new Map(loaded ? currentGroupsList.map(g => [g, g.shortName || g.fullName]) : []);
   updateGroupZoneFilterOptions();
   renderGroupsTable();
   renderVenuesTable();
@@ -141,7 +175,7 @@ function moveGroupItem(idx, dir) {
 }
 function removeGroupItem(idx) {
   const target = currentGroupsList[idx];
-  if (confirm(`確定要從名冊中刪除小組「${target.fullName}」嗎？\n刪除後記得點擊右上角「儲存小組名冊」送出。`)) {
+  if (confirm(`確定要從名冊中刪除小組「${target.fullName}」嗎？\n刪除後記得點擊右上角「儲存小組名冊」送出，該組的常態空間會一併釋放。`)) {
     currentGroupsList.splice(idx, 1);
     updateGroupZoneFilterOptions();
     renderGroupsTable();
@@ -200,11 +234,32 @@ async function saveGroupsRegistry() {
   btn.disabled = true;
 
   try {
-    await window.db.collection("system_config").doc("groups_registry").set({
-      list: currentGroupsList,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    const { changes, list } = planGroupNameChanges(currentGroupsList, groupNameBaseline);
+    const config = window.db.collection("system_config");
+    const venueKeys = changes.size ? Object.keys(OFFICIAL_SHEET_DEFAULTS) : [];
+    // 名冊與常態空間一起成功或一起失敗
+    await window.db.runTransaction(async transaction => {
+      const docs = await Promise.all(venueKeys.map(key => transaction.get(config.doc(key))));
+      transaction.set(config.doc("groups_registry"), {
+        list,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      docs.forEach((doc, i) => {
+        const saved = doc.exists ? doc.data().list : null;
+        const venues = JSON.parse(JSON.stringify(saved && saved.length ? saved : OFFICIAL_SHEET_DEFAULTS[venueKeys[i]]));
+        if (!applyGroupNameChanges(venues, changes)) return;
+        transaction.set(config.doc(venueKeys[i]), {
+          list: venues,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      });
     });
-    alert(`✅ 成功儲存！共 ${currentGroupsList.length} 個社青小組。\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！`);
+    currentGroupsList.forEach((g, i) => { g.shortName = list[i].shortName; });
+    groupNameBaseline = new Map(currentGroupsList.map(g => [g, g.shortName]));
+    applyGroupNameChanges(currentList, changes); // 畫面上的常態空間同步，保留尚未儲存的其他編輯
+    renderVenuesTable();
+    const summary = Array.from(changes, ([from, to]) => to ? `${from} → ${to}` : `${from}（已釋放）`).join('\n');
+    alert(`✅ 成功儲存！共 ${currentGroupsList.length} 個社青小組。\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！${summary ? `\n\n常態空間連動：\n${summary}` : ''}`);
   } catch (e) {
     console.error(e);
     alert("儲存失敗，請確認管理員權限與網路連線。");
