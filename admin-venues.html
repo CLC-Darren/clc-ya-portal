@@ -37,6 +37,13 @@
     }
   </script>
   <style>
+    /* 後台字級三層（比照 Apple 的分層做法），只覆寫本頁，不動共用樣式 */
+    :root { --fs-main: 16px; --fs-sub: 13px; --fs-min: 12px; }
+    @media (min-width: 768px) { :root { --fs-main: 14px; } }
+    :is(.lfa-table, .lfa-table td, .lfa-input, .lfa-select, .lfa-textarea, .lfa-btn, .lfa-btn-sm, .lfa-seg > button, .lfa-nav-item, .lfa-item-title, .lfa-edit) { font-size: var(--fs-main) !important; }
+    :is(.lfa-table th, .lfa-hint, .lfa-field-label, .lfa-side-title, .lfa-desc, .lfa-card-sub, .lfa-item-sub, .lfa-note) { font-size: var(--fs-sub) !important; }
+    :is(.lfa-tag, .lfa-badge, .ha-badge, .lfa-icon-btn, footer, .text-xs, .lfa-table .group-order) { font-size: var(--fs-min) !important; }
+
     html { font-size: 15px; }
     @media (min-width: 1024px) { html { font-size: 16px; } }
     body {
@@ -249,7 +256,7 @@
 
   <script src="https://clc-dx04.pages.dev/shared/admin-shell/admin-shell.v1.js?v=1"></script>
   <script src="js/venue-admin-data.js?v=1"></script>
-  <script src="js/venue-admin-venues.js?v=2"></script>
-  <script src="js/venue-admin-groups.js?v=7"></script>
+  <script src="js/venue-admin-venues.js?v=3"></script>
+  <script src="js/venue-admin-groups.js?v=8"></script>
 </body>
 </html>
