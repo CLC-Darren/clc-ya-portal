@@ -115,8 +115,8 @@ function renderGroupsTable() {
   const rows = visibleIndices.map(i => ({g:currentGroupsList[i],i}));
   const escapeHtml = (value) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const venueText = g => (!g.venue || ['常態空間','n/a','未設定'].includes(g.venue.trim())) ? 'n/a' : `${g.loc} · ${g.venue}`;
-  const slotSelect = (g,i) => `<select onchange="updateGroupSlot(${i}, this.value)" class="lfa-select lfa-select-sm" style="font-size:13px;padding:5px 8px;min-width:0"><option value="night" ${g.slot === 'night' ? 'selected' : ''}>週六晚上</option><option value="afternoon" ${g.slot === 'afternoon' ? 'selected' : ''}>週六下午</option></select>`;
-  const genderSelect = (g,i) => `<select onchange="updateGroupGender(${i}, this.value)" aria-label="弟兄或姊妹" class="lfa-select lfa-select-sm ${groupGender(g) === 'brother' ? '!text-blue-600 dark:!text-sky-400' : '!text-pink-600 dark:!text-pink-400'}" style="font-size:13px;padding:5px 8px;min-width:0;font-weight:700"><option value="brother" class="text-blue-600 dark:text-sky-400" ${groupGender(g) === 'brother' ? 'selected' : ''}>弟兄</option><option value="sister" class="text-pink-600 dark:text-pink-400" ${groupGender(g) === 'sister' ? 'selected' : ''}>姊妹</option></select>`;
+  const slotSelect = (g,i) => `<select onchange="updateGroupSlot(${i}, this.value)" class="lfa-select lfa-select-sm" style="padding:5px 8px;min-width:0"><option value="night" ${g.slot === 'night' ? 'selected' : ''}>週六晚上</option><option value="afternoon" ${g.slot === 'afternoon' ? 'selected' : ''}>週六下午</option></select>`;
+  const genderSelect = (g,i) => `<select onchange="updateGroupGender(${i}, this.value)" aria-label="弟兄或姊妹" class="lfa-select lfa-select-sm ${groupGender(g) === 'brother' ? '!text-blue-600 dark:!text-sky-400' : '!text-pink-600 dark:!text-pink-400'}" style="padding:5px 8px;min-width:0;font-weight:700"><option value="brother" class="text-blue-600 dark:text-sky-400" ${groupGender(g) === 'brother' ? 'selected' : ''}>弟兄</option><option value="sister" class="text-pink-600 dark:text-pink-400" ${groupGender(g) === 'sister' ? 'selected' : ''}>姊妹</option></select>`;
   const controls = i => `<button onclick="moveGroupItem(${i}, -1)" ${i===0?'disabled':''} title="向上移動" class="lfa-icon-btn">▲</button><button onclick="moveGroupItem(${i}, 1)" ${i===currentGroupsList.length-1?'disabled':''} title="向下移動" class="lfa-icon-btn">▼</button>`;
   container.innerHTML = `
     <div class="lfa-hint" style="padding:10px 18px 0">按住左側 ⠿ 拖曳排序，調整後請按「儲存小組名冊」。<span class="hidden sm:inline">電腦版也可使用 ▲ ▼ 按鈕。</span></div>
@@ -126,7 +126,7 @@ function renderGroupsTable() {
           <div class="flex items-start gap-2">
             <span class="group-drag-handle lfa-grip leading-8  shrink-0 px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span>
             <div class="min-w-0 flex-1">
-              <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="lfa-edit leading-snug" style="font-weight:700;font-size:14px">${escapeHtml(g.fullName)}</div>
+              <div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="lfa-edit leading-snug" style="font-weight:700">${escapeHtml(g.fullName)}</div>
             </div>
             ${genderSelect(g,i)}
             ${slotSelect(g,i)}
@@ -134,7 +134,7 @@ function renderGroupsTable() {
           </div>
           <div class="pl-9 pr-1 mt-1 flex items-start gap-2">
             <span class="text-slate-400 text-sm shrink-0">⌖</span>
-            <div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="lfa-edit leading-relaxed flex-1 min-w-0" style="color:var(--lfa-muted);font-size:13px">${escapeHtml(venueText(g))}</div>
+            <div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="lfa-edit leading-relaxed flex-1 min-w-0" style="color:var(--lfa-muted)">${escapeHtml(venueText(g))}</div>
           </div>
           
         </div>`).join('')}</div>
@@ -143,11 +143,11 @@ function renderGroupsTable() {
       <table class="matrix-table lfa-table">
         <thead><tr><th class="w-12 text-center">排序</th><th class="w-36">小組全名</th><th class="w-24">弟兄／姊妹</th><th class="w-32">聚會時段</th><th>固定預設場地</th><th class="w-24 text-center">操作</th></tr></thead>
         <tbody id="groupDesktopList">${rows.map(({g,i}) => `<tr class="group-sort-item" data-index="${i}">
-          <td class="text-center"><span class="group-drag-handle inline-block lfa-grip  px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span><span class="block lfa-hint" style="font-size:10px">${i+1}</span></td>
+          <td class="text-center"><span class="group-drag-handle inline-block lfa-grip  px-1" title="拖曳排序" aria-label="拖曳排序">⠿</span><span class="block lfa-hint group-order">${i+1}</span></td>
           <td style="font-weight:700"><div contenteditable="true" spellcheck="false" onblur="updateGroupField(${i}, 'fullName', this.innerText)" class="lfa-edit leading-tight">${escapeHtml(g.fullName)}</div></td>
           <td>${genderSelect(g,i)}</td>
           <td>${slotSelect(g,i)}</td>
-          <td><div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="lfa-edit" style="color:var(--lfa-muted);font-size:13px">${escapeHtml(venueText(g))}</div></td>
+          <td><div contenteditable="true" spellcheck="false" onblur="updateGroupVenue(${i}, this.innerText)" class="lfa-edit" style="color:var(--lfa-muted)">${escapeHtml(venueText(g))}</div></td>
           <td><div class="flex items-center justify-center gap-1">${controls(i)}<button onclick="removeGroupItem(${i})" title="刪除此小組" class="lfa-icon-btn lfa-icon-danger">✕</button></div></td>
         </tr>`).join('')}</tbody>
       </table>
@@ -220,10 +220,30 @@ function parseGroupText(text) {
   };
 }
 
+// 牧區用選單挑，名冊沒有的才手動輸入。實際值一律放在 inputModalZone。
+function syncZoneSelect(zone) {
+  const zones = Array.from(new Set(currentGroupsList.map(g => g.zone).filter(Boolean)));
+  const select = document.getElementById('inputModalZoneSelect');
+  const custom = !!zone && !zones.includes(zone);
+  select.innerHTML = '<option value="">— 請選擇牧區 —</option>'
+    + zones.map(z => `<option value="${escapeAttr(z)}">${escapeAttr(z)}</option>`).join('')
+    + '<option value="__new__">＋ 新增牧區…</option>';
+  select.value = custom ? '__new__' : zone;
+  document.getElementById('inputModalZone').classList.toggle('hidden', !custom);
+}
+function chooseModalZone(value) {
+  const input = document.getElementById('inputModalZone');
+  input.value = value === '__new__' ? '' : value;
+  input.classList.toggle('hidden', value !== '__new__');
+  if (value === '__new__') input.focus();
+  updateGroupPreview();
+}
+
 function applyPastedGroup(text) {
   const parsed = parseGroupText(text);
   document.getElementById('inputModalCode').value = parsed.code;
   document.getElementById('inputModalZone').value = parsed.zone;
+  syncZoneSelect(parsed.zone);
   document.getElementById('inputModalName').value = parsed.name;
   document.getElementById('inputModalSlot').value = parsed.slot;
   updateGroupPreview();
@@ -249,6 +269,7 @@ function openGroupEditModal() {
   document.getElementById('inputModalSlot').value = "night";
   document.getElementById('inputModalLoc').value = "教會本堂";
   document.getElementById('inputModalZone').value = "";
+  syncZoneSelect("");
   document.getElementById('inputModalCode').value = "";
   document.getElementById('inputModalName').value = "";
   document.getElementById('inputModalVenue').value = "n/a";
@@ -259,7 +280,7 @@ function openGroupEditModal() {
 function closeGroupEditModal() {
   document.getElementById('groupEditModal').classList.add('hidden');
 }
-function confirmSaveGroupModal() {
+async function confirmSaveGroupModal() {
   const zone = document.getElementById('inputModalZone').value.trim();
   const code = document.getElementById('inputModalCode').value.trim();
   let name = document.getElementById('inputModalName').value.trim();
@@ -293,7 +314,7 @@ function confirmSaveGroupModal() {
   updateGroupZoneFilterOptions();
   closeGroupEditModal();
   renderGroupsTable();
-  alert(`已成功將「${fullName}」加入名冊！請記得點擊右上角「💾 儲存小組名冊」同步至雲端。`);
+  await saveGroupsRegistry(); // 加入後直接存雲端，成功或失敗由它提示
 }
 
 async function saveGroupsRegistry() {

@@ -121,10 +121,10 @@ function renderVenuesTable() {
                   </div>
                 </td>
                 <td class="col-group">
-                  <select onchange="chooseRowGroup(${idx}, this.value)" class="lfa-select" style="font-size:13px;padding:5px 8px">${presetGroupOptions(v.defaultGroup)}</select>
-                  <input id="customVenueGroup_${idx}" value="${escapeAttr(v.defaultGroup || '')}" onblur="if(this.value.trim()) updateRowGroup(${idx},this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" placeholder="輸入特例小組名稱" class="lfa-input mt-1" style="font-size:13px;padding:5px 8px">
+                  <select onchange="chooseRowGroup(${idx}, this.value)" class="lfa-select" style="padding:5px 8px">${presetGroupOptions(v.defaultGroup)}</select>
+                  <input id="customVenueGroup_${idx}" value="${escapeAttr(v.defaultGroup || '')}" onblur="if(this.value.trim()) updateRowGroup(${idx},this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" placeholder="輸入特例小組名稱" class="lfa-input mt-1" style="padding:5px 8px">
                 </td>
-                <td class="col-clean whitespace-pre-line" style="color:var(--lfa-muted);font-size:13px">
+                <td class="col-clean whitespace-pre-line" style="color:var(--lfa-muted)">
                   <div contenteditable="true" spellcheck="false" onblur="updateRowField(${idx}, 'clean', this.innerText)" class="lfa-edit min-h-[1.2rem]">${v.clean || ''}</div>
                 </td>
                 <td class="col-action">
