@@ -224,6 +224,7 @@
         if (loadVenues) await loadCloudVenues();
         await loadCloudOverrides();
         await loadCloudGarbageDuty();
+        await loadGroupAliases();
         await fetchMatrixData();
       } finally {
         loadingMonth = false;

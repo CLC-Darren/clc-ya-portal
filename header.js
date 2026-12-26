@@ -517,16 +517,23 @@ async function loadStatusDataForMonth(monthStr) {
     let pendingCount = 0;
 
     let officialGroups = window.CLC_OFFICIAL_GROUPS;
+    const formerNames = {};
     try {
       const registrySnap = await window.db.collection('system_config').doc('groups_registry').get();
       if(registrySnap.exists && Array.isArray(registrySnap.data().list) && registrySnap.data().list.length) {
         officialGroups = registrySnap.data().list.map(g=>g.fullName).filter(Boolean);
+        registrySnap.data().list.forEach(g => { formerNames[g.fullName] = g.formerNames || []; });
       }
     } catch(e) { console.warn('小組名冊使用預設資料',e); }
     window.CLC_OFFICIAL_GROUPS = officialGroups;
     officialGroups.forEach(fullGroupId => {
       const shortName = fullGroupId.split('-').pop();
-      const matchedDocs = bookings.filter(b => b.groupId === fullGroupId || (b.groupId && b.groupId.includes(shortName)));
+      const matching = name => bookings.filter(b => b.groupId && b.groupId.includes(name));
+      let matchedDocs = bookings.filter(b => b.groupId === fullGroupId || (b.groupId && b.groupId.includes(shortName)));
+      // 改名前送出的登記，用舊名再找一次
+      for (const name of formerNames[fullGroupId] || []) {
+        if (!matchedDocs.length) matchedDocs = matching(name);
+      }
 
       if (matchedDocs.length > 0) {
         // 取最新一筆

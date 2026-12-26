@@ -20,7 +20,12 @@ function planGroupNameChanges(groups, baseline) {
     const old = shortGroupName(name);
     if (!present.has(g) && !stillUsed.has(old) && !changes.has(old)) changes.set(old, '');
   });
-  return { changes, list: rows.map(r => ({ ...r.g, shortName: r.next })) };
+  // formerNames 讓總表仍能把舊紀錄、性別顏色與倒垃圾輪值對到改名後的小組
+  const list = rows.map(r => {
+    const former = [...new Set([...(r.g.formerNames || []), ...(r.old !== r.next ? [r.old] : [])])].filter(n => n !== r.next);
+    return former.length || r.g.formerNames ? { ...r.g, shortName: r.next, formerNames: former } : { ...r.g, shortName: r.next };
+  });
+  return { changes, list };
 }
 
 // 只換常態空間的預設小組；回傳有沒有任何一格被改到。
@@ -254,7 +259,7 @@ async function saveGroupsRegistry() {
         });
       });
     });
-    currentGroupsList.forEach((g, i) => { g.shortName = list[i].shortName; });
+    currentGroupsList.forEach((g, i) => { Object.assign(g, list[i]); });
     groupNameBaseline = new Map(currentGroupsList.map(g => [g, g.shortName]));
     applyGroupNameChanges(currentList, changes); // 畫面上的常態空間同步，保留尚未儲存的其他編輯
     renderVenuesTable();

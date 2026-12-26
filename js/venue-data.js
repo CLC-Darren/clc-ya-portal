@@ -5,9 +5,49 @@
       "建宇", "威勛", "忠雄", "書豪"
     ];
 
+    // 小組改名對照（來自小組名冊）。寫死的名單與舊紀錄用的是舊名，一律經這裡對到現名。
+    let groupAliases = []; // [{ current: '漢威小組', former: ['建宇小組'] }]
+
+    async function loadGroupAliases() {
+      try {
+        const doc = await window.db.collection('system_config').doc('groups_registry').get();
+        const list = (doc.exists && doc.data().list) || [];
+        const short = value => String(value || '').split('-').pop().trim();
+        const rows = list.map(g => {
+          const current = short(g.fullName) || short(g.shortName);
+          return { current, former: [...(g.formerNames || []), short(g.shortName)].filter(n => n && n !== current) };
+        });
+        // 舊名若已被別的小組拿去用，就不再視為舊名
+        const taken = new Set(rows.map(r => r.current));
+        groupAliases = rows.map(r => ({ current: r.current, former: r.former.filter(n => !taken.has(n)) }));
+      } catch (e) {
+        console.warn('小組名冊讀取失敗，沿用原名稱', e);
+      }
+    }
+
+    function currentGroupName(name) {
+      return groupAliases.find(g => g.former.includes(name))?.current || name;
+    }
+
+    // 現名在前、舊名在後，改名前送出的登記仍對得到。
+    function findGroupBooking(name, matches = () => true) {
+      const names = [name, ...(groupAliases.find(g => g.current === name)?.former || [])];
+      for (const n of names) {
+        const found = cloudBookings.find(b => String(b.groupId || '').includes(n) && matches(b));
+        if (found) return found;
+      }
+    }
+
+    function isUpcomingDate(weekDate) {
+      return `${activeMonth.slice(0, 4)}-${weekDate.replace('/', '-')}` >= window.clcToday();
+    }
+
     function isBrotherGroup(name) {
       if (!name || name === 'n/a') return false;
-      return BROTHER_GROUPS.some(bg => name.includes(bg));
+      const renamed = groupAliases
+        .filter(g => g.former.some(n => BROTHER_GROUPS.includes(n.replace('小組', ''))))
+        .map(g => g.current.replace('小組', ''));
+      return [...BROTHER_GROUPS, ...renamed].some(bg => name.includes(bg));
     }
 
     function isSisterGroup(name) {
@@ -388,9 +428,8 @@
       const normDefault = (defaultGroup || '').replace(/小組$/, '');
 
       // n/a 是「明確釋出此場地」，不可刪除覆寫；否則常態小組會立即回到畫面。
-      const pausedBooking = cloudBookings.find(b => defaultGroup &&
-        String(b.groupId || '').includes(defaultGroup) &&
-        /休會|暫停/.test(String(b.weeks?.[weekDate] || '')));
+      const pausedBooking = defaultGroup && findGroupBooking(currentGroupName(defaultGroup),
+        b => /休會|暫停/.test(String(b.weeks?.[weekDate] || '')));
       if (/^n\s*\/?\s*a$/i.test(cleanText)) {
         cellOverrides[overrideKey] = 'n/a';
       } else if (!cleanText || cleanText === '恢復' || cleanText === 'reset' ||
@@ -590,7 +629,8 @@
         if (!w.isPaused) {
           const dutyGroup = getGarbageDutyForWeek(activeMonth, w.date);
           if (dutyGroup) {
-            dutyItems.push(`<span class="inline-flex items-center"><span class="text-slate-400 font-normal mr-1">${w.date}:</span><span class="text-blue-600 dark:text-sky-400">${dutyGroup}</span></span>`);
+            const dutyName = isUpcomingDate(w.date) ? currentGroupName(dutyGroup) : dutyGroup;
+            dutyItems.push(`<span class="inline-flex items-center"><span class="text-slate-400 font-normal mr-1">${w.date}:</span><span class="text-blue-600 dark:text-sky-400">${dutyName}</span></span>`);
           }
         }
       });

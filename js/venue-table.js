@@ -121,7 +121,7 @@
                           badge = '<div class="text-[8px] md:text-[10px] leading-none mt-0.5 md:mt-1 font-bold pointer-events-none"># 調動</div>';
                         }
                       } else {
-                        const booking = cloudBookings.find(b => b.groupId.includes(v.defaultGroup));
+                        const booking = findGroupBooking(currentGroupName(v.defaultGroup));
                         if (booking && v.defaultGroup !== "") {
                           const weekStatus = booking.weeks ? booking.weeks[w.date] : "正常聚會";
                           if (weekStatus && (weekStatus.includes("休會") || weekStatus.includes("暫停") || weekStatus === "配合公休暫停")) {
@@ -135,11 +135,14 @@
                         }
 
                         const dutyGroup = getGarbageDutyForWeek(activeMonth, w.date);
-                        if (dutyGroup && cellText !== "n/a" && cellText.includes(dutyGroup.replace('小組',''))) {
+                        if (dutyGroup && cellText !== "n/a" && currentGroupName(cellText).includes(currentGroupName(dutyGroup).replace('小組',''))) {
                           style = "cell-garbage";
                           badge = '<div class="text-[8px] md:text-[10px] text-amber-600 dark:text-amber-300 font-bold leading-none mt-0.5 md:mt-1 pointer-events-none">*倒垃圾至B5</div>';
                         }
                       }
+
+                      // 今天起的格子顯示現名；過去的紀錄維持原樣
+                      if (isUpcomingDate(w.date)) cellText = currentGroupName(cellText);
 
                       return `
                         <td class="col-week ${currentCellClass}" ondblclick="handleCellDoubleClick('${v.name}', '${w.date}', '${v.defaultGroup}')" title="${isAdmin && cellOverrides[overrideKey] ? '提示：雙擊滑鼠可一鍵還原預設' : ''}">
@@ -380,13 +383,19 @@
 
       weeks.forEach(w => {
         if (!w.isPaused) {
-          const currentDuty = getGarbageDutyForWeek(activeMonth, w.date) || "建宇小組";
+          // 選單用現名，已刪除的小組不再列出；該週已排定的值一定保留，避免儲存時被改掉
+          const registered = new Set(groupAliases.map(g => g.current));
+          const rotation = CHURCH_NIGHT_ROTATION_GROUPS.map(currentGroupName)
+            .filter(g => !registered.size || registered.has(g));
+          const saved = getGarbageDutyForWeek(activeMonth, w.date);
+          const currentDuty = saved ? (isUpcomingDate(w.date) ? currentGroupName(saved) : saved) : rotation[0];
+          const options = rotation.includes(currentDuty) ? rotation : [currentDuty, ...rotation];
           const row = document.createElement('div');
           row.className = "flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10";
           row.innerHTML = `
             <span class="font-extrabold text-slate-800 dark:text-white text-xs">${w.title}</span>
             <select id="dutySelect_${w.date.replace('/','')}" class="bg-white dark:bg-[#161924] border border-slate-300 dark:border-brand-border rounded-lg px-2.5 py-1 text-xs text-blue-600 dark:text-sky-400 font-bold focus:outline-none">
-              ${CHURCH_NIGHT_ROTATION_GROUPS.map(g => `
+              ${options.map(g => `
                 <option value="${g}" ${g === currentDuty ? 'selected' : ''}>${g}</option>
               `).join('')}
             </select>
