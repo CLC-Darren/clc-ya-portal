@@ -187,7 +187,11 @@
         <button onclick="closeGroupEditModal()" class="lfa-x" aria-label="關閉">✕</button>
       </div>
 
-      <div class="space-y-3">
+      <div class="space-y-3" oninput="updateGroupPreview()">
+        <div>
+          <label class="lfa-field-label block mb-1">貼上小組全名（自動解析到下方欄位）</label>
+          <input type="text" id="inputModalPaste" oninput="applyPastedGroup(this.value)" placeholder="例如：DC104.名君牧區-名君(週六下午)小組" class="lfa-input">
+        </div>
         <div>
           <label class="lfa-field-label block mb-1">所屬牧區 *</label>
           <input type="text" id="inputModalZone" placeholder="例如：璟佑牧區、彥伯牧區、新創牧區" class="lfa-input">
@@ -230,6 +234,8 @@
         </div>
       </div>
 
+      <div id="groupModalPreview" class="lfa-hint" style="white-space:pre-line" aria-live="polite"></div>
+
       <div class="ha-sheet-foot flex justify-end space-x-2 pt-3" style="border-top:1px solid var(--lfa-border)">
         <button data-esc-close onclick="closeGroupEditModal()" class="lfa-btn lfa-btn-secondary">取消</button>
         <button data-enter-save onclick="confirmSaveGroupModal()" class="lfa-btn lfa-btn-primary">確認加入</button>
@@ -243,6 +249,6 @@
   <script src="https://clc-dx04.pages.dev/shared/admin-shell/admin-shell.v1.js?v=1"></script>
   <script src="js/venue-admin-data.js?v=1"></script>
   <script src="js/venue-admin-venues.js?v=2"></script>
-  <script src="js/venue-admin-groups.js?v=4"></script>
+  <script src="js/venue-admin-groups.js?v=6"></script>
 </body>
 </html>

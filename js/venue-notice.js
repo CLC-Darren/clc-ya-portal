@@ -28,12 +28,15 @@
 
           // 讀取全月備註
           currentGlobalNote = doc.data().globalNote || "";
+          cellColors = doc.data().colors || {};
         } else {
           cellOverrides = {};
+          cellColors = {};
           currentGlobalNote = "";
         }
       } catch (e) {
         cellOverrides = {};
+        cellColors = {};
         currentGlobalNote = "";
       }
       renderGlobalNote();
