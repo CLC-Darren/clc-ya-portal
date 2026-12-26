@@ -10,7 +10,9 @@ function groupGender(g) {
   return g.gender || (/^[^-]*(漢威|彥伯|璟佑)/.test(g.zone || g.fullName || '') ? 'brother' : 'sister');
 }
 function updateGroupGender(idx, gender) {
-  if (currentGroupsList[idx]) currentGroupsList[idx].gender = gender;
+  if (!currentGroupsList[idx]) return;
+  currentGroupsList[idx].gender = gender;
+  renderGroupsTable(); // 重畫讓文字顏色跟著換
 }
 
 // 回傳 { changes: Map(舊簡稱 → 新簡稱，'' 代表已刪除), list: 簡稱已同步的名冊 }
@@ -114,7 +116,7 @@ function renderGroupsTable() {
   const escapeHtml = (value) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const venueText = g => (!g.venue || ['常態空間','n/a','未設定'].includes(g.venue.trim())) ? 'n/a' : `${g.loc} · ${g.venue}`;
   const slotSelect = (g,i) => `<select onchange="updateGroupSlot(${i}, this.value)" class="lfa-select lfa-select-sm" style="font-size:13px;padding:5px 8px;min-width:0"><option value="night" ${g.slot === 'night' ? 'selected' : ''}>週六晚上</option><option value="afternoon" ${g.slot === 'afternoon' ? 'selected' : ''}>週六下午</option></select>`;
-  const genderSelect = (g,i) => `<select onchange="updateGroupGender(${i}, this.value)" aria-label="弟兄或姊妹" class="lfa-select lfa-select-sm" style="font-size:13px;padding:5px 8px;min-width:0"><option value="brother" ${groupGender(g) === 'brother' ? 'selected' : ''}>🔵 弟兄</option><option value="sister" ${groupGender(g) === 'sister' ? 'selected' : ''}>🩷 姊妹</option></select>`;
+  const genderSelect = (g,i) => `<select onchange="updateGroupGender(${i}, this.value)" aria-label="弟兄或姊妹" class="lfa-select lfa-select-sm ${groupGender(g) === 'brother' ? '!text-blue-600 dark:!text-sky-400' : '!text-pink-600 dark:!text-pink-400'}" style="font-size:13px;padding:5px 8px;min-width:0;font-weight:700"><option value="brother" class="text-blue-600 dark:text-sky-400" ${groupGender(g) === 'brother' ? 'selected' : ''}>弟兄</option><option value="sister" class="text-pink-600 dark:text-pink-400" ${groupGender(g) === 'sister' ? 'selected' : ''}>姊妹</option></select>`;
   const controls = i => `<button onclick="moveGroupItem(${i}, -1)" ${i===0?'disabled':''} title="向上移動" class="lfa-icon-btn">▲</button><button onclick="moveGroupItem(${i}, 1)" ${i===currentGroupsList.length-1?'disabled':''} title="向下移動" class="lfa-icon-btn">▼</button>`;
   container.innerHTML = `
     <div class="lfa-hint" style="padding:10px 18px 0">按住左側 ⠿ 拖曳排序，調整後請按「儲存小組名冊」。<span class="hidden sm:inline">電腦版也可使用 ▲ ▼ 按鈕。</span></div>

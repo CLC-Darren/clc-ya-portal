@@ -47,18 +47,31 @@
       return `${activeMonth.slice(0, 4)}-${weekDate.replace('/', '-')}` >= window.clcToday();
     }
 
+    // 名冊讀不到時的姊妹小組備援名單
+    const SISTER_GROUPS = [
+      "文雅", "盈汝", "之穎", "薏芳", "秀華", "芷萍", "沛澄", "家慈", "紀如", "奕芬", "淑珠",
+      "鄭瑜", "薏翎", "宜君", "宇新", "莛雅", "婉萱", "霈縈", "雅慧", "雅惠", "才瑋"
+    ];
+    let cellColors = {}; // 管理員右鍵指定的格子顏色：{ key: { text, color } }
+
+    function listedGroups(name) {
+      return groupAliases.filter(g => [g.current, ...g.former]
+        .some(n => n && name.includes(n.replace('小組', ''))));
+    }
+
     function isBrotherGroup(name) {
       if (!name || name === 'n/a') return false;
       // 以小組名冊為準；名冊查不到（已刪除、讀取失敗）才用內建名單
-      const listed = groupAliases.filter(g => [g.current, ...g.former]
-        .some(n => n && name.includes(n.replace('小組', ''))));
+      const listed = listedGroups(name);
       if (listed.length) return listed.some(g => g.gender === 'brother');
       return BROTHER_GROUPS.some(bg => name.includes(bg));
     }
 
     function isSisterGroup(name) {
       if (!name || name === 'n/a') return false;
-      return !isBrotherGroup(name) && !name.includes('休會') && !name.includes('裝修') && !name.includes('暫停');
+      // 認不得的文字兩邊都不算，顯示白字
+      if (isBrotherGroup(name) || /休會|裝修|暫停/.test(name)) return false;
+      return listedGroups(name).length > 0 || SISTER_GROUPS.some(sg => name.includes(sg));
     }
 
     // ★ 強制正規化函數：保證無論 Firestore 存入何種歷史舊名稱或缺少屬性，一律轉正為最新名稱與 sharedGroup ★
@@ -450,7 +463,7 @@
         await window.db.collection("system_config").doc(`overrides_${activeMonth}`).set({
           data: cellOverrides,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        }, { mergeFields: ['data', 'updatedAt'] });
         renderContent();
       } catch (err) {
         console.error("即時儲存失敗:", err);
@@ -470,10 +483,16 @@
       venueMenu = document.createElement('div');
       venueMenu.className = 'clc-hmenu'; venueMenu.setAttribute('role', 'menu');
       venueMenu.style.width = 'auto'; venueMenu.style.minWidth = '120px';
-      venueMenu.innerHTML = '<button type="button" role="menuitem">刪除</button>';
+      const item = (act, label, cls = '') => `<button type="button" role="menuitem" data-act="${act}" class="${cls}" style="display:block;width:100%">${label}</button>`;
+      venueMenu.innerHTML = item('brother', '藍色字', 'font-bold !text-blue-600 dark:!text-sky-400')
+        + item('sister', '粉紅色字', 'font-bold !text-pink-600 dark:!text-pink-400')
+        + item('auto', '自動顏色') + item('release', '刪除');
       venueMenu.addEventListener('click', (e) => {
+        const act = e.target.closest('button')?.dataset.act;
+        if (!act) return;
         closeVenueMenu();
-        releaseVenueCell(e, btn);
+        if (act === 'release') releaseVenueCell(e, btn);
+        else setCellColor(btn, act === 'auto' ? '' : act);
       });
       document.body.appendChild(venueMenu);
       const r = venueMenu.getBoundingClientRect();
@@ -522,6 +541,28 @@
     window.addEventListener('scroll', closeVenueMenu, { passive: true });
     window.addEventListener('resize', closeVenueMenu);
 
+    async function setCellColor(button, color) {
+      if (!isAdmin || !window.auth?.currentUser) return;
+      const { venue, week, text } = button.dataset;
+      const key = `${activeTimeSlot}_${activeLocation}_${week}_${venue}`;
+      const previous = cellColors[key];
+      // 連同文字一起記，格子換成別的名稱後顏色自動失效
+      if (color) cellColors[key] = { text, color };
+      else delete cellColors[key];
+      try {
+        await window.db.collection('system_config').doc(`overrides_${activeMonth}`).set({
+          colors: cellColors,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { mergeFields: ['colors', 'updatedAt'] });
+      } catch (err) {
+        if (previous) cellColors[key] = previous;
+        else delete cellColors[key];
+        console.error('儲存顏色失敗', err);
+        alert('儲存顏色失敗，請確認管理員權限與網路連線。');
+      }
+      renderContent();
+    }
+
     async function releaseVenueCell(e, button) {
       e.preventDefault();
       e.stopPropagation();
@@ -559,29 +600,30 @@
           window.db.collection("system_config").doc(`overrides_${activeMonth}`).set({
             data: cellOverrides,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          }).then(() => {
+          }, { mergeFields: ['data', 'updatedAt'] }).then(() => {
             renderContent();
           });
         }
       }
     }
 
-    function formatGroupName(name) {
+    function formatGroupName(name, picked) {
       if (!name || name === 'n/a') return '<span class="text-slate-400 dark:text-slate-500 font-normal text-xs md:text-sm">n/a</span>';
       if (name.includes('休會')) return '<span class="text-slate-400 dark:text-slate-500 text-[11px] md:text-xs leading-tight block font-semibold">休會<br>釋出</span>';
       
       let colorClass = "text-slate-800 dark:text-white";
-      if (isBrotherGroup(name)) {
+      if (picked === 'brother' || (!picked && isBrotherGroup(name))) {
         colorClass = "text-blue-600 dark:text-sky-400";
-      } else if (isSisterGroup(name)) {
+      } else if (picked === 'sister' || isSisterGroup(name)) {
         colorClass = "text-pink-600 dark:text-pink-400";
       }
 
       if (name.includes('+')) {
+        const joint = picked ? colorClass : 'text-emerald-600 dark:text-emerald-400';
         const parts = name.split('+');
         return `<div class="leading-tight">
-                  <div class="text-[14px] sm:text-base md:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">${parts[0]}+</div>
-                  <div class="text-[14px] sm:text-base md:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">${parts[1]}</div>
+                  <div class="text-[14px] sm:text-base md:text-lg font-black ${joint} tracking-tight">${parts[0]}+</div>
+                  <div class="text-[14px] sm:text-base md:text-lg font-black ${joint} tracking-tight">${parts[1]}</div>
                 </div>`;
       }
 

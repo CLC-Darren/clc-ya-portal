@@ -144,18 +144,20 @@
                       // 今天起的格子顯示現名；過去的紀錄維持原樣
                       if (isUpcomingDate(w.date)) cellText = currentGroupName(cellText);
 
+                      const picked = cellColors[overrideKey]?.text === cellText ? cellColors[overrideKey].color : '';
+
                       return `
                         <td class="col-week ${currentCellClass}" ondblclick="handleCellDoubleClick('${v.name}', '${w.date}', '${v.defaultGroup}')" title="${isAdmin && cellOverrides[overrideKey] ? '提示：雙擊滑鼠可一鍵還原預設' : ''}">
                           <div class="relative group inline-flex flex-col items-center px-1 md:px-2 py-1 rounded ${style}">
                             <div class="min-w-0">
                               <div ${isAdmin ? `contenteditable="true" spellcheck="false" onfocus="this.dataset.initialValue=this.innerText.trim()" onkeydown="handleWysiwygKeyDown(event, this)" onblur="handleWysiwygBlur(this, '${v.name}', '${w.date}', '${v.defaultGroup}')" title="點擊修改名稱，按 Enter 存檔；雙擊還原"` : ''}
                                    class="outline-none ${isAdmin ? 'focus:ring-1 focus:ring-amber-400 focus:bg-amber-500/20 rounded cursor-text' : ''}">
-                                ${formatGroupName(cellText)}
+                                ${formatGroupName(cellText, picked)}
                               </div>
                               ${badge}
                             </div>
                             ${isAdmin && cellText !== 'n/a' ? `<button type="button"
-                              data-venue="${window.clcEscapeHtml(v.name)}" data-week="${window.clcEscapeHtml(w.date)}"
+                              data-venue="${window.clcEscapeHtml(v.name)}" data-week="${window.clcEscapeHtml(w.date)}" data-text="${window.clcEscapeHtml(cellText)}"
                               onmousedown="event.preventDefault()" onclick="releaseVenueCell(event,this)"
                               aria-label="釋出${window.clcEscapeHtml(v.name)} ${window.clcEscapeHtml(w.date)} 場地為 n/a"
                               title="釋出此週場地為 n/a（不刪除登記）"
