@@ -163,6 +163,6 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - 已重新讀取修改後七個 JS 檔並通過語法檢查，14 項實際函式與 mock 篩選斷言通過。追加 `node --test tests/hymn-share-completeness.test.cjs`（含 Worker 模擬轉址）；完整 Node 測試、GitHub Actions／Playwright 與 Cloudflare 正式部署後右鍵／Share、手機、登入角色及統計回讀仍待驗證。沿用既有測試方向，未新增安裝或付費依賴。
 
 ## 站內原生短網址（2026-12-06）
-- 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/KNOWLEDGE-GOVERNANCE.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
+- 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/governance/standards/CORE.STD.KNOWLEDGE-GOVERNANCE.000027.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
 - 既有歌詞路由 `/h/l`、`/h/p`、`/h/c` 及可選 Song ID 為設計參考；此次只更新文件，不改原有程式。
 
