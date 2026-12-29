@@ -290,8 +290,7 @@
       renderVenueAnnouncement();
       refreshVenueMonths();
 
-      // 已授權管理員從選單登記；一般使用者仍保留頁面右上角登記捷徑。
-      document.getElementById('venueSignupShortcut')?.classList.toggle('hidden', (e.detail.canView ?? isAdmin));
+      // 登記捷徑對所有角色顯示，僅管理齒輪依權限切換。
       // ★ 同步右上角管理選單顯示狀態
       const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
       if (pageAdminMenuContainer) {
@@ -308,7 +307,6 @@
     // 初始載入若已在 admin-changed 之前驗證完，確保介面同步
     window.addEventListener('DOMContentLoaded', () => {
       if (window.isAdmin || window.isViewer) {
-        document.getElementById('venueSignupShortcut')?.classList.add('hidden');
         const pageAdminMenuContainer = document.getElementById('pageAdminMenuContainer');
         if (pageAdminMenuContainer) pageAdminMenuContainer.classList.remove('hidden');
       }
