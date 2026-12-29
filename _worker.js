@@ -37,6 +37,7 @@ const good = s =>
 // 歌詞庫、ZIP、腳本與設定檔只給 Worker 內部讀取，不可由瀏覽器直接下載。
 const BLOCKED_PATHS = [
   /^\/lyrics-db(\/|$)/i,
+  /^\/archive(\/|$)/i, // Retired source must not be served as a live Pages asset.
   /\.(zip|py|yml|yaml)$/i,
   /^\/(functions|\.github)(\/|$)/i,
   /^\/firestore\.rules$/i
@@ -969,12 +970,26 @@ const app = {
     }
 
 
+    // Hymn System moved to a dedicated site. Keep legacy page and short URLs compatible.
+    // The old /api/hymn-* implementation remains for clients still using YA.
+    const hymnOrigin = 'https://hymn-system.pages.dev';
+    const hymnPage = url.pathname.match(/^\/(hymn-lyrics|admin-hymns)(?:\.html)?\/?$/i);
+    if (hymnPage) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return response({ error: 'Method not allowed' }, 405);
+      const target = new URL('/' + hymnPage[1].toLowerCase() + '.html', hymnOrigin);
+      target.search = url.search;
+      return Response.redirect(target.href, 302);
+    }
+
     // 詩歌工具站內短網址；只接受固定功能及歌曲 ID，不新增公開寫入 API。
     const hymnShort = url.pathname.match(/^\/h\/([lpc])(?:\/([a-f0-9]{24}))?\/?$/);
     if (hymnShort) {
       if (request.method !== 'GET' && request.method !== 'HEAD') return response({ error: 'Method not allowed' }, 405);
       const [, kind, id] = hymnShort;
-      const target = new URL('/hymn-lyrics.html', url);
+      const target = new URL('/hymn-lyrics.html', hymnOrigin);
+      for (const key of ['openExternalBrowser', 'neutral', 'app']) {
+        if (url.searchParams.has(key)) target.searchParams.set(key, url.searchParams.get(key));
+      }
       target.searchParams.set('mode', { l: 'print', p: 'ppt', c: 'chords' }[kind]);
       if (id) {
         try {
