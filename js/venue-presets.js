@@ -72,5 +72,45 @@ window.clcVenuePresets = (() => {
       return [key, JSON.parse(JSON.stringify(Array.isArray(saved) ? saved : defaults[key] || []))];
     }));
   }
-  return { keys, short, fixed, names, select, resolve, signature, updateAssignment, changedNames, updateRoster, configLists };
+  // A previously requested room is no longer an exception once it exactly
+  // matches the current fixed schedule. Only recognize known booking phrases;
+  // never discard a different date, time, location, room or extra requirement.
+  function matchesCurrentRequest(record, weekDate, preset) {
+    if (!preset || !fixed(preset.venue) || typeof record !== 'string') return false;
+    let text = norm(record).replace(/[。.]$/, '');
+    const date = text.match(/^(\d{1,2})[\/月](\d{1,2})(?:日)?(?:\((?:週|星期)?六\))?/);
+    if (date) {
+      const week = String(weekDate).split('/').map(Number);
+      if (Number(date[1]) !== week[0] || Number(date[2]) !== week[1]) return false;
+      text = text.slice(date[0].length);
+    }
+    const requestedSlot = text.match(/^(?:週六|星期六)?(下午|晚上)/);
+    if (requestedSlot) {
+      if ((requestedSlot[1] === '下午' ? 'afternoon' : 'night') !== preset.slot) return false;
+      text = text.slice(requestedSlot[0].length);
+    }
+    const requestedTime = text.match(/^(\d{1,2}):(\d{2})(?:[~～至-](\d{1,2}):(\d{2}))?/);
+    if (requestedTime) {
+      const actualTime = String(preset.time || '').match(/(\d{1,2}):(\d{2})\s*[~～至-]\s*(\d{1,2}):(\d{2})/);
+      if (!actualTime || Number(requestedTime[1]) !== Number(actualTime[1]) || requestedTime[2] !== actualTime[2]) return false;
+      if (requestedTime[3] && (Number(requestedTime[3]) !== Number(actualTime[3]) || requestedTime[4] !== actualTime[4])) return false;
+      text = text.slice(requestedTime[0].length);
+    }
+    text = text.replace(/^(?:申請(?:借用|使用|至|到)?|借用|改至|改到)/, '');
+    const location = text.match(/^(文化路副堂|教會本堂|副堂|本堂)[·:：-]?/);
+    if (location) {
+      const loc = location[1].includes('副堂') ? '文化路副堂' : '教會本堂';
+      if (loc !== preset.loc) return false;
+      text = text.slice(location[0].length);
+    }
+    const equivalentRoom = value => {
+      const room = roomName(value);
+      // Explicit legacy wording used for this one annex space.
+      return preset.loc === '文化路副堂' && ['電梯口空地','電梯大廳'].includes(room) ? '電梯大廳' : room;
+    };
+    const expected = equivalentRoom(preset.venue);
+    return equivalentRoom(text) === expected ||
+      equivalentRoom(text.replace(/(?:進行小組聚會|進行小組|小組聚會|聚會)$/, '')) === expected;
+  }
+  return { keys, short, fixed, names, select, resolve, signature, updateAssignment, changedNames, updateRoster, configLists, matchesCurrentRequest };
 })();

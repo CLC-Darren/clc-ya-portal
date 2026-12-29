@@ -49,6 +49,8 @@
     }
 
     function toggleWeekCustomInput(key) {
+      signupMatchedRequests.delete(key);
+      updatePresetMatchNotice();
       const selectVal = document.getElementById(`status_${key}`).value;
       const customBox = document.getElementById(`customBox_${key}`);
       const inputEl = document.getElementById(`customInput_${key}`);
@@ -65,6 +67,10 @@
     }
 
     let signupGroupLoad = 0;
+    const signupMatchedRequests = new Map();
+    function updatePresetMatchNotice() {
+      document.getElementById('presetMatchNotice')?.classList.toggle('hidden', signupMatchedRequests.size === 0);
+    }
     function handleGroupChange(preserveDraft = false) {
       const fullGroupId = document.getElementById('groupSelect').value;
       const infoCard = document.getElementById('defaultInfoCard');
@@ -73,9 +79,13 @@
         const key = w.date.replace('/', '');
         const status = document.getElementById(`status_${key}`)?.value;
         const request = document.getElementById(`request_${key}`);
-        return [key, request && !request.checked ? '不申請' : status, document.getElementById(`customInput_${key}`)?.value || ''];
+        return [w.date, key, request && !request.checked ? '不申請' : status, document.getElementById(`customInput_${key}`)?.value || ''];
       }) : [];
-      if (!preserveDraft) document.getElementById('bookingNote').value = '';
+      if (!preserveDraft) {
+        document.getElementById('bookingNote').value = '';
+        signupMatchedRequests.clear();
+        updatePresetMatchNotice();
+      }
 
       if (!fullGroupId) {
         infoCard.classList.add('hidden');
@@ -101,17 +111,26 @@
         });
       }
       if (preserveDraft) {
-        for (const [key, status, value] of draft) {
+        for (const [date, key, draftStatus, draftValue] of draft) {
           const statusEl = document.getElementById(`status_${key}`);
           const request = document.getElementById(`request_${key}`);
           const input = document.getElementById(`customInput_${key}`);
           const box = document.getElementById(`customBox_${key}`);
-          if (!statusEl || !status) continue;
+          if (!statusEl || !draftStatus) continue;
+          let status = draftStatus, value = draftValue;
+          // Keep the original text until submission, so a second preset change can restore it.
+          const original = signupMatchedRequests.get(key);
+          if (status === '正常聚會' && original) { status = '申請調動'; value = original; }
+          if (!needsVenueRequest && status === '申請調動' && venuePresets.matchesCurrentRequest(value, date, currentPreset)) {
+            signupMatchedRequests.set(key, value);
+            status = '正常聚會'; value = '';
+          } else signupMatchedRequests.delete(key);
           if (request) request.checked = status === '申請調動';
           else statusEl.value = status;
           input.value = status === '申請調動' ? value : '';
           box.classList.toggle('hidden', status !== '申請調動');
         }
+        updatePresetMatchNotice();
         return;
       }
       window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
@@ -139,13 +158,14 @@
                 } else if (["正常聚會", "未申請", "不申請"].includes(recorded)) {
                   statusEl.value = recorded === "正常聚會" ? "正常聚會" : "不申請";
                   customBox.classList.add('hidden');
+                } else if (venuePresets.matchesCurrentRequest(recorded, w.date, currentPreset)) {
+                  // Same request as the newly assigned fixed room: no change is needed.
+                  signupMatchedRequests.set(key, recorded);
+                  statusEl.value = "正常聚會";
+                  inputEl.value = '';
+                  customBox.classList.add('hidden');
                 } else {
-                  if (recorded.includes("休會")) {
-                    statusEl.value = "小組休會";
-                  } else {
-                    statusEl.value = "申請調動";
-                  }
-
+                  statusEl.value = recorded.includes("休會") ? "小組休會" : "申請調動";
                   inputEl.value = recorded;
                   customBox.classList.remove('hidden');
                 }
@@ -154,6 +174,7 @@
           }
           if (data.note) document.getElementById('bookingNote').value = data.note;
         }
+        updatePresetMatchNotice();
       });
     }
 

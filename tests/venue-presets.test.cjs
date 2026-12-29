@@ -66,3 +66,18 @@ test('signup ignores cached snapshots, tracks live settings, and keeps selected 
   listener(snapshot(false,'新場地'));
   assert.deepEqual(refreshes,[true]);
 });
+
+test('only historical requests equivalent to the new fixed schedule are normal', () => {
+  const annex = {venue:'電梯大廳',loc:'文化路副堂',slot:'afternoon',time:'週六下午 (16:00~18:00)'};
+  const church = {venue:'黑玻璃區',loc:'教會本堂',slot:'night',time:'週六晚上 (20:00~22:00)'};
+  assert.equal(v.matchesCurrentRequest('副堂電梯口空地','1/09',annex),true);
+  assert.equal(v.matchesCurrentRequest('1/9(六)20:00申請至黑玻璃區進行小組','1/09',church),true);
+  assert.equal(v.matchesCurrentRequest('1/16(六)20:00申請至黑玻璃區進行小組','1/09',church),false);
+  assert.equal(v.matchesCurrentRequest('1/9(六)16:00申請至黑玻璃區進行小組','1/09',church),false);
+  assert.equal(v.matchesCurrentRequest('1/9(六)20:00~21:00申請至黑玻璃區進行小組','1/09',church),false);
+  assert.equal(v.matchesCurrentRequest('1/9(六)20:00~22:00申請至黑玻璃區進行小組','1/09',church),true);
+  assert.equal(v.matchesCurrentRequest('副堂黑玻璃區','1/09',church),false);
+  assert.equal(v.matchesCurrentRequest('黑玻璃區需要大投影','1/09',church),false);
+  assert.equal(v.matchesCurrentRequest('副堂電梯口空地／聯合聚會','1/09',annex),false);
+  assert.equal(v.matchesCurrentRequest('本堂電梯口空地','1/09',annex),false);
+});
