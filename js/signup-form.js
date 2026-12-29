@@ -64,10 +64,18 @@
       }
     }
 
-    function handleGroupChange() {
+    let signupGroupLoad = 0;
+    function handleGroupChange(preserveDraft = false) {
       const fullGroupId = document.getElementById('groupSelect').value;
       const infoCard = document.getElementById('defaultInfoCard');
-      document.getElementById('bookingNote').value = '';
+      const loadId = preserveDraft ? signupGroupLoad : ++signupGroupLoad;
+      const draft = preserveDraft ? window.clcSaturdayWeeks(targetMonth).map(w => {
+        const key = w.date.replace('/', '');
+        const status = document.getElementById(`status_${key}`)?.value;
+        const request = document.getElementById(`request_${key}`);
+        return [key, request && !request.checked ? '不申請' : status, document.getElementById(`customInput_${key}`)?.value || ''];
+      }) : [];
+      if (!preserveDraft) document.getElementById('bookingNote').value = '';
 
       if (!fullGroupId) {
         infoCard.classList.add('hidden');
@@ -76,16 +84,9 @@
         return;
       }
 
-      const shortName = fullGroupId.split('-').pop();
       const needsVenueRequest = !groupHasPreset(fullGroupId);
       document.getElementById('newVenueRequestNotice').classList.toggle('hidden',!needsVenueRequest);
-      const registryPreset = (window.liveSignupRegistry || []).find(g=>g.fullName===fullGroupId || g.shortName===shortName);
-      currentPreset = registryPreset ? { time:registryPreset.time,loc:registryPreset.loc,venue:registryPreset.venue,slot:registryPreset.slot } : GROUP_PRESETS[shortName] || {
-        time: "週六晚上 (20:00~22:00)",
-        loc: "教會本堂",
-        venue: "常態空間",
-        slot: "night"
-      };
+      currentPreset = getSignupPreset(fullGroupId);
 
       document.getElementById('presetCategoryBadge').innerText = (currentPreset.slot === 'afternoon') ? '☀️ 週六下午小組' : '🌙 週六晚上小組';
       document.getElementById('presetTimeText').innerText = currentPreset.time;
@@ -99,7 +100,23 @@
           if(el) el.value='申請調動';
         });
       }
+      if (preserveDraft) {
+        for (const [key, status, value] of draft) {
+          const statusEl = document.getElementById(`status_${key}`);
+          const request = document.getElementById(`request_${key}`);
+          const input = document.getElementById(`customInput_${key}`);
+          const box = document.getElementById(`customBox_${key}`);
+          if (!statusEl || !status) continue;
+          if (request) request.checked = status === '申請調動';
+          else statusEl.value = status;
+          input.value = status === '申請調動' ? value : '';
+          box.classList.toggle('hidden', status !== '申請調動');
+        }
+        return;
+      }
       window.db.collection("venue_bookings").doc(`${targetMonth}_${fullGroupId}`).get().then(doc => {
+        if (loadId !== signupGroupLoad || fullGroupId !== document.getElementById('groupSelect').value) return;
+        const needsVenueRequest = !groupHasPreset(fullGroupId);
         if (doc.exists) {
           const data = doc.data();
           const weeks = window.clcSaturdayWeeks(targetMonth);
@@ -119,8 +136,8 @@
                   statusEl.value = '申請調動';
                   inputEl.value = applied ? recorded : '';
                   customBox.classList.toggle('hidden', !applied);
-                } else if (recorded === "正常聚會") {
-                  statusEl.value = "正常聚會";
+                } else if (["正常聚會", "未申請", "不申請"].includes(recorded)) {
+                  statusEl.value = recorded === "正常聚會" ? "正常聚會" : "不申請";
                   customBox.classList.add('hidden');
                 } else {
                   if (recorded.includes("休會")) {
@@ -152,6 +169,10 @@
         return;
       }
 
+      if (!signupPresetsReady) {
+        alert('小組場地設定尚未同步，請重新整理後再送出。');
+        return;
+      }
       if (!bookingWeeksReady) {
         alert('休會設定尚未載入，請稍候或重新整理後再送出。');
         return;
@@ -266,7 +287,7 @@
       watchBookingWeekPauses();
       startSignupPendingBadge();
       initGroupsDropdown();
-      await loadSignupGroupRegistry();
+      loadSignupGroupRegistry();
       document.getElementById('formMonthTitle').textContent = `${Number(targetMonth.split('-')[1])} 月份小組聚會登記`;
       renderBookingWeeks();
       await loadNoticeGuidelines();

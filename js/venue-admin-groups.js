@@ -4,6 +4,25 @@
 // =========================================================================
 // 載入當下各小組的簡稱（key 是名冊物件本身，改名、排序後仍認得是同一組），儲存時用來判斷改名與刪除。
 let groupNameBaseline = new Map();
+let groupPresetBaseline = new Map();
+let groupRegistryLoaded = false;
+const adminVenuePresets = window.clcVenuePresets;
+function resetGroupPresetBaseline() {
+  groupPresetBaseline = new Map(currentGroupsList.map(g => [g, adminVenuePresets.signature(g)]));
+}
+// A space save updates the same group's preset, without discarding unrelated unsaved roster edits.
+function syncSavedGroupPresets(saved, affected) {
+  currentGroupsList.forEach(g => {
+    if (!adminVenuePresets.names(g).some(n => affected.has(n))) return;
+    const next = adminVenuePresets.select(saved, g.fullName);
+    if (!next) return;
+    if (groupPresetBaseline.get(g) === adminVenuePresets.signature(g)) {
+      Object.assign(g, { venue: next.venue, loc: next.loc, time: next.time, slot: next.slot });
+    }
+    groupPresetBaseline.set(g, adminVenuePresets.signature(next));
+  });
+  renderGroupsTable();
+}
 
 // 未指定時依牧區判定；與 venue-data.js 的 groupGender 規則相同。
 function groupGender(g) {
@@ -51,17 +70,18 @@ function applyGroupNameChanges(venues, changes) {
 async function loadGroupsRegistry() {
   let loaded = true;
   try {
-    const doc = await window.db.collection("system_config").doc("groups_registry").get();
-    if (doc.exists && doc.data().list && Array.isArray(doc.data().list) && doc.data().list.length > 0) {
-      currentGroupsList = doc.data().list;
-    } else {
-      currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
-    }
+    const config = window.db.collection("system_config");
+    const [doc, ...venues] = await Promise.all([config.doc("groups_registry").get(), ...adminVenuePresets.keys.map(key => config.doc(key).get())]);
+    const list = doc.exists && Array.isArray(doc.data().list) ? doc.data().list : JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
+    const venueConfigs = adminVenuePresets.configLists(venues);
+    currentGroupsList = list.map(g => adminVenuePresets.resolve(g, venueConfigs));
   } catch (e) {
     loaded = false; // 讀取失敗時不比對，避免誤判刪除而清掉常態空間
     currentGroupsList = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_GROUPS));
   }
+  groupRegistryLoaded = loaded;
   groupNameBaseline = new Map(loaded ? currentGroupsList.map(g => [g, g.shortName || g.fullName]) : []);
+  resetGroupPresetBaseline();
   updateGroupZoneFilterOptions();
   renderGroupsTable();
   renderVenuesTable();
@@ -319,6 +339,7 @@ async function confirmSaveGroupModal() {
 
 async function saveGroupsRegistry() {
   if (!window.isAdmin) { alert('唯讀權限無法儲存。'); return; }
+  if (!groupRegistryLoaded) { alert('未能載入最新小組名冊，請重新整理後再儲存。'); return; }
   const btn = document.getElementById('saveGroupsBtn');
   btn.innerText = "儲存中...";
   btn.disabled = true;
@@ -326,33 +347,49 @@ async function saveGroupsRegistry() {
   try {
     const { changes, list } = planGroupNameChanges(currentGroupsList, groupNameBaseline);
     const config = window.db.collection("system_config");
-    const venueKeys = changes.size ? Object.keys(OFFICIAL_SHEET_DEFAULTS) : [];
-    // 名冊與常態空間一起成功或一起失敗
+    const presetEdits = list.filter((g, i) => groupPresetBaseline.has(currentGroupsList[i])
+      ? groupPresetBaseline.get(currentGroupsList[i]) !== adminVenuePresets.signature(g)
+      : adminVenuePresets.fixed(g.venue));
+    const venueKeys = changes.size || presetEdits.length ? adminVenuePresets.keys : [];
+    let assignmentUpdates = [];
+    // 名冊與常態空間一起成功或一起失敗，僅調整此次明確修改的預設。
     await window.db.runTransaction(async transaction => {
       const docs = await Promise.all(venueKeys.map(key => transaction.get(config.doc(key))));
+      const configs = adminVenuePresets.configLists(docs, OFFICIAL_SHEET_DEFAULTS);
+      const before = JSON.parse(JSON.stringify(configs));
+      for (const key of venueKeys) applyGroupNameChanges(configs[key], changes);
+      for (const g of presetEdits) adminVenuePresets.updateAssignment(g, configs);
       transaction.set(config.doc("groups_registry"), {
         list,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      docs.forEach((doc, i) => {
-        const saved = doc.exists ? doc.data().list : null;
-        const venues = JSON.parse(JSON.stringify(saved && saved.length ? saved : OFFICIAL_SHEET_DEFAULTS[venueKeys[i]]));
-        if (!applyGroupNameChanges(venues, changes)) return;
-        transaction.set(config.doc(venueKeys[i]), {
+      assignmentUpdates = [];
+      for (const key of venueKeys) {
+        const venues = configs[key];
+        if (JSON.stringify(venues) === JSON.stringify(before[key])) continue;
+        transaction.set(config.doc(key), {
           list: venues,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-      });
+        assignmentUpdates.push({ key, before: before[key], after: venues });
+      }
     });
     currentGroupsList.forEach((g, i) => { Object.assign(g, list[i]); });
     groupNameBaseline = new Map(currentGroupsList.map(g => [g, g.shortName]));
-    applyGroupNameChanges(currentList, changes); // 畫面上的常態空間同步，保留尚未儲存的其他編輯
+    resetGroupPresetBaseline();
+    // 只更新雲端此次變更的欄位，其他未存的空間編輯保留。
+    const update = assignmentUpdates.find(entry => entry.key === getDocKey());
+    if (update) currentList.forEach(row => {
+      const before = update.before.find(v => v.name === row.name);
+      const after = update.after.find(v => v.name === row.name);
+      if (before && after && row.defaultGroup === before.defaultGroup) row.defaultGroup = after.defaultGroup;
+    });
     renderVenuesTable();
     const summary = Array.from(changes, ([from, to]) => to ? `${from} → ${to}` : `${from}（已釋放）`).join('\n');
     alert(`✅ 成功儲存！共 ${currentGroupsList.length} 個社青小組。\n小組登記頁面 (signup.html) 與後台統計已即時同步更新！${summary ? `\n\n常態空間連動：\n${summary}` : ''}`);
   } catch (e) {
     console.error(e);
-    alert("儲存失敗，請確認管理員權限與網路連線。");
+    alert("儲存失敗：" + (e.message || "請確認管理員權限與網路連線。"));
   } finally {
     btn.innerText = "💾 儲存小組名冊";
     btn.disabled = false;

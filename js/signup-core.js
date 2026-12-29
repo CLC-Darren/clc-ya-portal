@@ -71,11 +71,18 @@
     };
 
     let targetMonth = window.clcRegistration().targetMonth;
+    const venuePresets = window.clcVenuePresets;
+    let signupVenueConfigs = {};
+    let signupPresetsReady = false;
+    function getSignupPreset(fullGroupId) {
+      const short = venuePresets.short(fullGroupId);
+      const registered = venuePresets.select(window.liveSignupRegistry || [], fullGroupId);
+      const fallback = GROUP_PRESETS[short] || { time: "週六晚上 (20:00~22:00)", loc: "教會本堂", venue: "常態空間", slot: "night" };
+      // A roster entry explicitly without a venue is never replaced by a hard-coded preset.
+      return venuePresets.resolve(registered || { ...fallback, fullName: fullGroupId, shortName: short }, signupVenueConfigs);
+    }
     function groupHasPreset(fullGroupId) {
-      const short = String(fullGroupId).split('-').pop();
-      const registered = (window.liveSignupRegistry || []).find(g=>g.fullName===fullGroupId || g.shortName===short);
-      if (registered) return !!registered.venue && !['常態空間', '未設定', 'n/a', 'N/A', '無', ''].includes(String(registered.venue).trim());
-      return Object.prototype.hasOwnProperty.call(GROUP_PRESETS,short) && !['常態空間', '未設定', 'n/a', 'N/A', '無', ''].includes(String(GROUP_PRESETS[short].venue || '').trim());
+      return venuePresets.fixed(getSignupPreset(fullGroupId).venue);
     }
     let currentPreset = null;
     let hasConfirmedGuidelines = false;
@@ -282,6 +289,7 @@
       });
 
       const select = document.getElementById('groupSelect');
+      const selected = select.value;
       select.innerHTML = '<option value="">-- 請先選擇您的小組 --</option>';
 
       Object.keys(zones).forEach(zone => {
@@ -295,17 +303,42 @@
         });
         select.appendChild(optgroup);
       });
+      if (sourceGroups.includes(selected)) select.value = selected;
     }
 
-    async function loadSignupGroupRegistry() {
-      try {
-        const snap = await window.db.collection('system_config').doc('groups_registry').get();
-        if(snap.exists && Array.isArray(snap.data().list) && snap.data().list.length) {
-          window.liveSignupRegistry = snap.data().list;
-          window.liveSignupGroups = snap.data().list.map(g=>g.fullName || g.id || g.name || '').filter(Boolean);
-          initGroupsDropdown();
-        }
-      } catch(e) { console.warn('使用內建小組名單',e); }
+    function loadSignupGroupRegistry() {
+      const select = document.getElementById('groupSelect');
+      select.disabled = true;
+      return new Promise(resolve => {
+        // One query snapshot keeps the roster and venue documents in sync, including atomic admin writes.
+        window.db.collection('system_config')
+          .where(firebase.firestore.FieldPath.documentId(), 'in', ['groups_registry', ...venuePresets.keys])
+          .onSnapshot({ includeMetadataChanges: true }, snapshot => {
+            if (snapshot.metadata.fromCache) return; // Do not classify groups using stale offline defaults.
+            const previous = select.value;
+            const previousPreset = previous && signupPresetsReady ? JSON.stringify(getSignupPreset(previous)) : null;
+            const byId = new Map(snapshot.docs.map(doc => [doc.id, doc]));
+            const roster = byId.get('groups_registry')?.data()?.list;
+            const nextGroups = Array.isArray(roster) ? roster.map(g => g.fullName || g.id || g.name || '').filter(Boolean) : DEFAULT_GROUPS;
+            const namesChanged = JSON.stringify(window.liveSignupGroups || DEFAULT_GROUPS) !== JSON.stringify(nextGroups);
+            window.liveSignupRegistry = Array.isArray(roster) ? roster : [];
+            window.liveSignupGroups = nextGroups;
+            signupVenueConfigs = venuePresets.configLists(venuePresets.keys.map(key => byId.get(key)));
+            if (namesChanged) initGroupsDropdown();
+            signupPresetsReady = true;
+            select.disabled = false;
+            if (previous && (!select.value || previousPreset !== JSON.stringify(getSignupPreset(previous)))) {
+              handleGroupChange(!!select.value);
+            }
+            resolve();
+          }, error => {
+            console.error('場地設定讀取失敗', error);
+            signupPresetsReady = false;
+            select.disabled = true;
+            alert('無法取得最新小組場地設定，請重新整理後再登記。');
+            resolve();
+          });
+      });
     }
     let bookingWeekSettings = new Map();
     let bookingWeeksReady = false;

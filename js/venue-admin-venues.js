@@ -79,10 +79,10 @@ function shortGroupName(value) {
 }
 function presetGroupOptions(selected) {
   const chosen = shortGroupName(selected);
-  const registry = currentGroupsList.length ? currentGroupsList : DEFAULT_OFFICIAL_GROUPS;
+  const registry = groupRegistryLoaded ? currentGroupsList : DEFAULT_OFFICIAL_GROUPS;
   const names = Array.from(new Set(registry.map(g => shortGroupName(g.shortName || g.fullName || g.name || '')).filter(Boolean)));
   const isCustom = !!chosen && !names.includes(chosen);
-  const options = names.sort((a,b)=>a.localeCompare(b,'zh-TW')).map(n => `<option value="${escapeAttr(n)}" ${n===chosen?'selected':''}>${escapeAttr(n)}</option>`).join('');
+  const options = names.map(n => `<option value="${escapeAttr(n)}" ${n===chosen?'selected':''}>${escapeAttr(n)}</option>`).join('');
   return `<option value="" ${!chosen?'selected':''}>— 無預設小組 —</option>` + options +
     (isCustom ? `<option value="__custom__" selected>✏️ 特例：${escapeAttr(chosen)}</option>` : `<option value="__custom__">✏️ 特例：自行輸入…</option>`);
 }
@@ -212,11 +212,31 @@ async function saveCurrentVenues() {
   btn.innerText = "儲存中...";
   btn.disabled = true;
   try {
-    await window.db.collection("system_config").doc(docKey).set({
-      list: currentList,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    const config = window.db.collection("system_config");
+    const savedList = JSON.parse(JSON.stringify(currentList));
+    let updatedRoster = [];
+    let affected = new Set();
+    await window.db.runTransaction(async transaction => {
+      const [roster, ...docs] = await Promise.all([transaction.get(config.doc("groups_registry")),
+        ...adminVenuePresets.keys.map(key => transaction.get(config.doc(key)))]);
+      const configs = adminVenuePresets.configLists(docs, OFFICIAL_SHEET_DEFAULTS);
+      affected = adminVenuePresets.changedNames(configs[docKey], savedList);
+      configs[docKey] = savedList;
+      transaction.set(config.doc(docKey), {
+        list: savedList,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      const list = roster.exists && Array.isArray(roster.data().list) ? roster.data().list : DEFAULT_OFFICIAL_GROUPS;
+      updatedRoster = adminVenuePresets.updateRoster(list, configs, affected);
+      if (JSON.stringify(updatedRoster) !== JSON.stringify(list)) {
+        transaction.set(config.doc("groups_registry"), {
+          list: updatedRoster,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
     });
-    alert(`已成功儲存空間設定！總表已同步更新。`);
+    syncSavedGroupPresets(updatedRoster, affected);
+    alert(`已成功儲存空間設定！總表與小組預設場地已同步更新。`);
   } catch (e) {
     alert("儲存失敗，請檢查權限與連線。");
   } finally {
