@@ -166,3 +166,7 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 - 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/governance/standards/CORE.STD.KNOWLEDGE-GOVERNANCE.000027.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
 - 既有歌詞路由 `/h/l`、`/h/p`、`/h/c` 及可選 Song ID 為設計參考；此次只更新文件，不改原有程式。
 
+
+## 2026-12-29｜Hymn System 舊版封存
+- 現行詩歌系統：[DX04L/hymn-system](https://github.com/DX04L/hymn-system)，正式站 https://hymn-system.pages.dev/。
+- 已將舊版獨立前端集中於 [封存資料夾](archive/hymn-system-legacy-20261229/README.md)，預定 2027-03-29 清理（實際合併後滿三個月）。舊頁面／分享網址保留轉址；YA 的既有詩歌 API、受保護資料、Firebase／AutoSync 及共用權限不動。
