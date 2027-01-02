@@ -2,6 +2,19 @@
 <html lang="zh-TW" class="dark">
 <head>
   <meta charset="UTF-8">
+  <script>
+    /* 詩歌已搬到 Hymn System（2027-01-02）。舊網址保留參數與 hash 轉過去；本頁原程式留著，拿掉這段即可回退。 */
+    (function () {
+      var P = window.CLCPath, path = P ? P.v(location.pathname) : location.pathname;
+      var mounted = /^\/(ya|sr)\//.test(path); // 掛在 DX 底下：走同網域 /hymn/，登入跟著站台
+      if (!mounted && !/\.pages\.dev$/.test(location.hostname)) return; // 本機測試照舊
+      var q = new URLSearchParams(location.search); q.delete('app'); q.delete('neutral');
+      var base = mounted ? (P ? P.r('/hymn/admin-hymns.html') : '/hymn/admin-hymns.html') : 'https://hymn-system.pages.dev/admin-hymns.html';
+      var s = q.toString();
+      window.__hymnMoved = true;
+      location.replace(base + (s ? '?' + s : '') + location.hash);
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>CLC YA | 歌詞管理</title>
   <meta name="theme-color" content="#007E8A">
